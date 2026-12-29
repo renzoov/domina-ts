@@ -1,0 +1,72 @@
+---
+import Base from '../layouts/Base.astro';
+import { leccion } from '../datos/temario';
+import { arma, combinaciones, muestra, preguntas, type Linea } from '../datos/tsconfig';
+import { compila, proyecto } from '../util/proyecto';
+import { archivo, avisa, explica, lineasDe } from '../util/lineas-config';
+import { enLinea } from '../util/pinta';
+const todas = combinaciones(), urls: Record<string, string> = {};
+await Promise.all(todas.map(async (r) => {
+  const m = muestra(r), donde = `tsconfig ${Object.values(r).join(', ')}`;
+  await proyecto(m, [], donde);
+  const h = arma(r); for (const x of [h.include, ...h.partes.flatMap((p) => p.lineas)] as Linea[]) urls[x.l] ??= leccion(x.l).leccion.url;
+}));
+// Si un fallo de verdad pasara sin aviso, las comprobaciones de arriba no valdrían nada
+const roto = muestra(todas[0]); roto.archivos['src/precio.ts'] += "export const n: number = 'uno';\n";
+if ((await compila(roto)).codigos.join() !== '2322') throw new Error('El generador de tsconfig no está revisando el proyecto de muestra');
+const primero = arma(todas[0]);
+---
+<Base titulo="Generador de tsconfig.json para TypeScript 7 · domina.ts" descripcion="Responde unas preguntas y llévate un tsconfig.json para TypeScript 7, con cada opción explicada en español y comprobada con el compilador." migas={[['Generador de tsconfig', '/tsconfig']]}>
+  <main id="contenido" class="apo gen">
+    <h1>Tu <code>tsconfig.json</code></h1>
+    <p class="ba">Responde y copia el archivo. Es para TypeScript 7 y no lleva nada que no se explique aquí. Las {todas.length} combinaciones se han comprobado con el compilador.</p>
+    <div class="mesa">
+      <form data-pre aria-label="Preguntas sobre tu proyecto">{preguntas.map((p) => <fieldset data-k={p.k} hidden={!!p.si && p.k !== 'jsx' && p.k !== 'alias'}><legend set:html={enLinea(p.p)} />{p.ops.map((o, i) => <label><input type="radio" name={p.k} value={o.v} checked={i === 0} /><span><b>{o.t}</b><small set:html={enLinea(o.dice)} /></span></label>)}</fieldset>)}</form>
+      <div class="fijo">
+        <section class="panel" aria-label="El archivo"><div class="cab"><b>tsconfig.json</b><span data-cuantas>{lineasDe(primero).length} opciones</span></div>
+          <pre class="cod" tabindex="0"><code data-json set:html={archivo(primero)} /></pre>
+          <p class="tip" data-tip aria-live="polite">Toca una línea para saber por qué está.</p>
+          <div class="bts"><button type="button" class="bt" data-copia>Copiar</button><button type="button" class="bt d" data-baja>Descargar</button></div></section>
+        <ul class="avi" data-avisos aria-label="Además de este archivo" set:html={avisa(primero)} />
+      </div>
+    </div>
+    <h2>Línea a línea</h2>
+    <div data-lineas data-urls={JSON.stringify(urls)} set:html={explica(primero, urls)} />
+  </main>
+</Base>
+<style>
+  .gen{max-width:1500px}h1 code{color:var(--a1);font-size:.88em}.mesa{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:24px;align-items:start;margin-top:26px}form{display:grid;gap:24px}legend{font-weight:900;font-size:1.2rem;margin-bottom:10px;padding:0}fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px}legend{grid-column:1/-1}
+  label{position:relative;display:flex;cursor:pointer}label input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}label span{flex:1;display:block;padding:12px 16px;border:2px solid var(--borde);border-radius:14px 14px 28px 14px;background:var(--pan);transition:border-color .2s}label:hover span{border-color:var(--a2)}label b{display:block;line-height:1.3}label small :global(code){color:var(--a2)}label small{display:block;margin-top:3px;font-size:14.5px;line-height:1.35;color:var(--texto2)}input:checked+span{background:var(--a2);border-color:var(--a2);color:var(--sobre)}input:checked+span small,input:checked+span small :global(code){color:var(--sobre)}input:focus-visible+span{outline:3px solid var(--a3);outline-offset:3px}
+  .fijo{position:sticky;top:14px;display:grid;gap:14px}.fijo .cod{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.5px;line-height:1.55;max-height:62vh;overflow:auto}.cod :global(button){display:block;width:calc(100% + 24px);margin:0 -12px;padding:1px 12px;text-align:left;border:0;border-radius:6px;background:none;font:inherit;color:inherit;white-space:pre-wrap;overflow-wrap:anywhere}.cod :global(button:hover){background:#ffffff14}.cod :global(button.on){background:color-mix(in srgb,var(--a2) 24%,#000)}.cod :global(.nueva){animation:entra .7s}@keyframes entra{from{background:var(--a1);color:var(--sobre)}}.tip{font-family:var(--ft);font-weight:400;color:#fff;min-height:5.4em}.panel>.bts{padding-top:14px}
+  .avi{list-style:none;display:grid;gap:8px}.avi :global(li){padding:11px 16px;border-left:4px solid var(--a3);border-radius:0 var(--r) var(--r) 0;background:var(--pan);color:var(--texto2);font-size:15.5px;line-height:1.45}
+  h2{font-size:clamp(1.7rem,2.5vw,2.4rem);color:var(--a3);margin:50px 0 6px}[data-lineas] :global(h3){color:var(--a2);font-size:1.2rem;margin:24px 0 10px}[data-lineas] :global(dl){margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:10px}[data-lineas] :global(dl div){padding:13px 16px;border:2px solid var(--borde);border-radius:16px;background:var(--pan)}[data-lineas] :global(dt){font:700 15.5px/1.4 var(--fm);overflow-wrap:anywhere}[data-lineas] :global(dd){margin:4px 0 0;color:var(--texto2)}[data-lineas] :global(dd a){white-space:nowrap}
+  @media(max-width:1000px){.mesa{grid-template-columns:minmax(0,1fr)}.fijo{position:static}.fijo .cod{max-height:none}}
+</style>
+<script>
+  import { arma, escribe, preguntas, type Respuestas, tocan } from '../datos/tsconfig';
+  import { todos, uno } from '../guiones/comun';
+  import { archivo, avisa, enlace, explica, lineasDe } from '../util/lineas-config';
+  import { enLinea } from '../util/pinta';
+  const form = uno<HTMLFormElement>('[data-pre]'), json = uno('[data-json]'), tip = uno('[data-tip]'), lista = uno('[data-lineas]'), urls = JSON.parse(lista.dataset.urls!) as Record<string, string>;
+  let texto = '', antes: Set<string> | undefined;
+  const respuestas = () => { const r: Respuestas = {}; for (const p of preguntas) if (!p.si || p.si(r)) r[p.k] = uno<HTMLInputElement>(`input[name=${p.k}]:checked`, form).value; return r; };
+  function pinta() {
+    const r = respuestas(), h = arma(r), ls = lineasDe(h), por = new Map(ls.map((l) => [l.k, l])), va = tocan(r).map((p) => p.k);
+    todos('[data-k]', form).forEach((f) => { f.hidden = !va.includes(f.dataset.k!); });
+    texto = escribe(h);
+    json.innerHTML = archivo(h, antes);
+    antes = new Set(texto.split('\n').map((t) => t.replace(/,$/, '')));
+    uno('[data-cuantas]').textContent = `${ls.length} opciones`;
+    tip.textContent = 'Toca una línea para saber por qué está.';
+    todos('[data-l]', json).forEach((b) => { b.onclick = () => { const x = por.get(b.dataset.l!)!; todos('.on', json).forEach((o) => o.classList.remove('on')); b.classList.add('on'); tip.innerHTML = `${enLinea(x.dice)} ${enlace(x, urls)}`; }; });
+    uno('[data-avisos]').innerHTML = avisa(h);
+    lista.innerHTML = explica(h, urls);
+    return r;
+  }
+  form.onchange = () => { const r = pinta(); history.replaceState(null, '', `#${Object.entries(r).map((x) => x.join('-')).join('.')}`); };
+  for (const x of location.hash.slice(1).split('.')) { const [k, v] = x.split('-'); const i = [...form.querySelectorAll('input')].find((y) => y.name === k && y.value === v); if (i) i.checked = true; }
+  const copia = uno('[data-copia]');
+  copia.onclick = async () => { try { await navigator.clipboard.writeText(texto); copia.textContent = 'Copiado'; } catch { copia.textContent = 'Selecciona y copia'; } setTimeout(() => { copia.textContent = 'Copiar'; }, 1800); };
+  uno('[data-baja]').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texto], { type: 'application/json' })); a.download = 'tsconfig.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+  pinta();
+</script>

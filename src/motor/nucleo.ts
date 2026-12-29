@@ -15,6 +15,13 @@ const BASE = { strict: true, target: 99, module: 99, moduleResolution: 100, lib:
 const RUTA = '/a.ts', K = ast.SyntaxKind;
 const BUCLES = new Set<number>([K.ForStatement, K.ForInStatement, K.ForOfStatement, K.WhileStatement, K.DoStatement]);
 
+/** Los números que comparten dos nombres (el primero y el último de un grupo) salen con el de verdad. */
+const REPES: Record<string, string> = { FirstStatement: 'VariableStatement', FirstAssignment: 'EqualsToken', FirstLiteralToken: 'NumericLiteral', FirstBinaryOperator: 'LessThanToken', FirstTemplateToken: 'NoSubstitutionTemplateLiteral', LastTemplateToken: 'TemplateTail', FirstPunctuation: 'OpenBraceToken' };
+export const clase = (k: number): string => REPES[(K as any)[k]] ?? (K as any)[k];
+export interface Rama { /** Profundidad */ n: number; clase: string; texto: string; ini: number; fin: number }
+/** Un tipo con nombre y lo que hay dentro */
+export interface Abierto { nombre: string; dentro: string }
+
 /** Une un mensaje con los que lo explican, uno por línea. */
 const texto = (d: any, n = 0): string => ['  '.repeat(n) + (d.text ?? d.messageText ?? d.message), ...(d.messageChain ?? []).map((x: any) => texto(x, n + 1))].join('\n');
 
@@ -64,6 +71,34 @@ export async function crear(modulo: WebAssembly.Module) {
     const foto = api.createSnapshot({ fileNotifications: { changed: [RUTA] }, createPrograms: [{ rootFiles: [RUTA], compilerOptions: { ...BASE, ...opciones } }] });
     try { const p = foto.operation.createdPrograms[0]; return f({ p, ch: foto.getProjects()[0].checker, sf: p.getSourceFile(RUTA), api }); } finally { foto.dispose?.(); }
   }
-  return { revisar, conGuardas, mirar };
+  /** El árbol del código, de arriba abajo. Se corta en `tope` nodos. */
+  function arbol(codigo: string, tope = 1500): { ramas: Rama[]; mas: boolean } {
+    const hecho = api.createSourceFile('/x.ts', codigo), sf = hecho.sourceFile ?? hecho, ramas: Rama[] = [];
+    let mas = false;
+    (function visita(n: any, d: number) {
+      if (n.kind === K.EndOfFile) return;
+      if (ramas.length >= tope) { mas = true; return; }
+      const hijos: any[] = []; n.forEachChild((h: any) => { hijos.push(h); });
+      const ini = d ? n.getStart(sf) : 0;
+      ramas.push({ n: d, clase: clase(n.kind), texto: d && !hijos.length ? codigo.slice(ini, n.end) : '', ini, fin: n.end });
+      hijos.forEach((h) => visita(h, d + 1));
+    })(sf, 0);
+    return { ramas, mas };
+  }
+  /** Lo que se publica de un archivo: solo lo que exporta. */
+  const dts = (codigo: string, opciones: Opciones = {}): string => mirar(codigo, ({ p }) => [...p.getDeclarationEmit([RUTA]).outputFiles?.values?.() ?? []].map((x: any) => x.text).join('').trimEnd(), { ...opciones, declaration: true });
+  /** Abre los tipos con nombre: `Partial<Libro>` sale como el objeto que es. Los que tienen huecos no se pueden abrir. */
+  const abiertos = (codigo: string, opciones: Opciones = {}): Abierto[] => mirar(codigo, ({ ch, sf }) => {
+    const l: Abierto[] = [];
+    sf.forEachChild((n: any) => {
+      if (n.kind !== K.TypeAliasDeclaration || n.typeParameters?.length) return;
+      const t = ch.getTypeAtLocation(n.name), cruce = n.type.kind === K.IntersectionType || t.flags & 2097152;
+      const props: any[] = cruce && t.flags & (524288 | 2097152) ? ch.getPropertiesOfType(t) : [];
+      // 1: sin recortar. 8388608: por dentro, y no por su nombre
+      l.push({ nombre: n.name.text, dentro: props.length ? `{ ${props.map((s) => `${s.name}${s.flags & 16777216 ? '?' : ''}: ${ch.typeToString(ch.getTypeOfSymbolAtLocation(s, n), n, 1)};`).join(' ')} }` : ch.typeToString(t, n, 8388608 | 1) });
+    });
+    return l;
+  }, opciones);
+  return { revisar, conGuardas, mirar, arbol, dts, abiertos };
 }
 export type Motor = Awaited<ReturnType<typeof crear>>;

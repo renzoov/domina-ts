@@ -161,9 +161,9 @@ TypeScript 7.1.2 (`typescript/wasm`) frente a 6.0.3, dentro de un Worker, en Chr
 - [x] **2. Diseño**, por rondas. Cerrado el 2026-12-28.
 - [x] **3. Muestra:** la estructura y las lecciones 5.3, 12.3 y 14.3. Revisada el 2026-12-28.
 - [ ] **4. Rutas 1, 2 y 3**, con revisión del usuario al terminar cada una. Ruta 1 escrita el 2026-12-28 (14 secciones, 111 lecciones y 14 Retos), ruta 2 el mismo día (7, 56 y 7) y ruta 3 el 2026-12-29 (4, 21 y 4). Falta la revisión del usuario.
-- [ ] **5. Rayos TS, chuleta y generador de `tsconfig`.**
+- [x] **5. Rayos TS, chuleta y generador de `tsconfig`.** Hechos el 2026-12-29, con Novedades, las fichas en PDF y la 404. Falta la revisión del usuario.
 - [x] **6. Proyectos.** Los nueve, el 2026-12-29. Falta la revisión del usuario.
-- [ ] **7. Revisión final y publicación.**
+- [ ] **7. Revisión final y publicación.** Hechos README, licencias y lo de Google (2026-12-29). Quedan los pasos del usuario, en `docs/publicar.md`: probar en un iPhone, conectar Cloudflare Pages y dar de alta Search Console.
 
 ## Cambios de la revisión de la muestra
 
@@ -172,7 +172,7 @@ TypeScript 7.1.2 (`typescript/wasm`) frente a 6.0.3, dentro de un Worker, en Chr
 
 ## Páginas de apoyo (2026-12-29)
 
-- **Hechas:** `/errores`, `/cual-uso`, `/glosario` y `/progreso`, enlazadas en «Para el camino». Faltan Novedades, las fichas en PDF, la chuleta, el generador de `tsconfig` y Rayos TS.
+- **Hechas:** `/errores`, `/cual-uso`, `/glosario` y `/progreso`, enlazadas en «Para el camino».
 - **Errores del compilador:** 65 códigos en `src/datos/errores.ts`, cada uno con un código que lo da y otro arreglado. Se comprueban los dos al construir. Se busca por número, por palabras o pegando el mensaje entero; `/errores#ts2322` abre una ficha.
 - **¿Cuál uso?:** 12 decisiones en `src/datos/cual.ts`. Unas preguntas de sí o no señalan la opción; todas se ven también sin responder. Sus códigos se comprueban.
 - **Glosario:** 89 términos en `src/datos/glosario.ts`, con su nombre en inglés y su lección.
@@ -205,3 +205,16 @@ TypeScript 7.1.2 (`typescript/wasm`) frente a 6.0.3, dentro de un Worker, en Chr
 - **Medidas escritas a mano:** las tablas de 23.1 (`if` frente a `switch`), 23.2, 23.3 y 23.5 se midieron con la 7.1.2 el 2026-12-29. Si cambia la versión, hay que repetirlas.
 - **Los ejemplos que usan la API cierran con `api.close()`**, y no con `using`, porque Node 22 no lo entiende.
 - **Comprobaciones:** `pruebas/graficos.mjs` pulsa también los gráficos de la ruta 3.
+
+## Rayos TS, chuleta, tsconfig, Novedades, fichas y 404 (2026-12-29)
+
+- **Rayos TS (`/rayos`):** pestañas Errores, Tipos, Árbol, JavaScript, `.d.ts` y Resultado, más las opciones del compilador. Solo se calcula la que está abierta. Los ejemplos de `src/datos/rayos.ts` ya vienen resueltos: se miran sin descargar el compilador. En Tipos, cada alias se abre y enseña lo que tiene dentro.
+- **Un tipo, paso a paso:** seis ejemplos. Al construir se comprueba que cada paso sea el mismo tipo que el primero (`src/util/iguales.ts`).
+- **Compartir:** el código va comprimido detrás de `#c=` (`src/util/enlace.ts`). Cada editor de las lecciones lleva «Abrir en Rayos TS».
+- **Chuleta (`/chuleta`):** se busca, se copia y se imprime. Cada trozo de `src/datos/chuleta.ts` pasa por el compilador.
+- **Generador (`/tsconfig`):** las reglas están en `src/datos/tsconfig.ts`. Al construir, todas las combinaciones compilan un proyecto pequeño con el `tsc` real. Las respuestas quedan en la dirección.
+- **Novedades (`/novedades`):** de la 5.0 a la 7.1, en `src/datos/novedades.ts`. Fechas y contenido, contrastados con los anuncios oficiales el 2026-12-29.
+- **Fichas:** `src/datos/fichas.ts` toma las ideas y el dibujo del resumen de cada lección. `npm run fichas` crea los PDF en `public/fichas`. **Si cambia el resumen o el primer código de una lección, hay que ejecutarlo:** `pruebas/extras.mjs` avisa.
+- **404:** enseña la dirección como un error de TypeScript y propone las páginas que más se parecen.
+- **Google:** datos de schema.org en `Base.astro` (`ficha` y `migas`), código de verificación en `GOOGLE` (`src/datos/sitio.ts`) y `npm run google`, que repasa la web compilada. Los pasos, en `docs/publicar.md`.
+- **Comprobación:** `node pruebas/extras.mjs [ancho] [chromium|webkit|firefox]`. Las capturas del README salen de `node herramientas/imagenes.mjs`.

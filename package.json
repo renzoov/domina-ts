@@ -8,6 +8,8 @@
   "scripts": {
     "motor": "node herramientas/motor.mjs",
     "proyectos": "node herramientas/proyectos.mjs",
+    "fichas": "npm run build && node herramientas/fichas.mjs",
+    "google": "node pruebas/google.mjs",
     "predev": "npm run motor",
     "prebuild": "npm run motor",
     "dev": "astro dev",

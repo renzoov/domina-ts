@@ -1,6 +1,6 @@
 // Puerta de la página al compilador. Se descarga una vez, al tocar el primer editor.
 import ficha from '../datos/motor.json';
-import type { Pedido, Revision } from './nucleo';
+import type { Abierto, Opciones, Pedido, Rama, Revision } from './nucleo';
 import type { probarTipos, Prueba } from './pruebas';
 export const PESO = `${Math.round(ficha.bytes / 1e6)} MB`;
 let w: Worker | undefined, listo: Promise<void> | undefined, serie = 0;
@@ -23,3 +23,6 @@ const pide = <T>(que: string, codigo: string, mas?: unknown) => encender().then(
 export const revisar = (codigo: string, mas: Pedido) => pide<Revision>('revisar', codigo, mas);
 export const probar = (codigo: string, pruebas: Prueba[]) => pide<ReturnType<typeof probarTipos>>('pruebas', codigo, pruebas);
 export const conGuardas = (js: string) => pide<string>('guardas', js);
+export const arbol = (codigo: string) => pide<{ ramas: Rama[]; mas: boolean }>('arbol', codigo);
+export const dts = (codigo: string, opciones: Opciones) => pide<string>('dts', codigo, opciones);
+export const abiertos = (codigo: string, opciones: Opciones) => pide<Abierto[]>('abiertos', codigo, opciones);

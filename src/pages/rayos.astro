@@ -1,0 +1,65 @@
+---
+import Base from '../layouts/Base.astro';
+import { grupos } from '../datos/errores';
+import { ejemplos, opciones, resueltos } from '../datos/rayos';
+import { leccion } from '../datos/temario';
+import { enNodo } from '../motor/nodo';
+import { iguales } from '../util/iguales';
+import { enLinea, pinta } from '../util/pinta';
+import { corre, revisa, tocables } from '../util/revisa';
+import { cuentaErrores, type Rayos, vistas } from '../util/vistas';
+const m = await enNodo(), listos: { t: string; dice: string; codigo: string; o: object; ve: string; l: string; d: Rayos }[] = [];
+for (const e of ejemplos) {
+  const r = await revisa(e.codigo, { espera: e.espera, opciones: e.o, donde: `Rayos, ${e.t}` });
+  listos.push({ t: e.t, dice: enLinea(e.dice), codigo: e.codigo, o: e.o ?? {}, ve: e.ve, l: leccion(e.l).leccion.url, d: { errores: r.errores, tipos: r.tipos, abiertos: m.abiertos(e.codigo, e.o), arbol: m.arbol(e.codigo), js: r.js, dts: m.dts(e.codigo, e.o), sale: await corre(r.correr) } });
+}
+for (const x of resueltos) await iguales(x.define, x.pasos.map((p) => p.x), `Paso a paso, ${x.t}`);
+const conocidos = [...new Set(grupos.flatMap((g) => g.errores.map((e) => e.c)))], uno = listos[0];
+const pes: [keyof typeof vistas, string][] = [['errores', 'Errores'], ['tipos', 'Tipos'], ['arbol', 'Árbol'], ['js', 'JavaScript'], ['dts', '.d.ts'], ['resultado', 'Resultado']];
+---
+<Base titulo="Rayos TS: mira tu código como el compilador · domina.ts" descripcion="Pega código de TypeScript y mira sus errores, el tipo de cada variable, el árbol, el JavaScript y el .d.ts. En tu navegador, sin instalar nada." migas={[['Rayos TS', '/rayos']]}>
+  <main id="contenido" class="apo ray">
+    <h1>Rayos TS</h1>
+    <p class="ba">Pega tu código y mira lo que ve el compilador. Todo pasa en tu navegador: el código no sale de tu equipo.</p>
+    <div class="seg ejs" role="group" aria-label="Ejemplos para empezar">{listos.map((e, i) => <button type="button" data-ej aria-pressed={i ? 'false' : 'true'}>{e.t}</button>)}</div>
+    <p class="mira" data-mira aria-live="polite"><span set:html={uno.dice} /> <a href={uno.l}>Ver la lección</a></p>
+    <div class="mesa" data-rayos data-conocidos={conocidos.join()}>
+      <section class="panel cu" aria-label="Tu código">
+        <div class="cab"><b>codigo.ts</b><span data-estado class={uno.d.errores!.length ? 'mal' : 'bien'}>{cuentaErrores(uno.d.errores!.length)}</span></div>
+        <div data-editor><pre class="cod" tabindex="0"><code set:html={pinta(uno.codigo, { errores: uno.d.errores, tipos: tocables(uno.d as any, uno.codigo) })} /></pre></div>
+        <div class="signos" role="group" aria-label="Signos para escribir" data-signos hidden>{[...'{}<>:;|&=?[]()'].map((s) => <button type="button">{s}</button>)}</div>
+        <p class="tip vac" aria-live="polite" data-tip>Toca una variable para ver su tipo.</p>
+        <div class="bts"><button type="button" class="bt" data-abrir>Escribir mi código</button><button type="button" class="bt d" data-vacia hidden>Vaciar</button><button type="button" class="bt d" data-enlace>Copiar enlace</button><p class="car" data-aviso role="status"></p><div class="car" data-carga role="status"></div></div>
+      </section>
+      <section class="panel cu ve" aria-label="Lo que ve el compilador">
+        <div class="pes" role="tablist" aria-label="Lo que ve el compilador">{pes.map(([k, t]) => <button type="button" role="tab" id={`pe-${k}`} aria-controls="placa" data-pe={k} aria-selected={k === uno.ve ? 'true' : 'false'} tabindex={k === uno.ve ? undefined : -1}>{t}</button>)}</div>
+        <div class="sal" id="placa" role="tabpanel" aria-labelledby={`pe-${uno.ve}`} tabindex="0" data-placa set:html={vistas[uno.ve as 'tipos'](uno.d)} />
+        <details class="ops" data-ops><summary>Opciones del compilador <span data-cuantas></span></summary><div>{opciones.map((o) => <label><input type="checkbox" data-op={o.k} data-de={o.de ? '1' : undefined} checked={o.de} /><span><b>{o.k}</b><small set:html={enLinea(o.dice)} /></span></label>)}</div></details>
+      </section>
+    </div>
+    <script is:inline type="application/json" id="listos" set:html={JSON.stringify(listos).replace(/</g, '\\u003c')} />
+
+    <h2 id="paso-a-paso">Un tipo, paso a paso</h2>
+    <p class="ba">Los tipos con huecos se resuelven sustituyendo, como una cuenta. El compilador ha comprobado que cada línea es el mismo tipo que la primera.</p>
+    <div data-resueltos>
+      <div class="seg" role="group" aria-label="Elige un tipo">{resueltos.map((r, i) => <button type="button" data-cu aria-pressed={i ? 'false' : 'true'}>{r.t}</button>)}</div>
+      {resueltos.map((r, i) => <div class="panel re" data-resuelto hidden={i > 0}>
+        <pre class="cod" tabindex="0"><code set:html={pinta(r.define)} /></pre>
+        <ol aria-live="polite">{r.pasos.map((p, k) => <li hidden={k > 0}><pre class="cod" tabindex="0"><code set:html={pinta(p.x)} /></pre><p set:html={enLinea(p.dice)} /></li>)}</ol>
+        <div class="bts"><button type="button" class="bt d" data-m>Anterior</button><button type="button" class="bt" data-m>Siguiente</button><button type="button" class="bt d" data-m>Reproducir</button><button type="button" class="bt d" data-sube={`${r.define}\n\ntype Resultado = ${r.pasos[0].x};`}>Probarlo arriba</button><a href={leccion(r.l).leccion.url}>Ver la lección</a></div>
+      </div>)}
+    </div>
+  </main>
+</Base>
+<style>
+  .ray{max-width:1500px}.ejs{margin-top:22px}.ejs button{flex:0 1 auto;font-family:var(--ft)}.mira{margin:14px 0 18px;max-width:80ch;color:var(--texto2);min-height:3.2em}.mira :global(code){color:var(--a2)}
+  .mesa{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}.mesa .bts{padding-top:14px}.mesa .car{margin:0}.mesa .car:empty{display:none}.ve{border-color:color-mix(in srgb,var(--a3) 60%,var(--fondo));position:relative}.ve .pes{border-top:0;border-bottom:1px solid var(--borde);padding-bottom:0}.ve .sal{max-height:560px;min-height:300px;position:relative}
+  /* La luz que recorre la placa al mirar otra cosa */
+  .ve .sal.pasa{animation:revela .55s ease-out}.ve.pasa::after{content:"";position:absolute;left:0;right:0;top:56px;height:3px;background:var(--a2);box-shadow:0 0 18px 4px var(--a2);animation:barre .55s ease-out forwards;pointer-events:none}@keyframes barre{to{transform:translateY(480px);opacity:0}}@keyframes revela{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0)}}
+  .sal :global(h3){font-size:1.05rem;color:var(--a1);margin:4px 0 8px}.sal :global(pre.cod+h3){margin-top:20px}.sal :global(.cod+.cod){margin-top:10px}.sal :global(p){color:var(--texto2)}.sal :global(.ir){border:0;background:none;padding:4px 0;font-weight:700;color:var(--a2);text-decoration:underline;text-underline-offset:3px}.sal :global(.ts){font:14px var(--fm);color:var(--texto2);margin:0 8px}
+  .sal :global(.ra){display:grid;margin-top:10px;font:14px/1.5 var(--fm);overflow-x:auto}.sal :global(.ra button){text-align:left;white-space:pre;border:0;background:none;padding:2px 8px;font:inherit;border-radius:6px;width:max-content;min-width:100%}.sal :global(.ra i){font-style:normal;color:#4a5396}.sal :global(.ra b){color:var(--a3);font-weight:600}.sal :global(.ra :is(button:hover,.on)){background:color-mix(in srgb,var(--a2) 24%,#000)}
+  .ops{border-top:1px solid var(--borde)}.ops summary{padding:13px 18px;font-weight:700;cursor:pointer}.ops summary span{color:var(--a2);font-weight:400;margin-left:6px}.ops>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:4px;padding:0 12px 14px}.ops label{display:flex;gap:12px;padding:9px 8px;border-radius:var(--r);cursor:pointer}.ops label:hover{background:#ffffff0d}.ops input{flex:none;width:22px;height:22px;margin:1px 0 0;accent-color:var(--a1)}.ops b{display:block;font:600 14.5px/1.4 var(--fm);overflow-wrap:anywhere}.ops small{display:block;font-size:14px;line-height:1.4;color:var(--texto2)}
+  h2{font-size:clamp(1.7rem,2.5vw,2.4rem);color:var(--a3);margin:60px 0 10px}[data-resueltos]{max-width:900px;margin-top:20px}[data-resueltos] .seg{margin-bottom:14px}.re>.cod{border-bottom:1px solid var(--borde)}.re ol{list-style:none;padding:18px;display:grid;gap:12px;min-height:200px;align-content:start}.re li{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding-left:16px;border-left:4px solid var(--borde);opacity:.62}.re li.va{opacity:1;border-color:var(--a1)}.re li:last-child.va{border-color:var(--ok)}.re li .cod{padding:8px 12px;border-radius:var(--r);white-space:pre-wrap;overflow-wrap:anywhere}.re li p{color:var(--texto2)}
+  @media(max-width:1100px){.mesa{grid-template-columns:minmax(0,1fr)}.ve .sal{min-height:200px;max-height:460px}}
+</style>
+<script>import '../guiones/rayos';</script>

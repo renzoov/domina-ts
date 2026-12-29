@@ -1,20 +1,23 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { cuenta, rutas } from '../../datos/temario';
+import { SITIO } from '../../datos/sitio';
+import { cuenta, liso, rutas } from '../../datos/temario';
+import { pdf } from '../../datos/fichas';
 import { enLinea } from '../../util/pinta';
 export const getStaticPaths = () => rutas.map((r, k) => ({ params: { ruta: r.slug }, props: { k } }));
 const { k } = Astro.props, r = rutas[k];
 ---
-<Base titulo={`${r.titulo} · domina.ts`} descripcion={`${r.lema} ${r.secciones.length} secciones y ${cuenta(r)} lecciones de TypeScript, gratis y en español.`} ruta={k} portadilla migas={[[r.titulo, `/${r.slug}`]]}>
+<Base titulo={`${r.titulo} · domina.ts`} descripcion={`${r.lema} ${r.secciones.length} secciones y ${cuenta(r)} lecciones de TypeScript, gratis y en español.`} ruta={k} portadilla migas={[[r.titulo, `/${r.slug}`]]} ficha={{ '@type': 'Course', name: `TypeScript: ${r.titulo}`, provider: { '@type': 'Organization', name: 'domina.ts', url: SITIO }, about: { '@type': 'ComputerLanguage', name: 'TypeScript' }, hasPart: r.secciones.map((s) => ({ '@type': 'Syllabus', name: liso(s.titulo), description: `${s.lecciones.filter((x) => !x.reto).length} lecciones` })) }}>
   <main id="contenido" class="ru" style={`--c:var(--a${k + 1})`}>
     <p class="nn">Ruta {k + 1} de {rutas.length}</p>
     <h1>{r.titulo}</h1>
     <p class="ba">{r.lema} {r.secciones.length} secciones y {cuenta(r)} lecciones.</p>
-    <ol>{r.secciones.map((s) => <li><b>{s.n}</b><div><h2 set:html={enLinea(s.titulo)} /><p>{s.lecciones.filter((x) => !x.reto).length} lecciones{!s.lecciones.some((x) => x.publicada) && ', en camino'}</p>{s.lecciones.some((x) => x.publicada) && <ul>{s.lecciones.filter((x) => x.publicada).map((x) => <li><a href={x.url} class:list={{ reto: x.reto }}><span>{x.reto ? '★' : x.n}</span><b set:html={enLinea(x.reto ? 'Reto de la sección' : x.titulo)} /></a></li>)}</ul>}</div></li>)}</ol>
+    <ol>{r.secciones.map((s) => <li><b>{s.n}</b><div><h2 set:html={enLinea(s.titulo)} /><p>{s.lecciones.filter((x) => !x.reto).length} lecciones{!s.lecciones.some((x) => x.publicada) && ', en camino'}</p>{s.lecciones.some((x) => x.publicada) && <ul>{s.lecciones.filter((x) => x.publicada).map((x) => <li><a href={x.url} class:list={{ reto: x.reto }}><span>{x.reto ? '★' : x.n}</span><b set:html={enLinea(x.reto ? 'Reto de la sección' : x.titulo)} /></a></li>)}</ul>}{s.n > 0 && <a class="pdf" href={pdf(s.slug)} download>Ficha en PDF<span class="oculto"> de {s.titulo.replace(/[`*]/g, '')}</span></a>}</div></li>)}</ol>
   </main>
 </Base>
 <style>
   .ru{padding:20px var(--g) 0;max-width:1180px}.nn{color:var(--c);font-weight:700}h1{font-size:clamp(2.2rem,4vw,4rem);margin:6px 0 14px}.ba{font-size:1.15rem;color:var(--texto2);margin-bottom:22px}.bt{background:var(--c);border-color:var(--c)}
-  ol,ul{list-style:none}ol{columns:2;column-gap:16px;margin-top:30px}ol>li{break-inside:avoid;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;padding:18px;margin-bottom:16px;border:2px solid color-mix(in srgb,var(--c) 50%,var(--fondo));border-radius:22px;background:var(--pan)}li>b{font:700 1.5rem/1.15 var(--fm);color:var(--c);min-width:2ch}h2{font-size:1.2rem;line-height:1.25}li p{color:var(--texto2);font-size:15.5px}ul{margin-top:8px}ul a{display:flex;gap:10px;align-items:center;min-height:40px;padding:5px 8px;margin-left:-8px;border-radius:var(--r);text-decoration:none;line-height:1.35}ul a:hover{background:#ffffff14;color:var(--c)}ul a>span{flex:none;width:2.2ch;font:14px var(--fm);color:var(--c)}ul a b{font-weight:inherit}ul .reto{font-weight:700;color:var(--a2)}
+  ol,ul{list-style:none}ol{columns:2;column-gap:16px;margin-top:30px}ol>li{break-inside:avoid;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;padding:18px;margin-bottom:16px;border:2px solid color-mix(in srgb,var(--c) 50%,var(--fondo));border-radius:22px;background:var(--pan)}li>b{font:700 1.5rem/1.15 var(--fm);color:var(--c);min-width:2ch}h2{font-size:1.2rem;line-height:1.25}li p{color:var(--texto2);font-size:15.5px}ul{margin-top:8px}ul a{display:flex;gap:10px;align-items:center;min-height:40px;padding:5px 8px;margin-left:-8px;border-radius:var(--r);text-decoration:none;line-height:1.35}ul a:hover{background:#ffffff14;color:var(--c)}ul a>span{flex:none;width:2.2ch;font:14px var(--fm);color:var(--c)}ul a b{font-weight:inherit}
+  .pdf{display:inline-flex;align-items:center;gap:9px;min-height:40px;margin-top:6px;font-size:15px;font-weight:600;color:var(--texto2);text-underline-offset:4px}.pdf::before{content:"";width:13px;height:17px;border:2px solid var(--c);border-radius:2px 7px 2px 2px}.pdf:hover{color:var(--c)}ul .reto{font-weight:700;color:var(--a2)}
   @media(max-width:1000px){ol{columns:1}}
 </style>

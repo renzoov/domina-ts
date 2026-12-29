@@ -15,7 +15,7 @@ const colores = HighlightStyle.define([
   { tag: [t.number, t.bool], color: '#7df0c0' },
   { tag: t.comment, color: '#a9a9b9' },
 ]);
-export interface Editor { texto(): string; poner(s: string): void; mete(s: string): void; enfocar(): void; enfocado(): boolean; marca(errores: Falla[], tipos: Tipo[]): void }
+export interface Editor { texto(): string; poner(s: string): void; mete(s: string): void; enfocar(): void; enfocado(): boolean; /** Señala un trozo y lo trae a la vista */ senala(ini: number, fin: number): void; marca(errores: Falla[], tipos: Tipo[]): void }
 
 export function crearEditor(padre: Element, codigo: string, etiqueta: string, alCambiar: () => void, alTocar: (t?: Tipo) => void = () => {}): Editor {
   let tipos: Tipo[] = [];
@@ -34,6 +34,7 @@ export function crearEditor(padre: Element, codigo: string, etiqueta: string, al
     mete: (s) => { v.dispatch(v.state.replaceSelection(s)); v.focus(); },
     enfocar: () => v.focus(),
     enfocado: () => v.hasFocus,
+    senala: (ini, fin) => { const n = v.state.doc.length; v.dispatch({ selection: { anchor: Math.min(ini, n), head: Math.min(fin, n) }, scrollIntoView: true }); },
     marca(errores, ts) {
       const n = v.state.doc.length;
       tipos = ts;

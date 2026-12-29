@@ -20,7 +20,9 @@ for (const l of fuente.split(/\r?\n/)) {
     const r = rutas.at(-1)!, s = r.secciones.at(-1)!, titulo = m[2].replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '$1'), corto = slug(titulo.split(': ')[0]);
     // Dos lecciones con el mismo inicio usan el título completo
     const sl = s.lecciones.some((x) => x.slug === corto) ? slug(titulo) : corto, id = `${s.slug}/${sl}`;
-    s.lecciones.push({ n: +m[1], titulo, slug: sl, version: m[3], id, url: `/${r.slug}/${id}`, publicada: publicadas.has(id) });
+    // Una versión en mitad del título tampoco se enseña ahí
+    const dentro = titulo.match(/ \[([\d.]+)\]/);
+    s.lecciones.push({ n: +m[1], titulo: titulo.replace(/ \[[\d.]+\]/, ''), slug: sl, version: m[3] ?? dentro?.[1], id, url: `/${r.slug}/${id}`, publicada: publicadas.has(id) });
   }
 }
 // Cada sección cierra con un Reto. No cuenta como lección y aparece cuando está escrito.

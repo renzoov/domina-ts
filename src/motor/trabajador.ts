@@ -24,6 +24,7 @@ motor.then(() => manda({ listo: true }), (e) => manda({ roto: String(e?.message 
 onmessage = async ({ data: { id, que, codigo, mas } }) => {
   try {
     const m = await motor;
-    manda({ id, r: que === 'revisar' ? m.revisar(codigo, mas) : que === 'pruebas' ? probarTipos(m, codigo, mas) : m.conGuardas(codigo) });
+    const hace: Record<string, () => unknown> = { revisar: () => m.revisar(codigo, mas), pruebas: () => probarTipos(m, codigo, mas), guardas: () => m.conGuardas(codigo), arbol: () => m.arbol(codigo), dts: () => m.dts(codigo, mas), abiertos: () => m.abiertos(codigo, mas) };
+    manda({ id, r: hace[que]() });
   } catch (e: any) { manda({ id, mal: String(e?.message ?? e) }); }
 };

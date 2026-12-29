@@ -1,6 +1,52 @@
 ---
+// Lo que no existe. Cloudflare Pages la sirve con el código 404 en cualquier dirección que falte.
 import Base from '../layouts/Base.astro';
+import { rutas } from '../datos/temario';
 ---
-<Base titulo="Página no encontrada · domina.ts" descripcion="Esta página no existe." noindex>
-  <main id="contenido" style="padding:60px var(--g) 80px"><h1 style="font-size:clamp(2.2rem,4vw,4rem)">Aquí no hay nada</h1><p style="margin:18px 0 24px;color:var(--texto2)">La dirección cambió o la lección todavía no está escrita.</p><a class="bt" href="/">Volver al inicio</a></main>
+<Base titulo="Página no encontrada · domina.ts" descripcion="Esta dirección no lleva a ninguna página de domina.ts." noindex>
+  <main id="contenido" class="per">
+    <div class="tx">
+      <h1><span class="oculto">Error 404: </span>Houston, aquí no hay página</h1>
+      <p class="ba">La dirección está mal escrita o ha cambiado. TypeScript lo habría dicho así:</p>
+      <div class="panel"><div class="cab"><b>tsc</b><span class="mal">1 error</span></div>
+        <pre class="ter" tabindex="0"><i>viaje.ts:1:20</i> - <span class="mal">error TS2307</span>: No se encuentra el módulo <b data-ruta>'./esta-pagina'</b>.
+
+<i>1</i> import destino from <b class="err" data-ruta>'./esta-pagina'</b>;</pre></div>
+      <section data-quiza hidden><h2>¿Buscabas esto?</h2><ul data-lista></ul></section>
+      <div class="bts"><a class="bt" href="/">Volver al inicio</a><button type="button" class="bt d" data-buscar>Buscar un tema</button></div>
+      <nav aria-label="Otros caminos"><h2>O sigue por aquí</h2><ul>{rutas.map((r) => <li><a href={`/${r.slug}`}>{r.titulo}</a></li>)}<li><a href="/proyectos">Proyectos</a></li><li><a href="/rayos">Rayos TS</a></li><li><a href="/errores">Errores del compilador</a></li><li><a href="/chuleta">Chuleta</a></li><li><a href="/glosario">Glosario</a></li></ul></nav>
+    </div>
+    <svg class="esc" viewBox="0 0 520 520" aria-hidden="true">
+      <g fill="#fff">{[[40, 60], [120, 24], [300, 40], [470, 90], [500, 250], [30, 300], [70, 460], [240, 500], [420, 470], [200, 110], [380, 200], [150, 380], [330, 330]].map(([x, y], i) => <circle cx={x} cy={y} r={1.2 + (i % 3) * 0.5} />)}</g>
+      <text x="92" y="312" class="n">4</text><text x="428" y="312" class="n">4</text>
+      <g class="pla"><circle cx="260" cy="256" r="84" fill="#ff8440" /><path d="M182 226q78-24 156 4M178 262q80 18 164 2M196 312q66 16 128-2" stroke="#ffab70" stroke-width="13" fill="none" stroke-linecap="round" /><circle cx="292" cy="296" r="13" fill="#d9621f" /><circle cx="226" cy="206" r="8" fill="#d9621f" /></g>
+      <ellipse cx="260" cy="256" rx="138" ry="32" fill="none" stroke="#ffe066" stroke-width="7" transform="rotate(-14 260 256)" stroke-dasharray="330 104" stroke-dashoffset="-52" />
+      <path class="cu" d="M322 356C300 420 210 372 190 432" fill="none" stroke="#6fc8ff" stroke-width="3.500" stroke-linecap="round" stroke-dasharray="1 9" />
+      <g class="as"><g transform="translate(352 356) rotate(24)"><rect x="-34" y="-10" width="20" height="52" rx="8" fill="#6fc8ff" /><rect x="-24" y="-14" width="52" height="60" rx="18" fill="#fff" /><path d="M-20 0-46-20M26 0l28-22" stroke="#fff" stroke-width="15" stroke-linecap="round" /><path d="M-10 42l-8 32M14 42l14 30" stroke="#fff" stroke-width="17" stroke-linecap="round" /><path d="M-22 74h10M26 74l9-4" stroke="#ff8440" stroke-width="13" stroke-linecap="round" /><circle cx="2" cy="-38" r="31" fill="#fff" /><rect x="-18" y="-56" width="42" height="33" rx="15" fill="#101640" /><path d="M-9-47q6-5 13-4" stroke="#6fc8ff" stroke-width="4" fill="none" stroke-linecap="round" /><rect x="-10" y="6" width="24" height="16" rx="4" fill="#ff8440" /><path d="M-5 14h5M4 14h5" stroke="#fff" stroke-width="3" /></g></g>
+      <g transform="translate(168 452) rotate(-38)"><path d="M-30-9-46 0l16 9z" fill="#ffb03b" class="fu" /><path d="M-18-11-32-22v14zM-18 11-32 22V8z" fill="#ff8440" /><path d="M-30-11H8C22-11 32-5 38 0 32 5 22 11 8 11h-38z" fill="#fff" /><circle cx="12" cy="0" r="5" fill="#2f7fc4" /></g>
+    </svg>
+  </main>
 </Base>
+<style>
+  .per{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(20px,3vw,56px);align-items:center;padding:20px var(--g) 0;max-width:1400px}h1{font-size:clamp(2.2rem,4vw,4rem)}.ba{margin:16px 0 18px;font-size:1.15rem;color:var(--texto2);max-width:52ch}.ter{min-height:0;border-top:0}.ter b{overflow-wrap:anywhere}.bts{margin-top:22px}
+  h2{font-size:1.25rem;color:var(--a2);margin:26px 0 10px}nav h2{color:var(--a3)}ul{list-style:none;display:flex;flex-wrap:wrap;gap:8px}ul :global(a){display:inline-block;padding:8px 16px;border:2px solid var(--borde);border-radius:12px 24px 24px 12px;background:var(--pan);text-decoration:none;font-weight:600;line-height:1.3}ul :global(a:hover){border-color:var(--a2)}[data-lista]{display:grid}[data-lista] :global(a){display:block;border-color:var(--a2)}
+  .esc{width:100%;max-width:560px;justify-self:center}.n{font:900 210px var(--ft);fill:#6fc8ff;text-anchor:middle}.as{animation:deriva 7s ease-in-out infinite alternate;transform-origin:352px 356px}@keyframes deriva{from{transform:translate(-8px,6px) rotate(-9deg)}to{transform:translate(12px,-14px) rotate(11deg)}}.fu{animation:llama .18s infinite alternate;transform-origin:-30px 0}
+  @media(max-width:1000px){.per{grid-template-columns:minmax(0,1fr)}.esc{max-width:340px;order:-1}}
+</style>
+<script>
+  import { todos, uno } from '../guiones/comun';
+  import { llano } from '../guiones/filtro';
+  let pedida = location.pathname; try { pedida = decodeURIComponent(pedida); } catch { /* una dirección rota se enseña como llega */ }
+  const corta = pedida.replace(/\/+$/, '').slice(0, 60) || '/';
+  todos('[data-ruta]').forEach((b) => { b.textContent = `'.${corta}'`; });
+  // Las páginas que más se parecen a lo que se pidió, por trozos de tres letras
+  const trozos = (s: string) => { const t = ` ${llano(s).replace(/[^a-z0-9]+/g, ' ').trim()} `, r = new Set<string>(); for (let i = 0; i < t.length - 2; i++) r.add(t.slice(i, i + 3)); return r; };
+  const fin = trozos(pedida.split('/').filter(Boolean).at(-1) ?? ''), entero = trozos(pedida), comun = (a: Set<string>, b: Set<string>) => [...a].filter((x) => b.has(x)).length / Math.max(1, Math.min(a.size, b.size) * 0.6 + Math.max(a.size, b.size) * 0.4);
+  const cerca = [...new Map(todos<HTMLAnchorElement>('.lat a[href^="/"]').filter((a) => a.pathname !== '/').map((a) => [a.pathname, a])).values()]
+    .map((a) => ({ a, n: Math.max(comun(fin, trozos(a.pathname.split('/').at(-1)!)), comun(entero, trozos(a.pathname))) })).filter((x) => x.n > 0.42).sort((x, y) => y.n - x.n).slice(0, 3);
+  if (cerca.length) {
+    uno('[data-lista]').append(...cerca.map(({ a }) => { const li = document.createElement('li'), e = document.createElement('a'); e.href = a.pathname; e.innerHTML = a.querySelector('svg') ? a.textContent! : a.innerHTML; li.append(e); return li; }));
+    uno('[data-quiza]').hidden = false;
+  }
+  uno('[data-buscar]').onclick = () => { if (innerWidth <= 900 && !uno('.lat').classList.contains('ab')) uno('.abrir').click(); uno('.busca input').focus(); };
+</script>

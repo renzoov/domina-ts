@@ -1,12 +1,10 @@
 // Lo que cada etapa del compilador saca de un código: piezas, árbol, nombres, tipos y archivos.
 import * as ast from 'ts7/ast';
 import { createScanner } from 'ts7/ast/scanner';
+import { clase } from '../motor/nucleo.ts';
 import { enNodo } from '../motor/nodo.ts';
 import { revisa } from './revisa.ts';
 const K = ast.SyntaxKind as any;
-/** Los números que comparten dos nombres (el primero y el último de un grupo) salen con el de verdad. */
-const REPES: Record<string, string> = { FirstStatement: 'VariableStatement', FirstAssignment: 'EqualsToken', FirstLiteralToken: 'NumericLiteral', FirstBinaryOperator: 'LessThanToken', FirstTemplateToken: 'NoSubstitutionTemplateLiteral', LastTemplateToken: 'TemplateTail', FirstPunctuation: 'OpenBraceToken' };
-export const clase = (k: number): string => REPES[K[k]] ?? K[k];
 export interface Nodo { n: number; clase: string; texto: string }
 export interface Viaje { piezas: { clase: string; texto: string }[]; arbol: Nodo[]; nombres: { nombre: string; que: string; donde: string; usos: number }[]; tipos: { codigo: string; tipo: string }[]; js: string; dts: string }
 

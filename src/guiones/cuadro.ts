@@ -3,6 +3,7 @@ import { conGuardas, revisar } from '../motor/cliente';
 import { leerConfig, salidaTsc } from '../motor/config';
 import { correr, usaDom } from '../motor/correr';
 import type { Tipo } from '../motor/nucleo';
+import { empaca } from '../util/enlace';
 import { escapar, pinta } from '../util/pinta';
 import { prepara, rotula, signos } from './abrir';
 import { todos, uno } from './comun';
@@ -59,6 +60,10 @@ todos('[data-cuadro]').forEach((caja) => {
     if ((listo = await prepara(caja))) { caja.dataset.listo = ''; alDia(true); }
   };
   let listo = false;
+  // Se lleva lo que hay escrito ahora, no solo el ejemplo
+  const rayos = uno<HTMLAnchorElement>('[data-rayos]', caja);
+  rayos.addEventListener('pointerdown', lleva); rayos.addEventListener('focus', lleva);
+  function lleva() { if (ed) void empaca({ c: ed.texto(), o: opciones }).then((h) => { rayos.href = `/rayos${h}`; }); }
 });
 
 todos('[data-archivos]').forEach((caja) => {

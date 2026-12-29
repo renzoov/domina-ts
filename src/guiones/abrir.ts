@@ -3,7 +3,7 @@ import { encender, PESO } from '../motor/cliente';
 import ficha from '../datos/motor.json';
 import { uno } from './comun';
 const VISTO = 'domina-ts:motor';
-const bajado = () => { try { return localStorage.getItem(VISTO) === ficha.version; } catch { return false; } };
+export const bajado = () => { try { return localStorage.getItem(VISTO) === ficha.version; } catch { return false; } };
 /** El botón avisa del peso la primera vez. */
 export const rotula = (b: HTMLElement, texto: string) => { b.textContent = bajado() ? texto : `${texto} (descarga ${PESO}, una vez)`; };
 /** Enseña el avance de la descarga y devuelve si el compilador quedó listo. */

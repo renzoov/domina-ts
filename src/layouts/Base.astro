@@ -10,14 +10,20 @@ import '../estilos/practica.css';
 import Menu from '../components/Menu.astro';
 import Logo from '../components/Logo.astro';
 import Pie from '../components/Pie.astro';
+import { GOOGLE, PERFIL } from '../datos/sitio';
 import { rutas } from '../datos/temario';
-interface Props { titulo: string; descripcion: string; ruta?: number; actual?: string; /** Es la página de la propia ruta */ portadilla?: boolean; portada?: boolean; /** Espacio de Proyectos: sin menú de lecciones ni rutas */ proyectos?: boolean; noindex?: boolean; /** Camino desde el inicio, para los buscadores: nombre y dirección */ migas?: [string, string][] }
-const { titulo, descripcion, ruta, actual, portadilla = false, portada = false, proyectos = false, noindex = false, migas = [] } = Astro.props;
+interface Props { titulo: string; descripcion: string; ruta?: number; actual?: string; /** Es la página de la propia ruta */ portadilla?: boolean; portada?: boolean; /** Espacio de Proyectos: sin menú de lecciones ni rutas */ proyectos?: boolean; noindex?: boolean; /** Camino desde el inicio, para los buscadores: nombre y dirección */ migas?: [string, string][]; /** Lo que es la página, para los buscadores (schema.org) */ ficha?: Record<string, unknown> }
+const { titulo, descripcion, ruta, actual, portadilla = false, portada = false, proyectos = false, noindex = false, migas = [], ficha } = Astro.props;
 const enSitio = (r: string) => new URL(r, Astro.site).href;
 const canonica = enSitio(Astro.url.pathname.replace(/(\/index)?\.html$/, '') || '/');
-const datosGoogle = noindex ? null : portada
-  ? { '@context': 'https://schema.org', '@type': 'WebSite', name: 'domina.ts', alternateName: 'Domina TypeScript', url: enSitio('/'), inLanguage: 'es', description: descripcion }
-  : migas.length ? { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Inicio', '/'], ...migas].map(([name, r], i) => ({ '@type': 'ListItem', position: i + 1, name, item: enSitio(r) })) } : null;
+// Lo que leen los buscadores. Cada página dice qué es, dónde está y quién la hizo
+const autor = { '@type': 'Person', name: 'renzoov', url: PERFIL }, sitio = { '@type': 'WebSite', '@id': enSitio('/#web'), name: 'domina.ts', alternateName: 'Domina TypeScript', url: enSitio('/'), inLanguage: 'es' };
+const partes: Record<string, unknown>[] = noindex ? [] : [
+  ...(portada ? [{ ...sitio, description: descripcion, author: autor }] : []),
+  ...(ficha ? [{ name: migas.at(-1)?.[0], description: descripcion, url: canonica, inLanguage: 'es', isAccessibleForFree: true, image: enSitio('/og.png'), author: autor, isPartOf: sitio, ...ficha }] : []),
+  ...(migas.length ? [{ '@type': 'BreadcrumbList', itemListElement: [['Inicio', '/'], ...migas].map(([name, r], i) => ({ '@type': 'ListItem', position: i + 1, name, item: enSitio(r) })) }] : []),
+];
+const datosGoogle = partes.length ? { '@context': 'https://schema.org', '@graph': partes } : null;
 ---
 <!doctype html>
 <html lang="es">
@@ -27,12 +33,13 @@ const datosGoogle = noindex ? null : portada
     {[rubik, mono4, mono6, mono7].map((u) => <link rel="preload" href={u} as="font" type="font/woff2" crossorigin />)}
     <title>{titulo}</title>
     <meta name="description" content={descripcion} />
-    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonica} />}
+    {noindex ? <meta name="robots" content="noindex" /> : <><link rel="canonical" href={canonica} /><meta name="robots" content="max-image-preview:large" /></>}
+    {GOOGLE && <meta name="google-site-verification" content={GOOGLE} />}
     <meta property="og:title" content={titulo} />
     <meta property="og:description" content={descripcion} />
     <meta property="og:url" content={canonica} />
     <meta property="og:locale" content="es" />
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ficha ? 'article' : 'website'} />
     <meta property="og:site_name" content="domina.ts" />
     <meta property="og:image" content={enSitio('/og.png')} />
     <meta property="og:image:type" content="image/png" />

@@ -1,0 +1,55 @@
+---
+import Base from '../layouts/Base.astro';
+import { versiones } from '../datos/novedades';
+import { leccion } from '../datos/temario';
+import { enLinea, pinta } from '../util/pinta';
+import { revisa } from '../util/revisa';
+const listas = await Promise.all(versiones.map(async (v) => ({ ...v, cambios: await Promise.all(v.cambios.map(async (c) => {
+  const donde = `Novedades ${v.v}, ${c.t}`;
+  if (c.antes) await revisa(c.antes, { opciones: c.o, donde });
+  const r = c.ahora ? await revisa(c.ahora, { espera: c.espera, opciones: c.o, donde }) : null;
+  return { ...c, antesH: c.antes && pinta(c.antes), ahoraH: r ? pinta(c.ahora!, { errores: r.errores }) : c.texto && pinta(c.texto), msj: r?.errores[0]?.texto.split('\n')[0] };
+})) })));
+const n = versiones.reduce((a, v) => a + v.cambios.length, 0);
+---
+<Base titulo="Novedades de TypeScript, de la 5.0 a la 7.1 · domina.ts" descripcion={`Qué trae cada versión de TypeScript, de la 5.0 a la 7.1: ${n} cambios con código de antes y de ahora. Elige la tuya y mira qué ganas al actualizar.`} migas={[['Novedades', '/novedades']]}>
+  <main id="contenido" class="apo nov">
+    <h1>Qué hay de nuevo</h1>
+    <p class="ba">Lo que cambia tu forma de escribir, versión a versión, con código comprobado. Están las novedades que vas a usar, no todas.</p>
+    <div class="elige"><p id="tuya">¿Cuál usas? Te enseño solo lo que ha llegado después.</p>
+      <div class="seg" role="group" aria-labelledby="tuya">{['Todas', ...versiones.slice(1).map((v) => v.v).reverse()].map((v, i) => <button type="button" data-v={i ? v : ''} aria-pressed={i ? 'false' : 'true'}>{v}</button>)}</div>
+      <p class="hay" data-hay role="status"></p></div>
+    <ol class="vs">{listas.map((v, k) => <li data-ver={v.v} id={`v${v.v}`} style={`--c:var(--a${(k % 3) + 1})`}>
+      <header><h2><span class="oculto">TypeScript </span>{v.v}</h2><p><b>{v.f}</b><Fragment set:html={enLinea(v.dice)} /></p></header>
+      <div class="cs">{v.cambios.map((c) => <article>
+        <h3 set:html={enLinea(c.t)} /><p set:html={enLinea(c.dice)} />
+        {c.antesH && <><p class="ro">Antes</p><pre class="cod" tabindex="0"><code set:html={c.antesH} /></pre></>}
+        {c.ahoraH && <>{c.antesH && <p class="ro si">Ahora</p>}<pre class="cod" tabindex="0"><code set:html={c.ahoraH} /></pre></>}
+        {c.msj && <p class="fm" lang="en">{c.msj}</p>}
+        {c.l && <a href={leccion(c.l).leccion.url}>Ver la lección<span class="oculto"> de {c.t.replace(/`/g, '')}</span></a>}
+      </article>)}</div>
+      <div class="cui"><h3>Al actualizar</h3><ul>{v.cuidado.map((x) => <li set:html={enLinea(x)} />)}</ul><a href={`https://devblogs.microsoft.com/typescript/announcing-typescript-${v.v.replace('.', '-')}/`} rel="noopener">Anuncio oficial de la {v.v}, en inglés</a></div>
+    </li>)}</ol>
+  </main>
+</Base>
+<style>
+  .nov{max-width:1360px}.elige{margin:24px 0 10px;padding:18px 20px;border:2px dashed var(--a2);border-radius:20px}.elige>p:first-child{font-weight:700;margin-bottom:12px}.elige .seg button{flex:0 1 auto;min-width:62px}.elige .hay{margin-top:10px}
+  .vs{list-style:none;margin-top:30px}.vs>li{position:relative;padding:0 0 46px 40px;scroll-margin-top:14px}.vs>li::before{content:"";position:absolute;left:11px;top:26px;bottom:-26px;border-left:3px dashed color-mix(in srgb,var(--c) 60%,var(--fondo))}.vs>li:last-child::before{display:none}.vs>li::after{content:"";position:absolute;left:0;top:14px;width:25px;height:25px;border-radius:50%;background:var(--c);box-shadow:inset -6px -4px 0 #0004}
+  header{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 20px;align-items:center;margin-bottom:16px}h2{font-size:clamp(2.6rem,4.4vw,4rem);line-height:1;color:var(--c)}header p{color:var(--texto2)}header b{display:block;color:#fff}
+  .cs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:16px}article{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-content:start;padding:18px;border:2px solid color-mix(in srgb,var(--c) 42%,var(--fondo));border-radius:20px;background:var(--pan)}article h3{font-size:1.18rem}article p{color:var(--texto2)}article .cod{border-radius:var(--r);padding:12px 14px;font-size:14px}.ro{font-weight:700;font-size:15px;margin-top:4px}.ro.si{color:var(--ok)}article .fm{color:var(--no);font-size:14px}article>a{justify-self:start;min-height:32px;display:inline-flex;align-items:center}
+  .cui{margin-top:16px;padding:16px 20px;border-left:5px solid var(--c);background:var(--pan);border-radius:0 var(--r) var(--r) 0}.cui h3{font-size:1.05rem;color:var(--c)}.cui ul{padding-left:20px;margin:6px 0 8px;color:var(--texto2);display:grid;gap:4px}
+  @media(max-width:600px){.vs>li{padding-left:0}.vs>li::before,.vs>li::after{display:none}header{grid-template-columns:minmax(0,1fr)}article{padding:14px}}
+</style>
+<script>
+  import { marca, todos, uno } from '../guiones/comun';
+  const bs = todos('[data-v]'), ls = todos('[data-ver]'), hay = uno('[data-hay]'), num = (v: string) => { const [a, b] = v.split('.').map(Number); return a * 100 + b; }, GUARDA = 'domina-ts:version';
+  const elige = (v: string) => {
+    marca(bs, bs.findIndex((b) => b.dataset.v === v));
+    ls.forEach((l) => { l.hidden = !!v && num(l.dataset.ver!) <= num(v); });
+    const n = ls.filter((l) => !l.hidden);
+    hay.textContent = v ? `Desde la ${v}: ${n.length === 1 ? '1 versión' : `${n.length} versiones`} y ${n.reduce((a, l) => a + l.querySelectorAll('article').length, 0)} cambios.` : '';
+  };
+  bs.forEach((b) => { b.onclick = () => { elige(b.dataset.v!); try { localStorage.setItem(GUARDA, b.dataset.v!); } catch { /* navegación privada */ } }; });
+  // Con un enlace a una versión concreta se enseñan todas
+  if (!location.hash) try { const v = localStorage.getItem(GUARDA); if (v && bs.some((b) => b.dataset.v === v)) elige(v); } catch { /* navegación privada */ }
+</script>

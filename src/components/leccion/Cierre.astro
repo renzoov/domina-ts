@@ -1,5 +1,6 @@
 ---
 // Final de la lección: aviso de errores, interruptor «leída» y lecciones vecinas.
+import { pdf } from '../../datos/fichas';
 import { reportarLeccion } from '../../datos/sitio';
 import { liso, todas } from '../../datos/temario';
 import { enLinea } from '../../util/pinta';
@@ -9,6 +10,7 @@ const vecinas = [{ rotulo: 'Anterior', clase: 'ant', x: todas[i - 1] }, { rotulo
 ---
 <div class="fin">
   <p class="reporte">¿Viste un error en esta lección? <a href={reportarLeccion(leccion.url, liso(leccion.titulo))} target="_blank" rel="noopener noreferrer">Avísame en GitHub<span class="oculto"> (se abre en otra pestaña)</span></a> y lo corrijo.</p>
+  {leccion.reto && seccion.n > 0 && <p class="pdf"><span><b>La sección, en papel</b>Las ideas, los dibujos y un código de cada lección, para imprimir o guardar.</span><a class="bt d" href={pdf(seccion.slug)} download>Descargar la ficha</a></p>}
   <label class="marcar"><input type="checkbox" data-leida={leccion.id} data-seccion={JSON.stringify(ids)} />
     <svg viewBox="0 0 60 84" aria-hidden="true"><path class="fu" d="M20 60h20L30 82z" /><path class="cu" d="M30 4c14 11 16 28 10 46H20C14 32 16 15 30 4z" /><path class="al" d="M17 38 7 56l12-3zM43 38l10 18-12-3z" /><path class="ok" d="M22 29l6 7 11-14" /></svg>
     <span class="tx"><b class="no">Marcar como leída</b><b class="si">Lección leída</b><small>Sección {seccion.n}: <span data-suma>0</span> de {ids.length} lecciones leídas</small></span>
@@ -25,6 +27,7 @@ const vecinas = [{ rotulo: 'Anterior', clase: 'ant', x: todas[i - 1] }, { rotulo
   svg{flex:none;width:46px;overflow:visible;fill:#55597a}.fu{fill:var(--a2);opacity:0;transform:scaleY(.2);transform-origin:50% 60px;transition:.35s}.ok{fill:none;stroke:var(--sobre);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;opacity:0}.cu,.al{transition:fill .3s}:checked~svg{animation:sube 1s cubic-bezier(.3,1.4,.5,1)}:checked~svg .cu{fill:#fff}:checked~svg .al{fill:var(--a1)}:checked~svg :is(.fu,.ok){opacity:1;transform:none}@keyframes sube{40%{transform:translateY(-16px)}}
   .tx{display:grid;gap:3px}.tx b{font-weight:900;font-size:1.25rem;line-height:1.2;color:var(--a2)}.tx small{font-size:.95rem;color:var(--texto2)}.tx .si{display:none;color:var(--ok)}:checked~.tx .si{display:block}:checked~.tx .no{display:none}.marcar:has(:checked){border-color:var(--ok)}
   .vecinas{display:grid;grid-template-columns:1fr 1fr;gap:16px}.vecina{--c:var(--a1);display:grid;gap:4px;align-content:center;min-height:92px;padding:14px 22px;border:2px solid var(--c);text-decoration:none}.ant{border-radius:12px 22px 22px 12px;--c:var(--a3)}.sig{border-radius:12px 46px 46px 12px;padding-right:34px}.vecina small{font-size:14.5px;font-weight:700;color:var(--c)}.vecina b{font-weight:700;font-size:1.05rem;line-height:1.3}a.vecina:hover{background:var(--c);color:var(--sobre)}a.vecina:hover small{color:inherit}.prox{border-style:dashed;color:var(--texto2)}
+  .pdf{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding:16px 22px;border:2px solid var(--a3);border-radius:22px;background:var(--pan);color:var(--texto2)}.pdf span{flex:1 1 300px}.pdf b{display:block;color:#fff}
   .reporte{color:var(--texto2)}.reporte a{color:var(--a3);text-decoration:underline;text-underline-offset:3px}.reporte a:hover{color:var(--a2)}
   @media(max-width:620px){.vecinas{grid-template-columns:minmax(0,1fr)}.sig{order:-1}}
 </style>

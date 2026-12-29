@@ -2,6 +2,7 @@
 // «El código»: errores subrayados, el tipo de cada variable, el JavaScript y el resultado.
 // De entrada todo sale ya calculado; el compilador se descarga solo si el alumno quiere escribir.
 import type { Opciones } from '../../motor/nucleo';
+import { empaca } from '../../util/enlace';
 import { pinta } from '../../util/pinta';
 import { corre, revisa, tocables } from '../../util/revisa';
 interface Props { archivo: string; codigo: string; espera?: number[]; opciones?: Opciones }
@@ -23,6 +24,6 @@ const pes = [['errores', 'Errores'], ['tipos', 'Tipos'], ['resultado', 'Resultad
     <div data-sal="resultado" hidden={abierta !== 'resultado'}><pre>{sale.map((l, i) => <><span class={l.mal ? 'mal' : undefined}>{l.t}</span>{i < sale.length - 1 && '\n'}</>)}</pre></div>
     <div data-sal="js" hidden><pre class="cod"><code set:html={pinta(r.js.replace(/^"use strict";\n/, '').trimEnd())} /></pre></div>
   </div>
-  <div class="bts"><button type="button" class="bt" data-abrir>Editar</button><button type="button" class="bt d" data-volver hidden>Volver al original</button><div class="car" data-carga role="status"></div></div>
+  <div class="bts"><button type="button" class="bt" data-abrir>Editar</button><button type="button" class="bt d" data-volver hidden>Volver al original</button><a class="bt d" href={`/rayos${await empaca({ c: codigo, o: opciones })}`} data-rayos>Abrir en Rayos TS</a><div class="car" data-carga role="status"></div></div>
 </div>
 <script>import '../../guiones/cuadro';</script>

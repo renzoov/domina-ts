@@ -1,0 +1,46 @@
+---
+import Base from '../layouts/Base.astro';
+import { chuleta, ordenes } from '../datos/chuleta';
+import { leccion } from '../datos/temario';
+import { enLinea, pinta } from '../util/pinta';
+import { revisa } from '../util/revisa';
+import { slug } from '../util/slug';
+for (const g of chuleta) for (const n of g.notas) await revisa(n.antes ? `${n.antes}\n${n.c}` : n.c, { espera: n.espera, opciones: n.o, donde: `Chuleta, ${n.t}` });
+const total = chuleta.reduce((a, g) => a + g.notas.length, 0);
+---
+<Base titulo="Chuleta de TypeScript en español · domina.ts" descripcion={`${total} trozos de TypeScript listos para copiar: objetos, funciones, genéricos, tipos de utilidad y más. Se busca, se copia y se imprime.`} migas={[['Chuleta', '/chuleta']]}>
+  <main id="contenido" class="apo chu">
+    <h1>Chuleta</h1>
+    <p class="ba">{total} trozos de código para cuando sabes lo que quieres y no te acuerdas de cómo se escribe. Todos compilan en TypeScript 7.</p>
+    <div class="arr"><label class="bus">¿Qué quieres hacer?<input type="search" data-busca autocomplete="off" placeholder="recorrer un objeto" /></label><button type="button" class="bt d" data-imprime>Imprimir</button></div>
+    <p class="hay" data-hay role="status"></p>
+    <ul class="sal-a" aria-label="Temas">{chuleta.map((g) => <li><a href={`#${slug(g.t)}`}>{g.t}</a></li>)}<li><a href="#terminal">Terminal</a></li></ul>
+    {chuleta.map((g, k) => (
+      <section data-grupo style={`--c:var(--a${(k % 3) + 1})`}>
+        <h2 id={slug(g.t)}>{g.t}</h2>
+        <div class="hojas">{g.notas.map((n) => <article data-ficha={`${n.t} ${g.t} ${n.c}`}><h3>{n.t}</h3><pre class="cod" tabindex="0"><code set:html={pinta(n.c)} /></pre><p><button type="button" data-copia>Copiar<span class="oculto"> {n.t}</span></button><a href={leccion(n.l).leccion.url}>Lección<span class="oculto"> de {n.t}</span></a></p></article>)}</div>
+      </section>
+    ))}
+    <section data-grupo style="--c:var(--a1)"><h2 id="terminal">Terminal</h2>
+      <div class="hojas">{ordenes.map(([o, d]) => <article data-ficha={`${o} ${d} terminal`}><h3 set:html={enLinea(d)} /><pre class="cod" tabindex="0"><code>{o}</code></pre><p><button type="button" data-copia>Copiar<span class="oculto"> {o}</span></button></p></article>)}</div></section>
+  </main>
+</Base>
+<style>
+  .chu{max-width:1500px}.arr{display:flex;flex-wrap:wrap;gap:14px;align-items:end}.arr .bus{flex:1 1 320px;margin-bottom:0}.arr .bt{min-height:54px}.hay{margin-top:8px}
+  section{margin-top:34px;scroll-margin-top:14px}h2{font-size:clamp(1.5rem,2.2vw,2rem);color:var(--c);margin-bottom:14px;padding-bottom:8px;border-bottom:3px solid var(--c)}
+  .hojas{columns:2 440px;column-gap:16px}article{break-inside:avoid;margin-bottom:16px;border:2px solid color-mix(in srgb,var(--c) 40%,var(--fondo));border-radius:18px;background:var(--pan);overflow:hidden}h3{padding:12px 16px 9px;font-size:1.05rem}article .cod{font-size:14px;padding:12px 16px;border-block:1px solid var(--borde)}article p{display:flex;justify-content:space-between;align-items:center;padding:2px 16px}article :is(button,a){min-height:44px;display:inline-flex;align-items:center;font-size:15px}article button{border:0;background:none;padding:0;color:var(--texto2);font-weight:700}article button:hover{color:var(--a2)}
+  @media print{
+    :global(.lat),:global(.top),:global(.pf),:global(#fondo),:global(.saltar),.arr,.hay,.sal-a,article p{display:none!important}:global(html),:global(body){background:#fff!important;color:#000!important}:global(.todo){margin:0!important;overflow:visible!important}.chu{padding:0;max-width:none}h1{font-size:20pt!important}.ba{color:#333!important;font-size:9.5pt!important}section{margin-top:10pt}h2{color:#000;border-color:#000;font-size:12pt;margin-bottom:6pt;padding-bottom:2pt;break-after:avoid}.hojas{columns:3;column-gap:7pt}article{background:#fff;border:1px solid #999;border-radius:5pt;margin-bottom:7pt}h3{color:#000;font-size:8pt;padding:3pt 6pt}article .cod{background:#fff;border:0;padding:0 6pt 5pt;font-size:6.6pt;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;color:#000}article .cod :global(span){color:#000}article .cod :global(.kw){font-weight:700}article .cod :global(.cm){color:#555}
+  }
+  @page{margin:11mm}
+</style>
+<script>
+  import { filtro } from '../guiones/filtro';
+  import { todos, uno } from '../guiones/comun';
+  filtro(['trozo', 'trozos']);
+  uno('[data-imprime]').onclick = () => print();
+  todos('[data-copia]').forEach((b) => {
+    const t = b.firstChild!, antes = t.textContent!;
+    b.onclick = async () => { try { await navigator.clipboard.writeText(b.closest('article')!.querySelector('pre')!.textContent!); t.textContent = 'Copiado'; } catch { t.textContent = 'Selecciona y copia'; } setTimeout(() => { t.textContent = antes; }, 1800); };
+  });
+</script>

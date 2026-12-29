@@ -6,9 +6,12 @@ interface Props { ruta?: number; actual?: string; /** Es la página de la propia
 const { ruta = 0, actual, portadilla } = Astro.props;
 // Texto, dirección (si ya existe) y dibujo de 24 × 24: .a es el trazo y .b lo que se mueve al señalar
 const camino: { t: string; u?: string; d: string }[] = [
-  { t: 'Rayos TS', d: '<path class="a" d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><path class="b" d="M3 12h18"/>' },
+  { t: 'Rayos TS', u: '/rayos', d: '<path class="a" d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><path class="b" d="M3 12h18"/>' },
   { t: '¿Cuál uso?', u: '/cual-uso', d: '<path class="a" d="M12 21v-7M12 14C12 9 6 10 6 4M12 14c0-5 6-4 6-10"/><path class="b" d="M3 7l3-3 3 3M15 7l3-3 3 3"/>' },
   { t: 'Errores del compilador', u: '/errores', d: '<path class="a" d="M12 3 2 20h20z"/><path class="b" d="M12 9v5M12 17v.1"/>' },
+  { t: 'Chuleta', u: '/chuleta', d: '<path class="a" d="M6 3h9l4 4v14H6z"/><path class="b" d="M9 11h6M9 15h4"/>' },
+  { t: 'Tu tsconfig', u: '/tsconfig', d: '<path class="a" d="M8 3C4 3 7 10 3 12c4 2 1 9 5 9M16 3c4 0 1 7 5 9-4 2-1 9-5 9"/><path class="b" d="M9 12h.1M12 12h.1M15 12h.1"/>' },
+  { t: 'Novedades', u: '/novedades', d: '<path class="a" d="M12 21V11M6 21h12"/><path class="b" d="M12 3l1.500 3.500L17 8l-3.500 1.500L12 13l-1.500-3.500L7 8l3.500-1.500z"/>' },
   { t: 'Glosario', u: '/glosario', d: '<path class="a" d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1z"/><path class="b" d="M12 6v14"/>' },
   { t: 'Mi progreso', u: '/progreso', d: '<circle class="a" cx="12" cy="12" r="6"/><path class="b" d="M6.500 15C2 18 1 20 3 20.500 7 21 20 10 21 5c0-2-3-1.500-6 .8"/>' },
 ];
