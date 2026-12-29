@@ -47,8 +47,10 @@ export async function getStaticPaths() {
 }
 const { entrada, i } = Astro.props, { ruta, seccion, leccion } = todas[i], d = entrada.data;
 const { Content } = await render(entrada);
+// Google corta los títulos largos: si el del temario no cabe, se usa el de la cabecera
+const tituloCorto = liso(leccion.titulo.length > 60 ? d.cabecera ?? leccion.titulo : leccion.titulo);
 ---
-<Base titulo={`${liso(leccion.titulo)} · domina.ts`} descripcion={d.resumen} {ruta} actual={entrada.id} migas={[[rutas[ruta].titulo, `/${rutas[ruta].slug}`], [liso(leccion.titulo), leccion.url]]} ficha={{ '@type': ['LearningResource', 'TechArticle'], headline: liso(leccion.titulo), learningResourceType: leccion.reto ? 'Ejercicios' : 'Lección', educationalLevel: rutas[ruta].titulo, timeRequired: `PT${d.minutos}M`, about: { '@type': 'ComputerLanguage', name: 'TypeScript' }, articleSection: liso(seccion.titulo) }}>
+<Base titulo={`${tituloCorto} · domina.ts`} descripcion={d.resumen} {ruta} actual={entrada.id} migas={[[rutas[ruta].titulo, `/${rutas[ruta].slug}`], [liso(leccion.titulo), leccion.url]]} ficha={{ '@type': ['LearningResource', 'TechArticle'], headline: liso(leccion.titulo), learningResourceType: leccion.reto ? 'Ejercicios' : 'Lección', educationalLevel: rutas[ruta].titulo, timeRequired: `PT${d.minutos}M`, about: { '@type': 'ComputerLanguage', name: 'TypeScript' }, articleSection: liso(seccion.titulo) }}>
   <main id="contenido" class="lec">
     <div class="cuerpo">
       <header>

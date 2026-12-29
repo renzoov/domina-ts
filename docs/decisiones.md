@@ -163,7 +163,7 @@ TypeScript 7.1.2 (`typescript/wasm`) frente a 6.0.3, dentro de un Worker, en Chr
 - [ ] **4. Rutas 1, 2 y 3**, con revisión del usuario al terminar cada una. Ruta 1 escrita el 2026-12-28 (14 secciones, 111 lecciones y 14 Retos), ruta 2 el mismo día (7, 56 y 7) y ruta 3 el 2026-12-29 (4, 21 y 4). Falta la revisión del usuario.
 - [x] **5. Rayos TS, chuleta y generador de `tsconfig`.** Hechos el 2026-12-29, con Novedades, las fichas en PDF y la 404. Falta la revisión del usuario.
 - [x] **6. Proyectos.** Los nueve, el 2026-12-29. Falta la revisión del usuario.
-- [ ] **7. Revisión final y publicación.** Hechos README, licencias y lo de Google (2026-12-29). Quedan los pasos del usuario, en `docs/publicar.md`: probar en un iPhone, conectar Cloudflare Pages y dar de alta Search Console.
+- [ ] **7. Revisión final y publicación.** Hechos README, licencias y lo de Google (2026-12-29). Publicada en https://domina-ts.pages.dev el mismo día, con el código de Search Console puesto. Quedan los pasos del usuario: probar en un iPhone, y verificar y enviar el mapa en Search Console (`docs/publicar.md`).
 
 ## Cambios de la revisión de la muestra
 
