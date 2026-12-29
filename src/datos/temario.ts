@@ -31,6 +31,8 @@ for (const r of rutas) for (const s of r.secciones) {
 export const todas = rutas.flatMap((r, k) => r.secciones.flatMap((s) => s.lecciones.map((l) => ({ ruta: k, seccion: s, leccion: l }))));
 for (const id of publicadas) if (!todas.some((t) => t.leccion.id === id)) throw new Error(`La lección «${id}» no está en docs/temario.md`);
 export const abiertas = todas.filter((t) => t.leccion.publicada);
+/** Una lección por su «seccion/tema», para enlazarla. Si no existe, la web no se construye. */
+export const leccion = (id: string) => abiertas.find((t) => t.leccion.id === id) ?? (() => { throw new Error(`No hay ninguna lección «${id}»`); })();
 export const cuenta = (r: Ruta) => r.secciones.reduce((a, s) => a + s.lecciones.filter((x) => !x.reto).length, 0);
 export const totales = { secciones: rutas.flatMap((r) => r.secciones).length, lecciones: todas.filter((t) => !t.leccion.reto).length };
 if (totales.secciones !== 25 || totales.lecciones !== 188) throw new Error(`El temario se leyó mal: ${JSON.stringify(totales)}`);

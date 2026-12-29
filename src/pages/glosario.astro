@@ -1,0 +1,32 @@
+---
+import Base from '../layouts/Base.astro';
+import { glosario } from '../datos/glosario';
+import { leccion, liso } from '../datos/temario';
+import { enLinea } from '../util/pinta';
+import { slug } from '../util/slug';
+const letras = new Map<string, typeof glosario>();
+for (const x of glosario) { const l = slug(liso(x.t))[0].toUpperCase(); letras.set(l, [...(letras.get(l) ?? []), x]); }
+---
+<Base titulo="Glosario de TypeScript en español · domina.ts" descripcion={`${glosario.length} palabras de TypeScript explicadas en una o dos frases, con su nombre en inglés y la lección donde se aprende cada una.`} migas={[['Glosario', '/glosario']]}>
+  <main id="contenido" class="apo">
+    <h1>Glosario</h1>
+    <p class="ba">{glosario.length} palabras de TypeScript en una o dos frases, con su nombre en inglés, que es como las verás en los mensajes y en la documentación.</p>
+    <label class="bus">Busca una palabra, en español o en inglés<input type="search" data-busca autocomplete="off" placeholder="narrowing" /></label>
+    <p class="hay" data-hay role="status"></p>
+    <ul class="sal-a" aria-label="Letras">{[...letras.keys()].map((l) => <li><a href={`#letra-${l}`}>{l}</a></li>)}</ul>
+    {[...letras].map(([l, xs], k) => (
+      <section data-grupo style={`--c:var(--a${(k % 3) + 1})`}>
+        <h2 id={`letra-${l}`}>{l}</h2>
+        <dl>{xs.map((x) => <div id={slug(liso(x.t))} data-ficha={`${liso(x.t)} ${x.en} ${liso(x.dice)}`}><dt><span set:html={enLinea(x.t)} />{x.en && x.en.toLowerCase() !== liso(x.t).toLowerCase() && <i lang="en">{x.en}</i>}</dt><dd><span set:html={enLinea(x.dice)} /> <a href={leccion(x.l).leccion.url}>Ver la lección<span class="oculto"> de {liso(x.t)}</span></a></dd></div>)}</dl>
+      </section>
+    ))}
+  </main>
+</Base>
+<style>
+  section{display:grid;grid-template-columns:3.2rem minmax(0,1fr);gap:14px;margin-top:30px}h2{font-size:2.6rem;line-height:1;color:var(--c)}dl{margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:12px}dl>div{padding:15px 18px;border:2px solid color-mix(in srgb,var(--c) 42%,var(--fondo));border-radius:18px;background:var(--pan)}dl>div:target{border-color:var(--c)}dt{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;font-weight:700;font-size:1.12rem;line-height:1.3}dt i{font:14px var(--fm);color:var(--c)}dt :global(code),dd :global(code){color:var(--a2);overflow-wrap:anywhere}dd{margin:6px 0 0;color:var(--texto2)}dd a{white-space:nowrap}
+  @media(max-width:600px){section{grid-template-columns:minmax(0,1fr);gap:10px}}
+</style>
+<script>
+  import { filtro } from '../guiones/filtro';
+  filtro(['palabra', 'palabras']);
+</script>

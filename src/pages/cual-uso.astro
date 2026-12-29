@@ -1,0 +1,50 @@
+---
+import Base from '../layouts/Base.astro';
+import { decisiones } from '../datos/cual';
+import { leccion } from '../datos/temario';
+import { enLinea, pinta } from '../util/pinta';
+import { revisa } from '../util/revisa';
+const listas = await Promise.all(decisiones.map(async (d) => ({ ...d, salidas: await Promise.all(d.salidas.map(async (s) => ({ ...s, l: leccion(s.l).leccion, html: pinta(s.codigo, { errores: (await revisa(s.codigo, { espera: s.espera, opciones: s.o, donde: `¿Cuál uso? ${d.id}` })).errores }) }))) })));
+---
+<Base titulo="¿Cuál uso? Decisiones de TypeScript · domina.ts" descripcion="interface o type, enum o unión, unknown o any, satisfies o as… Responde una o dos preguntas y llega a la opción que te conviene." migas={[['¿Cuál uso?', '/cual-uso']]}>
+  <main id="contenido" class="apo">
+    <h1>¿Cuál uso?</h1>
+    <p class="ba">{listas.length} dudas de todos los días. Responde una o dos preguntas y llega a la opción que te conviene.</p>
+    <ul class="sal-a" aria-label="Dudas">{listas.map((d) => <li><a href={`#${d.id}`} set:html={enLinea(d.t.replace(/^¿|\?$/g, ''))} /></li>)}</ul>
+    {listas.map((d, k) => (
+      <section class="panel" id={d.id} data-cual={JSON.stringify(d.rama)} style={`--c:var(--a${(k % 3) + 1})`}>
+        <h2 set:html={enLinea(d.t)} />
+        <p class="pa" set:html={enLinea(d.dice)} />
+        <div class="pr" data-pr hidden>
+          <p data-p aria-live="polite"></p>
+          <div class="bts"><button type="button" class="bt" data-si>Sí</button><button type="button" class="bt d" data-no>No</button><button type="button" class="bt d" data-otra hidden>Responder otra vez</button></div>
+        </div>
+        <ul class="ops-c">{d.salidas.map((s) => <li><h3 set:html={enLinea(s.v)} /><p set:html={enLinea(s.dice)} /><pre class="cod" tabindex="0"><code set:html={s.html} /></pre><p class="le"><a href={s.l.url} set:html={enLinea(s.l.titulo)} /></p></li>)}</ul>
+      </section>
+    ))}
+  </main>
+</Base>
+<style>
+  section{margin-top:26px;padding:22px;border-color:color-mix(in srgb,var(--c) 55%,var(--fondo))!important;scroll-margin-top:14px}h2{color:var(--c);font-size:clamp(1.4rem,2.1vw,1.9rem)}.pa{color:var(--texto2);margin:8px 0 16px}
+  .pr{padding:16px 18px;margin-bottom:16px;border:2px dashed var(--c);border-radius:18px;background:var(--fondo)}[data-p]{font-weight:700;font-size:1.12rem;line-height:1.4;margin-bottom:14px}
+  .ops-c{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:14px;list-style:none}.ops-c li{display:grid;grid-template-rows:auto auto 1fr auto;gap:10px;padding:16px;border:2px solid var(--borde);border-radius:18px;transition:opacity .3s,border-color .3s}.ops-c h3{font-size:1.15rem}.ops-c p{color:var(--texto2)}.ops-c .cod{padding:12px 14px;border-radius:var(--r);font-size:14px}.ops-c .esta{order:-1;border-color:var(--ok)}.ops-c .esta h3::before{content:"✓ ";color:var(--ok)}.ops-c .otra{opacity:.7}.ops-c .otra:is(:hover,:focus-within){opacity:1}
+  @media(max-width:600px){section{padding:16px}}
+</style>
+<script>
+  import { todos, uno } from '../guiones/comun';
+  import { enLinea } from '../util/pinta';
+  import type { Rama } from '../datos/cual';
+  todos('[data-cual]').forEach((s) => {
+    const raiz = JSON.parse(s.dataset.cual!) as Rama, p = uno('[data-p]', s), si = uno<HTMLButtonElement>('[data-si]', s), no = uno<HTMLButtonElement>('[data-no]', s), otra = uno<HTMLButtonElement>('[data-otra]', s), sale = todos('.ops-c li', s);
+    let en = raiz;
+    const pinta = () => {
+      const fin = typeof en === 'number';
+      p.innerHTML = typeof en === 'number' ? `Para ti: ${uno('h3', sale[en]).innerHTML}` : enLinea(en.p);
+      si.hidden = no.hidden = fin; otra.hidden = !fin;
+      sale.forEach((l, i) => { l.classList.toggle('esta', i === en); l.classList.toggle('otra', fin && i !== en); });
+    };
+    const ir = (r: 'si' | 'no') => { if (typeof en !== 'number') en = en[r]; pinta(); if (typeof en === 'number') otra.focus({ preventScroll: true }); };
+    si.onclick = () => ir('si'); no.onclick = () => ir('no'); otra.onclick = () => { en = raiz; pinta(); si.focus({ preventScroll: true }); };
+    uno('[data-pr]', s).hidden = false; pinta();
+  });
+</script>

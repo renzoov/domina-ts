@@ -1,0 +1,72 @@
+---
+import Base from '../layouts/Base.astro';
+import { errores, grupos, type ErrorTs } from '../datos/errores';
+import { leccion, liso } from '../datos/temario';
+import { enLinea, pinta, pintaJson } from '../util/pinta';
+import { proyecto, subraya } from '../util/proyecto';
+import { revisa } from '../util/revisa';
+import { slug } from '../util/slug';
+interface Trozo { archivo?: string; html: string }
+/** Compila un lado de la ficha y exige justo esos errores. */
+async function lado(e: ErrorTs, mal: boolean) {
+  const x = mal ? e.mal : e.bien, espera = mal ? e.da ?? [e.c] : [], donde = `Error ${e.c}, ${mal ? 'mal' : 'bien'}`;
+  if (typeof x === 'string') { const { errores } = await revisa(x, { espera, opciones: e.o, donde }); return { trozos: [{ html: pinta(x, { errores }) }] as Trozo[], texto: errores.find((y) => y.codigo === e.c)?.texto ?? '' }; }
+  const { salida } = await proyecto({ archivos: x }, espera, donde);
+  return { trozos: Object.entries(x).filter(([f]) => !/^(node_modules\/|package\.json)/.test(f)).map(([f, t]): Trozo => ({ archivo: f, html: f.endsWith('.json') ? pintaJson(t) : pinta(t, { errores: subraya(salida, f, t) }) })), texto: salida.match(new RegExp(`error TS${e.c}: ([^\\n]*(?:\\n  [^\\n]*)*)`))?.[1] ?? '' };
+}
+const listos = await Promise.all(grupos.map(async (g) => ({ ...g, fichas: await Promise.all(g.errores.map(async (e) => ({ e, mal: await lado(e, true), bien: await lado(e, false), l: leccion(e.l).leccion }))) })));
+---
+<Base titulo="Errores del compilador de TypeScript, explicados · domina.ts" descripcion={`${errores.length} errores de TypeScript en español: qué significa cada uno, un código que lo da y cómo se arregla. Pega tu mensaje y búscalo.`} migas={[['Errores del compilador', '/errores']]}>
+  <main id="contenido" class="apo">
+    <h1>¿Qué me está diciendo?</h1>
+    <p class="ba">{errores.length} errores de TypeScript en palabras sencillas, con el código que los da y su arreglo. Los mensajes son los del compilador de verdad.</p>
+    <label class="bus">Pega aquí tu error, o escribe su número<input type="search" data-busca autocomplete="off" spellcheck="false" placeholder="error TS2322: Type 'string' is not assignable…" /></label>
+    <p class="hay" data-hay role="status"></p>
+    <ul class="sal-a" aria-label="Grupos">{listos.map((g) => <li><a href={`#${slug(g.t)}`}>{g.t}</a></li>)}</ul>
+    {listos.map((g, k) => (
+      <section data-grupo style={`--c:var(--a${(k % 3) + 1})`}>
+        <h2 id={slug(g.t)}>{g.t}</h2>
+        <p class="gd">{g.dice}</p>
+        {g.fichas.map(({ e, mal, bien, l }) => (
+          <details id={`ts${e.c}`} data-ficha={`ts${e.c} ${e.t} ${mal.texto} ${e.dice}`} data-codigo={e.c} data-mensaje={mal.texto}>
+            <summary><b>{e.c}</b><h3 set:html={enLinea(e.t)} /></summary>
+            <div class="de">
+              <p class="fm" lang="en">{mal.texto}</p>
+              <p class="di" set:html={enLinea(e.dice)} />
+              <div class="dos">
+                {([['Así falla', 'mal', mal], ['Así funciona', 'bien', bien]] as const).map(([r, c, x]) => <div><p class:list={['ro', c]}>{r}</p>{x.trozos.map((t) => <>{t.archivo && <p class="ar">{t.archivo}</p>}<pre class="cod" tabindex="0"><code set:html={t.html} /></pre></>)}</div>)}
+              </div>
+              <p class="le">Se explica en <a href={l.url} set:html={enLinea(liso(l.titulo))} /></p>
+            </div>
+          </details>
+        ))}
+      </section>
+    ))}
+  </main>
+</Base>
+<style>
+  section{margin-top:44px}h2{color:var(--c);font-size:clamp(1.5rem,2.2vw,2rem)}.gd{color:var(--texto2);margin:6px 0 14px}
+  details{border:2px solid color-mix(in srgb,var(--c) 45%,var(--fondo));border-radius:18px;background:var(--pan);margin-bottom:10px;overflow:hidden}details[open]{border-color:var(--c)}summary{display:grid;grid-template-columns:4.6em minmax(0,1fr) 14px;gap:12px;align-items:center;min-height:56px;padding:8px 20px;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:"";width:9px;height:9px;border:solid var(--c);border-width:0 3px 3px 0;rotate:45deg;translate:0 -3px;transition:rotate .2s}[open]>summary::after{rotate:225deg;translate:0 3px}summary:hover{background:#ffffff14}summary:focus-visible{outline-offset:-4px;border-radius:18px}summary>b{font:700 1.15rem var(--fm);color:var(--c)}h3{font-size:1.1rem}
+  .de{display:grid;gap:14px;padding:6px 20px 20px}.di{padding:0;min-height:0;max-width:72ch;color:var(--texto2)}.dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}.dos .cod{border:1px solid var(--borde);border-radius:var(--r)}.ro{font-weight:700;margin-bottom:6px}.ar{font:14px var(--fm);color:var(--texto2);margin:10px 0 4px}.le{color:var(--texto2)}
+  @media(max-width:600px){summary{grid-template-columns:3.4em minmax(0,1fr) 12px;padding-inline:14px}.de{padding-inline:14px}}
+</style>
+<script>
+  import { todos, uno } from '../guiones/comun';
+  import { filtro, llano } from '../guiones/filtro';
+  // De un mensaje pegado se quitan los nombres entre comillas, que son de cada código
+  const palabras = (t: string) => llano(t.replace(/'[^']*'|"[^"]*"/g, ' ')).match(/[a-z]{2,}/g) ?? [];
+  const abre = (f: HTMLElement) => { (f as HTMLDetailsElement).open = true; };
+  const { limpia, palabras: todas } = filtro(['error', 'errores'], (q, fichas) => {
+    const n = q.match(/(?:^|TS)(\d{4,5})\b/i)?.[1];
+    if (n) { const f = fichas.filter((x) => x.dataset.codigo === n); f.forEach(abre); if (f.length) return f; if (q === n || /^ts\d+$/i.test(q)) return `El ${n} todavía no está aquí. Prueba a pegar el mensaje entero.`; }
+    const justas = todas(q); if (justas.length) return justas;
+    // El mensaje que comparte más palabras con lo pegado
+    const ps = new Set(palabras(q.replace(/^.*error TS\d+:/i, ''))), notas = fichas.map((f) => { const m = new Set(palabras(f.dataset.mensaje!)), c = [...m].filter((p) => ps.has(p)).length; return [f, m.size ? c / Math.max(m.size, ps.size) : 0] as const; }).sort((a, b) => b[1] - a[1]);
+    if (notas[0][1] < 0.6) return 'No encuentro ese error. Prueba con una palabra del mensaje, en inglés.';
+    const mejores = notas.filter(([, x]) => x === notas[0][1]).map(([f]) => f); mejores.forEach(abre); return mejores;
+  });
+  const alHash = () => { const f = /^#ts\d+$/.test(location.hash) && document.querySelector<HTMLElement>(location.hash); if (!f) return; limpia(); abre(f); f.scrollIntoView(); };
+  addEventListener('hashchange', alHash); alHash();
+  // La dirección cambia al abrir una ficha: así se puede compartir
+  todos('details[id^=ts]').forEach((d) => { uno('summary', d).addEventListener('click', () => { if (!(d as HTMLDetailsElement).open) history.replaceState(null, '', `#${d.id}`); }); });
+</script>

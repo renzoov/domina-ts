@@ -163,6 +163,16 @@ TypeScript 7.1.2 (`typescript/wasm`) frente a 6.0.3, dentro de un Worker, en Chr
 - **Botones de las rutas:** propuesta 3 de `docs/bocetos/rutas.html`, «Trayectoria». Un cohete viaja por una línea de puntos hasta la ruta en la que estás.
 - **Reportar un error:** el enlace a GitHub va antes de «Marcar como leída».
 
+## Páginas de apoyo (2026-12-29)
+
+- **Hechas:** `/errores`, `/cual-uso`, `/glosario` y `/progreso`, enlazadas en «Para el camino». Faltan Novedades, las fichas en PDF, la chuleta, el generador de `tsconfig` y Rayos TS.
+- **Errores del compilador:** 65 códigos en `src/datos/errores.ts`, cada uno con un código que lo da y otro arreglado. Se comprueban los dos al construir. Se busca por número, por palabras o pegando el mensaje entero; `/errores#ts2322` abre una ficha.
+- **¿Cuál uso?:** 12 decisiones en `src/datos/cual.ts`. Unas preguntas de sí o no señalan la opción; todas se ven también sin responder. Sus códigos se comprueban.
+- **Glosario:** 89 términos en `src/datos/glosario.ts`, con su nombre en inglés y su lección.
+- **Mi progreso:** hace de temario. Un planeta por sección, que se enciende al superar su Reto; copia del avance para llevarla a otro equipo. No sale en los buscadores.
+- Si un enlace a una lección no existe, la web no se construye.
+- **Comprobación:** `node pruebas/apoyo.mjs [ancho]`.
+
 ## Lo que se añadió con la ruta 1
 
 - **Gráficos** (`src/components/grafico`): `Cabe`, `Conjuntos`, `Encaja`, `Estados`, `Lado`, `Linea`, `Mapa`, `Recorre` y `Tubo`, más `Esquema` para el dibujo de cada resumen. Los que enseñan tipos o errores los sacan del compilador al construir.
