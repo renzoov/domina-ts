@@ -1,0 +1,16 @@
+{
+  "name": "el-proyecto-que-tarda",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "estacion": "node src/estacion.ts",
+    "medir": "node medidor/medir.ts",
+    "tipos": "tsc --noEmit",
+    "paso": "node comprobar.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "7.1.2"
+  }
+}

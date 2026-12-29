@@ -21,5 +21,10 @@ export function importar(texto: string): boolean {
     guardar(d); return true;
   } catch { return false; }
 }
-/** Borra todo el avance de este navegador. */
-export const borrar = () => guardar(vacio());
+/** Borra todo el avance de este navegador, también el código de los proyectos. */
+export const borrar = () => { try { localStorage.removeItem(CODIGO); } catch { /* navegación privada */ } guardar(vacio()); };
+/** Lo escrito en cada proyecto, un texto por paso. Los que siguen como al principio no se guardan. */
+const CODIGO = 'domina-ts:codigo';
+const codigos = (): Record<string, unknown> => { try { const c = JSON.parse(localStorage.getItem(CODIGO) ?? ''); return c && typeof c === 'object' ? c : {}; } catch { return {}; } };
+export const codigoDe = (slug: string): (string | null)[] => { const c = codigos()[slug]; return Array.isArray(c) ? c.map((t) => (typeof t === 'string' ? t : null)) : []; };
+export const guardarCodigo = (slug: string, textos: (string | null)[]) => { try { localStorage.setItem(CODIGO, JSON.stringify({ ...codigos(), [slug]: textos })); } catch { /* navegación privada */ } };

@@ -1,0 +1,80 @@
+minutos: 90
+pregunta: 'Una tienda en JavaScript lleva años vendiendo. Tiene cuatro fallos que nadie ve. ¿Y si cada paso hacia TypeScript destapara uno?'
+probar: 'npm run tienda'
+pasos:
+  - id: revisar
+    titulo: Que alguien la mire
+    explica:
+      - 'La tienda funciona. Pruébala con `npm run tienda`. Después pide un cohete, que está agotado, con `npm run tienda cohete:1`. Te lo vende igual.'
+      - 'No hace falta cambiar ni un archivo de nombre para que TypeScript ayude. Con `checkJs`, el compilador lee también los `.js` y avisa de lo que no cuadra.'
+    haz:
+      - 'En `tsconfig.json`, enciende `checkJs`.'
+      - 'Escribe `npm run tipos`. Sale un error: léelo y arregla el archivo que dice.'
+      - 'Vuelve a pedir el cohete. Ahora la tienda contesta `Agotado: cohete`.'
+    repasa: [migrar-y-publicar/jsdoc-y-checkjs, migrar-y-publicar/plan-para-migrar-un-proyecto]
+    pistas:
+      - 'El error está en `src/catalogo.js`. El compilador propone hasta la palabra correcta.'
+      - 'Es una letra: `existensias` no existe, y `undefined === 0` siempre es falso. Es `existencias`.'
+    bien: 'Una línea de configuración ha encontrado un fallo que llevaba años ahí.'
+  - id: jsdoc
+    titulo: Tipos sin salir de JavaScript
+    explica:
+      - 'Prueba `npm run tienda taza:2,taza:1`. Dos y una son tres, pero cobra **21** tazas.'
+      - 'Las cantidades llegan de un formulario, y ahí todo es texto: `''2'' + ''1''` es `''21''`. El compilador no lo ve porque nadie le ha dicho que `cantidad` es un número. Con **JSDoc** se lo dices en un comentario, y el archivo sigue siendo JavaScript.'
+    haz:
+      - 'En `src/carrito.js`, describe con `@typedef` una `Linea` (`id`, un texto, y `cantidad`, un número) y un `Carrito` (`lineas`, una lista de ellas).'
+      - 'Di con `@returns` que `crearCarrito` devuelve un `Carrito`, y con `@param` qué recibe `anadir`.'
+      - 'Escribe `npm run tipos`. El error sale en otro archivo, que es donde está el fallo. Arréglalo allí.'
+    repasa: [migrar-y-publicar/jsdoc-y-checkjs]
+    pistas:
+      - 'Encima de `anadir` van tres líneas: `@param {Carrito} carrito`, `@param {string} id` y `@param {number} cantidad`. El comentario empieza por `/**`, con dos asteriscos.'
+      - 'En `src/pedido.js`, `cantidad` sale de `trozo.split('':'')`, así que es un texto. Pásalo con `Number(cantidad)`.'
+    bien: 'Has puesto tipos en un archivo y el fallo ha aparecido en otro. Para eso sirven: describen la frontera.'
+  - id: hojas
+    titulo: Los primeros `.ts`
+    explica:
+      - 'Ahora sí, a cambiar nombres. ¿Por cuál se empieza? Por los que **no importan a nadie**: `dinero` y `catalogo`. Así, cuando llegue el turno de los demás, lo que usan ya tendrá tipos.'
+      - 'Node ejecuta los `.ts` tal cual, porque borra los tipos. Pero no adivina nombres: si el archivo se llama `catalogo.ts`, el `import` tiene que decir `./catalogo.ts`. El compilador deja pasar el nombre viejo; Node, no.'
+    haz:
+      - 'Cambia `dinero.js` y `catalogo.js` a `.ts`, y corrige los `import` de `pedido.js`.'
+      - 'En `catalogo.ts`, exporta `Producto`, con `id`, `nombre`, `precio` y `existencias`, y úsalo en la lista.'
+      - 'Escribe los tipos de los parámetros. `euros` recibe un número y devuelve un texto.'
+      - 'La tienda tiene que seguir vendiendo: `npm run tienda`.'
+    repasa: [migrar-y-publicar/plan-para-migrar-un-proyecto, tipar-el-entorno/node-js]
+    pistas:
+      - 'Si usas Git, cambia el nombre con `git mv`, para no perder la historia del archivo.'
+      - 'La lista: `const productos: Producto[] = […]`. Si en un producto falta algo, lo sabrás ahí mismo.'
+    bien: 'JavaScript y TypeScript conviven. Podrías parar aquí un mes y la tienda seguiría abierta.'
+  - id: resto
+    titulo: Todo a TypeScript
+    explica:
+      - 'Quedan cuatro. Uno esconde otro fallo: el cupón `DESPEGUE` promete un 10 % y no descuenta nada. Compruébalo con `npm run tienda taza:2 DESPEGUE`.'
+      - 'La clase de un cupón es un texto cualquiera, así que cualquier errata vale. Si el tipo dice que solo hay **dos** clases, la errata deja de compilar.'
+    haz:
+      - 'Cambia a `.ts` los cuatro que faltan, con sus `import`. Los `@typedef` de `carrito` pasan a ser interfaces.'
+      - 'En `cupones.ts`, exporta `Cupon`: `clase` es `''porcentaje''` o `''fijo''`, y `valor` es un número. Usa el tipo en la lista de cupones.'
+      - 'Escribe `npm run tipos` y arregla lo que salga.'
+      - 'En `package.json`, la orden `tienda` tiene que lanzar `src/tienda.ts`.'
+    repasa: [uniones-y-estrechamiento/uniones-discriminadas, uniones-y-estrechamiento/exhaustividad-con-never]
+    pistas:
+      - 'La lista de cupones se busca con un texto que puede no estar: `Record<string, Cupon | undefined>`.'
+      - 'El `switch` dice `porcentage`, con g. Con la unión escrita, el compilador señala ese `case`.'
+    bien: 'Tres fallos, y ninguno lo has buscado tú. Los ha ido señalando el compilador.'
+  - id: estricto
+    titulo: Modo estricto
+    explica:
+      - 'Queda el último. `npm run tienda globo:1` rompe el programa, porque `find` no encuentra ningún globo y devuelve `undefined`. Sin `strict`, el compilador hace como si eso no pasara.'
+      - 'En un proyecto grande se enciende poco a poco, opción por opción. Este es pequeño: enciéndelo de golpe y mira qué sale.'
+    haz:
+      - 'En `tsconfig.json`, enciende `strict` y quita `allowJs` y `checkJs`, que ya no hacen falta.'
+      - 'Arregla los errores sin `any`, sin `as` y sin `!`. Esos tres callan el aviso y dejan el fallo.'
+      - 'Un producto que no existe da `No existe: globo`.'
+    repasa: [migrar-y-publicar/subir-a-strict-sin-frenar-al-equipo, uniones-y-estrechamiento/null-undefined-y-strictnullchecks]
+    pistas:
+      - 'En `agotado`, si no hay producto, no está agotado: `buscar(id)?.existencias === 0`.'
+      - 'En `comprar`, justo después de `buscar(id)`: `if (!producto) return `No existe: ${id}`;`. Desde esa línea, el tipo ya no incluye `undefined`.'
+    bien: 'La tienda entera, en TypeScript estricto, con cuatro fallos menos y sin haber cerrado ni un día.'
+ideas:
+  - 'Pide `taza:hola`. ¿Qué cobra? Haz que `comprar` rechace una cantidad que no sea un número entero mayor que cero.'
+  - 'Cambia los mensajes de error por una unión discriminada, como en «Un cliente para tu API».'
+  - 'Repite el camino con un proyecto tuyo. Enciende solo `checkJs` y cuenta cuántos fallos aparecen.'

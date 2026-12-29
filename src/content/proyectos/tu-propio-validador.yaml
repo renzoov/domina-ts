@@ -1,0 +1,259 @@
+minutos: 60
+pregunta: 'Llega un texto de fuera y tú prometes que es un `Libro`. ¿Y si no lo es? Escribe las reglas una sola vez, y que de ellas salgan la comprobación y el tipo.'
+pasos:
+  - id: reglas
+    titulo: Una regla
+    explica:
+      - 'Una regla recibe algo que no conoce y contesta de una de dos maneras: «vale, aquí lo tienes, con su tipo» o «no vale, por esto».'
+      - 'Esa respuesta es una **unión discriminada**. Quien la use tendrá que mirar `ok` antes de tocar el valor, porque si no, no compila.'
+      - 'El segundo parámetro, `donde`, sirve para que los mensajes digan qué dato falla. De momento es solo un nombre.'
+    haz:
+      - '`Resultado<T>`: si `ok` es `true`, trae `valor`, de tipo `T`. Si es `false`, trae `errores`, una lista de textos.'
+      - '`Regla<T>` tiene un método, `leer`, que devuelve un `Resultado<T>`.'
+      - '`texto()` da una `Regla<string>`. Su error: `dato: se esperaba un texto`.'
+      - '`numero()` da una `Regla<number>`. Su error: `dato: se esperaba un número`. `NaN` tampoco vale.'
+    repasa: [datos-de-afuera/escribe-tu-propio-validador, uniones-y-estrechamiento/uniones-discriminadas]
+    pistas:
+      - 'La unión: `type Resultado<T> = { ok: true; valor: T } | { ok: false; errores: string[] };`.'
+      - 'Dentro de `leer`: `if (typeof x === ''string'') return { ok: true, valor: x };`. Después, el error, con `donde` en una plantilla.'
+    inicio: |-
+      type Resultado<T> = unknown;
+
+      interface Regla<T> {
+        leer(x: unknown, donde?: string): Resultado<T>;
+      }
+
+      function texto(): Regla<string> {
+        return {
+          leer(x, donde = 'dato') {
+            return { ok: true, valor: x };
+          },
+        };
+      }
+    solucion: |-
+      type Resultado<T> = { ok: true; valor: T } | { ok: false; errores: string[] };
+
+      interface Regla<T> {
+        leer(x: unknown, donde?: string): Resultado<T>;
+      }
+
+      function texto(): Regla<string> {
+        return {
+          leer(x, donde = 'dato') {
+            if (typeof x === 'string') return { ok: true, valor: x };
+            return { ok: false, errores: [`${donde}: se esperaba un texto`] };
+          },
+        };
+      }
+
+      function numero(): Regla<number> {
+        return {
+          leer(x, donde = 'dato') {
+            if (typeof x === 'number' && !Number.isNaN(x)) return { ok: true, valor: x };
+            return { ok: false, errores: [`${donde}: se esperaba un número`] };
+          },
+        };
+      }
+    pruebas:
+      - { dice: 'Un texto vale, y sale como texto', codigo: "const r = texto().leer('Momo'); if (r.ok) console.log(r.valor.toUpperCase());", sale: 'MOMO' }
+      - { dice: 'Un número no es un texto', codigo: "const r = texto().leer(7, 'titulo'); if (!r.ok) console.log(r.errores.join());", sale: 'titulo: se esperaba un texto' }
+      - { dice: 'La regla de los números, con su mensaje', codigo: "const a = numero().leer(302); const b = numero().leer('302'); if (a.ok) console.log(a.valor + 1); if (!b.ok) console.log(b.errores.join());", sale: "303\ndato: se esperaba un número" }
+      - { dice: '`NaN` no cuela', codigo: 'console.log(numero().leer(NaN).ok);', sale: 'false' }
+      - { dice: 'No deja usar el valor sin mirar `ok`', codigo: "texto().leer('Momo').valor;", falla: 2339 }
+    bien: 'Dentro de `leer` está el único sitio donde un `unknown` pasa a tener tipo. Y se lo ha ganado.'
+  - id: tipo
+    titulo: El tipo que sale de la regla
+    explica:
+      - 'Una `Regla<string>` lleva dentro su tipo. Con `infer` se puede sacar: «si `R` es una regla de algo, dame ese algo».'
+      - 'Es la pieza que evita escribir las cosas dos veces. Las reglas mandan, y el tipo las sigue.'
+      - 'También hace falta algo que pueda no estar. `opcional` no es una regla nueva, sino una **que envuelve a otra**: si no hay nada, vale; si hay algo, que decida la de dentro.'
+    haz:
+      - '`Tipo<Regla<string>>` es `string`. Si no es una regla, `never`.'
+      - '`opcional(regla)` recibe una `Regla<T>` y da una `Regla<T | undefined>`.'
+    repasa: [programar-con-tipos/infer, datos-de-afuera/inferir-el-tipo-desde-el-esquema]
+    pistas:
+      - '`type Tipo<R> = R extends Regla<infer T> ? T : never;`.'
+      - 'En `opcional`: si `x === undefined`, devuelve `{ ok: true, valor: undefined }`. Si no, `regla.leer(x, donde)`.'
+    inicio: |-
+      type Tipo<R> = unknown;
+
+      function opcional<T>(regla: Regla<T>): Regla<T> {
+        return regla;
+      }
+    solucion: |-
+      type Tipo<R> = R extends Regla<infer T> ? T : never;
+
+      function opcional<T>(regla: Regla<T>): Regla<T | undefined> {
+        return {
+          leer(x, donde = 'dato') {
+            if (x === undefined) return { ok: true, valor: undefined };
+            return regla.leer(x, donde);
+          },
+        };
+      }
+    pruebas:
+      - { dice: 'De la regla de textos sale `string`', codigo: 'const x: Igual<Tipo<Regla<string>>, string> = true;' }
+      - { dice: 'De algo que no es una regla, `never`', codigo: 'const x: Igual<Tipo<number>, never> = true;' }
+      - { dice: 'Con `opcional`, puede faltar', codigo: 'const r = opcional(numero()); const x: Igual<Tipo<typeof r>, number | undefined> = true; console.log(r.leer(undefined).ok, r.leer(3).ok);', sale: 'true true' }
+      - { dice: 'Pero si está, tiene que valer', codigo: "const r = opcional(numero()).leer('tres', 'nota'); if (!r.ok) console.log(r.errores.join());", sale: 'nota: se esperaba un número' }
+    bien: 'Las piezas pequeñas se combinan. Así están hechas por dentro librerías como Zod.'
+  - id: lista
+    titulo: Listas
+    explica:
+      - 'Una lista vale si valen **todos** sus elementos. Y si fallan tres, quien lo lea querrá saber los tres, no solo el primero.'
+      - 'Por eso no se sale en el primer error. Se recorre todo, se juntan los valores buenos y los errores, y se decide al final.'
+    haz:
+      - '`lista(regla)` recibe una `Regla<T>` y da una `Regla<T[]>`.'
+      - 'Si no es una lista: `dato: se esperaba una lista`.'
+      - 'El error de un elemento dice su posición: `dato[1]: se esperaba un texto`.'
+    repasa: [disenar-con-tipos/errores-como-valores]
+    pistas:
+      - 'Empieza por `if (!Array.isArray(x)) return …`. Después, dos listas vacías: `const valor: T[] = [];` y `const errores: string[] = [];`.'
+      - 'En el bucle, `const r = regla.leer(x[i], `${donde}[${i}]`)`. Si `r.ok`, a `valor`; si no, `errores.push(...r.errores)`.'
+    inicio: |-
+      function lista<T>(regla: Regla<T>): Regla<T[]> {
+        return {
+          leer(x, donde = 'dato') {
+            return { ok: false, errores: [] };
+          },
+        };
+      }
+    solucion: |-
+      function lista<T>(regla: Regla<T>): Regla<T[]> {
+        return {
+          leer(x, donde = 'dato') {
+            if (!Array.isArray(x)) return { ok: false, errores: [`${donde}: se esperaba una lista`] };
+            const valor: T[] = [];
+            const errores: string[] = [];
+            for (let i = 0; i < x.length; i++) {
+              const r = regla.leer(x[i], `${donde}[${i}]`);
+              if (r.ok) valor.push(r.valor);
+              else errores.push(...r.errores);
+            }
+            return errores.length ? { ok: false, errores } : { ok: true, valor };
+          },
+        };
+      }
+    pruebas:
+      - { dice: 'Una lista de textos', codigo: "const r = lista(texto()).leer(['a', 'b']); if (r.ok) console.log(r.valor.join('+'));", sale: 'a+b' }
+      - { dice: 'La lista vacía vale', codigo: 'console.log(lista(numero()).leer([]).ok);', sale: 'true' }
+      - { dice: 'Dice todos los fallos y dónde están', codigo: "const r = lista(texto()).leer(['a', 1, 'b', 2], 'temas'); if (!r.ok) console.log(r.errores.join('; '));", sale: 'temas[1]: se esperaba un texto; temas[3]: se esperaba un texto' }
+      - { dice: 'Lo que no es una lista no vale', codigo: "const r = lista(texto()).leer('ab'); if (!r.ok) console.log(r.errores.join());", sale: 'dato: se esperaba una lista' }
+    bien: 'Quien reciba el mensaje podrá arreglarlo todo de una vez, y no de error en error.'
+  - id: objeto
+    titulo: Objetos
+    explica:
+      - 'La pieza grande. Recibe una **forma**: un objeto que dice qué regla tiene cada propiedad.'
+      - 'El tipo del resultado se calcula con un tipo mapeado. Por cada clave `K` de la forma, el tipo que sale de su regla: `Tipo<F[K]>`.'
+      - 'Al final hay que juntar en un objeto lo que se ha ido leyendo. Como en un bucle el compilador no puede seguirlo, aquí se permite **un** `as`.'
+    haz:
+      - '`objeto({ titulo: texto() })` da una `Regla<{ titulo: string }>`.'
+      - 'Si no es un objeto, o es `null` o una lista: `dato: se esperaba un objeto`.'
+      - 'El error de una propiedad dice su camino: `dato.titulo: se esperaba un texto`.'
+    repasa: [programar-con-tipos/tipos-mapeados, datos-de-afuera/escribe-tu-propio-validador]
+    pistas:
+      - 'La firma: `function objeto<F extends Record<string, Regla<unknown>>>(forma: F): Regla<{ [K in keyof F]: Tipo<F[K]> }>`.'
+      - 'Recorre con `for (const [clave, regla] of Object.entries(forma))`. El dato está en `Reflect.get(x, clave)`, y al final se devuelve `valor as { [K in keyof F]: Tipo<F[K]> }`.'
+    veto: '\bany\b|@ts-(ignore|expect-error|nocheck)'
+    inicio: |-
+      function objeto(forma: Record<string, Regla<unknown>>): Regla<unknown> {
+        return {
+          leer(x, donde = 'dato') {
+            return { ok: true, valor: x };
+          },
+        };
+      }
+    solucion: |-
+      function objeto<F extends Record<string, Regla<unknown>>>(forma: F): Regla<{ [K in keyof F]: Tipo<F[K]> }> {
+        return {
+          leer(x, donde = 'dato') {
+            if (typeof x !== 'object' || x === null || Array.isArray(x)) {
+              return { ok: false, errores: [`${donde}: se esperaba un objeto`] };
+            }
+            const valor: Record<string, unknown> = {};
+            const errores: string[] = [];
+            for (const [clave, regla] of Object.entries(forma)) {
+              const r = regla.leer(Reflect.get(x, clave), `${donde}.${clave}`);
+              if (r.ok) valor[clave] = r.valor;
+              else errores.push(...r.errores);
+            }
+            if (errores.length) return { ok: false, errores };
+            return { ok: true, valor: valor as { [K in keyof F]: Tipo<F[K]> } };
+          },
+        };
+      }
+    pruebas:
+      - { dice: 'El tipo sale de la forma', codigo: 'const r = objeto({ titulo: texto(), paginas: numero() }); const x: Igual<Tipo<typeof r>, { titulo: string; paginas: number }> = true;' }
+      - { dice: 'Lee un objeto y deja usar sus propiedades', codigo: "const r = objeto({ titulo: texto(), paginas: numero() }).leer({ titulo: 'Momo', paginas: 302 }); if (r.ok) console.log(r.valor.titulo.length + r.valor.paginas);", sale: '306' }
+      - { dice: 'Dice el camino de cada fallo', codigo: "const r = objeto({ titulo: texto(), autor: objeto({ nombre: texto() }) }).leer({ titulo: 1, autor: {} }, 'libro'); if (!r.ok) console.log(r.errores.join('; '));", sale: 'libro.titulo: se esperaba un texto; libro.autor.nombre: se esperaba un texto' }
+      - { dice: '`null` no es un objeto', codigo: "const r = objeto({}).leer(null); if (!r.ok) console.log(r.errores.join());", sale: 'dato: se esperaba un objeto' }
+      - { dice: 'No existe una propiedad que no está en la forma', codigo: "const r = objeto({ titulo: texto() }).leer({}); if (r.ok) r.valor.autor;", falla: 2339 }
+    bien: 'Con cuatro reglas ya puedes describir casi cualquier dato, tan anidado como haga falta.'
+  - id: libro
+    titulo: Un libro que llega de fuera
+    explica:
+      - 'Ahora úsalo. Describe el libro **una vez** y deja que el tipo salga solo. Puede llamarse igual que la constante: uno vive en los tipos y la otra en los valores.'
+      - 'Queda la última frontera: el texto podría no ser ni JSON. `JSON.parse` lanza un error en ese caso, y además devuelve `any`. Guárdalo como `unknown` para que nadie se fíe de él.'
+    haz:
+      - '`Libro` describe `titulo` (texto), `paginas` (número), `temas` (lista de textos) y `nota` (número, opcional).'
+      - 'El tipo `Libro` sale de la constante.'
+      - '`leerLibro` recibe un texto y devuelve un `Resultado<Libro>`. Si no es JSON, el error es `libro: no es JSON`. Los demás empiezan por `libro`.'
+    repasa: [datos-de-afuera/el-tipo-que-miente, los-tipos-especiales/unknown]
+    pistas:
+      - 'El tipo: `type Libro = Tipo<typeof Libro>;`.'
+      - 'Declara `let dato: unknown;` antes del `try`, y dentro, `dato = JSON.parse(json);`. En el `catch`, devuelve el error. Al final, `Libro.leer(dato, ''libro'')`.'
+    inicio: |-
+      interface Libro {
+        titulo: string;
+      }
+
+      function leerLibro(json: string): Resultado<Libro> {
+        return { ok: true, valor: JSON.parse(json) };
+      }
+    solucion: |-
+      const Libro = objeto({
+        titulo: texto(),
+        paginas: numero(),
+        temas: lista(texto()),
+        nota: opcional(numero()),
+      });
+      type Libro = Tipo<typeof Libro>;
+
+      function leerLibro(json: string): Resultado<Libro> {
+        let dato: unknown;
+        try {
+          dato = JSON.parse(json);
+        } catch {
+          return { ok: false, errores: ['libro: no es JSON'] };
+        }
+        return Libro.leer(dato, 'libro');
+      }
+    pruebas:
+      - { dice: 'El tipo tiene las cuatro propiedades', codigo: 'const x: Igual<Libro, { titulo: string; paginas: number; temas: string[]; nota: number | undefined }> = true;' }
+      - { dice: 'Lee un libro sin nota', codigo: "const r = leerLibro('{\"titulo\":\"Momo\",\"paginas\":302,\"temas\":[\"tiempo\"]}'); if (r.ok) console.log(r.valor.titulo, r.valor.temas.length, r.valor.nota);", sale: 'Momo 1 undefined' }
+      - { dice: 'Señala lo que está mal', codigo: "const r = leerLibro('{\"titulo\":\"Momo\",\"paginas\":\"302\",\"temas\":[7]}'); if (!r.ok) console.log(r.errores.join('; '));", sale: 'libro.paginas: se esperaba un número; libro.temas[0]: se esperaba un texto' }
+      - { dice: 'Un texto que no es JSON no rompe el programa', codigo: "const r = leerLibro('hola'); if (!r.ok) console.log(r.errores.join());", sale: 'libro: no es JSON' }
+    bien: 'El tipo ya no promete: cuenta lo que se ha comprobado. Si cambias una regla, cambian los dos.'
+vista: |-
+  const bueno = JSON.stringify({ titulo: 'Momo', paginas: 302, temas: ['tiempo', 'amistad'] }, null, 2), malo = JSON.stringify({ titulo: 'Momo', paginas: '302', temas: ['tiempo', 7] }, null, 2);
+  document.body.innerHTML = `<label>Lo que llega de fuera<textarea id="u" rows="7" spellcheck="false"></textarea></label><div id="b"></div><p id="i" role="status"></p><ul id="l"></ul><p id="a"></p>`;
+  document.head.append(Object.assign(document.createElement('style'), { textContent: 'label{font-weight:700}textarea{display:block;width:100%;box-sizing:border-box;margin:6px 0 12px;padding:10px 12px;border:2px solid #ffe066;border-radius:12px;background:#070a22;color:#fff;font:15px/1.45 monospace;resize:none}ul{margin:6px 0;padding-left:22px;color:#ff8a80}.si{color:#3ee07f!important}.no{color:#ff6b5e!important}' }));
+  const de = (x) => document.getElementById(x), u = de('u');
+  const mira = () => {
+    const i = de('i'), pon = (t, c, l = [], a = '') => { i.textContent = t; i.className = c; de('l').replaceChildren(...l.map((e) => Object.assign(document.createElement('li'), { textContent: e }))); de('a').textContent = a; };
+    if (typeof leerLibro === 'function') { const r = leerLibro(u.value); return r.ok ? pon('Es un libro', 'si', [], `${r.valor.titulo}, ${r.valor.paginas} páginas. Temas: ${r.valor.temas.join(', ')}.`) : pon('No es un libro', 'no', r.errores); }
+    let titulo; try { titulo = JSON.parse(u.value)?.titulo; } catch { return pon('No es JSON', 'no'); }
+    const r = texto().leer(titulo, 'titulo'); pon(r.ok ? 'El título vale' : 'El título no vale', r.ok ? 'si' : 'no', r.ok ? [] : r.errores, 'El libro entero se lee en el paso 5.');
+  };
+  u.oninput = mira;
+  de('b').append(...[['uno bueno', bueno], ['uno malo', malo], ['ni siquiera JSON', '{ titulo: Momo']].map(([t, v]) => Object.assign(document.createElement('button'), { textContent: t, className: 'd', onclick() { u.value = v; mira(); } })));
+  u.value = bueno; mira();
+uso: |-
+  for (const json of ['{"titulo":"Momo","paginas":302,"temas":["tiempo"]}', '{"titulo":"Momo","paginas":"302","temas":[7]}', 'hola']) {
+    const r = leerLibro(json);
+    console.log(r.ok ? `Vale: ${r.valor.titulo}` : r.errores.join('; '));
+  }
+ideas:
+  - 'Añade `uno(''rojo'', ''azul'')`, una regla que solo acepte esos textos y dé el tipo `''rojo'' | ''azul''`.'
+  - 'Haz `cambia(regla, f)`, que lea y después transforme: por ejemplo, de un texto a una fecha.'
+  - 'Consigue que las propiedades opcionales salgan con `?` en el tipo, y no solo con `undefined`.'

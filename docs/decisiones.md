@@ -137,6 +137,12 @@ TypeScript 7.1.2 (`typescript/wasm`) frente a 6.0.3, dentro de un Worker, en Chr
 - Entran en la publicación. Cuántos y cuáles los elige el usuario al terminar las rutas; la sugerencia es unos 9, tres por ruta.
 - Mesa de trabajo como en domina-css: pasos, editor y resultado. Los que no caben en el navegador van en `.zip`.
 - **Página de inicio:** `/proyectos` (2026-12-29), con la lista en `src/datos/proyectos.ts`. El usuario dio paso a los 9 el mismo día. Se sigue lo común a la familia: número, dibujo, temas, dónde se hace, estado y sección para prepararse. Las muestras de código pasan por el compilador. Va sin la barra de lecciones ni las rutas, como en las demás webs: cabecera con el logo y «Volver a las lecciones» (`proyectos` en `Base`).
+- **Mesa de trabajo:** `/proyectos/<slug>` (2026-12-29). Cada paso añade un trozo a un solo programa; al lado se ve el programa terminado y el del alumno, funcionando en un marco aislado. La guía es `src/content/proyectos/<slug>.yaml`; al ponerle `slug` en `src/datos/proyectos.ts`, se publica.
+- **Pruebas de cada paso:** código que debe compilar, código que **no** debe compilar (`falla`, con su error) y lo que debe escribir (`sale`). Al construir se resuelven todas con la solución, y ningún paso puede venir resuelto. `pruebas/proyectos.mjs` hace los proyectos enteros en el navegador.
+- **Hechos:** los nueve (2026-12-29). Seis se construyen en el navegador y tres se descargan. El código de los primeros se guarda aparte del avance, en `domina-ts:codigo`.
+- **Los que se descargan** (`rescatar-un-proyecto`, `el-proyecto-que-tarda`, `cazador-de-any`): la guía está en `src/content/descargables/<slug>.yaml` y el código en `proyectos/<slug>`: `base/` es lo que se descarga y `soluciones/pasoN/`, lo que cambia en cada paso (`borra.json` dice qué archivos desaparecen). `proyectos/comun` lleva el comprobador, `npm run paso N`.
+- **Si cambia algo en `proyectos/`:** ejecutar `npm run proyectos [slug]`. Hace cada paso con el `tsc` real: tiene que fallar antes de la solución y pasar después. Guarda el resultado en `src/datos/descargables.json`; la web no se construye si está anticuado. El `.zip` se genera al construir.
+- **Comprobación de los descargables:** `node pruebas/descargables.mjs [ancho]`.
 
 ## Diseño
 
@@ -156,7 +162,7 @@ TypeScript 7.1.2 (`typescript/wasm`) frente a 6.0.3, dentro de un Worker, en Chr
 - [x] **3. Muestra:** la estructura y las lecciones 5.3, 12.3 y 14.3. Revisada el 2026-12-28.
 - [ ] **4. Rutas 1, 2 y 3**, con revisión del usuario al terminar cada una. Ruta 1 escrita el 2026-12-28 (14 secciones, 111 lecciones y 14 Retos), ruta 2 el mismo día (7, 56 y 7) y ruta 3 el 2026-12-29 (4, 21 y 4). Falta la revisión del usuario.
 - [ ] **5. Rayos TS, chuleta y generador de `tsconfig`.**
-- [ ] **6. Proyectos.**
+- [x] **6. Proyectos.** Los nueve, el 2026-12-29. Falta la revisión del usuario.
 - [ ] **7. Revisión final y publicación.**
 
 ## Cambios de la revisión de la muestra

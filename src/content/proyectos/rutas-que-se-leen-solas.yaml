@@ -1,0 +1,225 @@
+minutos: 60
+pregunta: 'Escribes `/libros/:autor` y, dentro de tu función, ya existe `autor`. Nadie lo ha declarado. ¿Cómo puede el compilador leer un texto?'
+pasos:
+  - id: partir
+    titulo: Partir el texto
+    explica:
+      - 'Una ruta es un texto con barras. Lo primero es partirla, igual que haría `split(''/'')`, pero **en los tipos**.'
+      - 'Una plantilla con `infer` busca la primera barra: lo de antes va a `Antes`, y lo de después, a `Resto`. Con `Resto` se repite lo mismo hasta que no queden barras.'
+    haz:
+      - '`Partir<''libros/:autor''>` es `[''libros'', '':autor'']`.'
+      - 'Si no hay barras, `Partir<''libros''>` es `[''libros'']`.'
+    repasa: [programar-con-tipos/plantillas-de-literales, programar-con-tipos/tipos-recursivos-y-sus-limites]
+    pistas:
+      - 'La pregunta es: ¿`R` tiene la forma «algo, barra, algo»? En tipos: `` R extends `${infer Antes}/${infer Resto}` `` y luego `?` y `:`.'
+      - 'Si la tiene, `[Antes, ...Partir<Resto>]`. Si no, `[R]`.'
+    inicio: |-
+      type Partir<R extends string> = [R];
+    solucion: |-
+      type Partir<R extends string> =
+        R extends `${infer Antes}/${infer Resto}` ? [Antes, ...Partir<Resto>] : [R];
+    pruebas:
+      - { dice: '`libros` da una sola parte', codigo: "const x: Igual<Partir<'libros'>, ['libros']> = true;" }
+      - { dice: '`libros/:autor` da dos', codigo: "const x: Igual<Partir<'libros/:autor'>, ['libros', ':autor']> = true;" }
+      - { dice: '`/libros/:autor/:titulo` da cuatro: la primera, vacía', codigo: "const x: Igual<Partir<'/libros/:autor/:titulo'>, ['', 'libros', ':autor', ':titulo']> = true;" }
+    bien: 'Un tipo que se llama a sí mismo es un bucle. Este recorre un texto.'
+  - id: huecos
+    titulo: Encontrar los huecos
+    explica:
+      - 'De todas las partes, solo interesan las que empiezan por dos puntos: `:autor`, `:titulo`. Son los **huecos** de la ruta.'
+      - 'Aquí ayuda la distribución. `Partir<R>[number]` es una unión con todas las partes, y un tipo condicional la recorre opción por opción. Lo que da `never` desaparece.'
+    haz:
+      - '`Hueco<'':autor''>` es `''autor''`, y `Hueco<''libros''>` es `never`.'
+      - '`Huecos<R>` aplica `Hueco` a todas las partes de la ruta.'
+    repasa: [programar-con-tipos/infer, tipos-a-partir-de-tipos/acceso-indexado]
+    pistas:
+      - 'Los dos puntos van fuera del `infer`: `` P extends `:${infer Nombre}` ? Nombre : never ``.'
+      - 'Para pasar de la lista a la unión: `Partir<R>[number]`. Entonces `Huecos<R>` es `Hueco<Partir<R>[number]>`.'
+    inicio: |-
+      type Hueco<P> = P;
+
+      type Huecos<R extends string> = string;
+    solucion: |-
+      type Hueco<P> = P extends `:${infer Nombre}` ? Nombre : never;
+
+      type Huecos<R extends string> = Hueco<Partir<R>[number]>;
+    pruebas:
+      - { dice: 'Quita los dos puntos', codigo: "const x: Igual<Hueco<':autor'>, 'autor'> = true;" }
+      - { dice: 'Lo que no es un hueco desaparece', codigo: "const x: Igual<Hueco<'libros'>, never> = true;" }
+      - { dice: 'Encuentra los dos de la ruta', codigo: "const x: Igual<Huecos<'/libros/:autor/:titulo'>, 'autor' | 'titulo'> = true;" }
+      - { dice: 'Una ruta sin huecos da `never`', codigo: "const x: Igual<Huecos<'/ayuda'>, never> = true;" }
+    bien: '`never` en una unión es como sumar cero: no deja rastro.'
+  - id: datos
+    titulo: De nombres a objeto
+    explica:
+      - 'Ya tienes los nombres. Falta el objeto que recibirá tu función: una propiedad por hueco.'
+      - 'Un tipo mapeado hace justo eso: recorre una unión de claves y crea una propiedad con cada una. Todo lo que viene en una dirección es texto, así que el valor siempre es `string`.'
+    haz:
+      - '`Datos<''/libros/:autor''>` es `{ autor: string }`.'
+      - 'Con dos huecos, dos propiedades. Sin huecos, un objeto vacío.'
+    repasa: [programar-con-tipos/tipos-mapeados]
+    pistas:
+      - 'Un tipo mapeado se escribe `{ [K in …]: string }`. ¿Qué unión va en los puntos?'
+      - '`type Datos<R extends string> = { [K in Huecos<R>]: string };`.'
+    inicio: |-
+      type Datos<R extends string> = Record<string, string>;
+    solucion: |-
+      type Datos<R extends string> = { [K in Huecos<R>]: string };
+    pruebas:
+      - { dice: 'Un hueco, una propiedad', codigo: "const x: Igual<Datos<'/libros/:autor'>, { autor: string }> = true;" }
+      - { dice: 'Dos huecos, dos propiedades', codigo: "const x: Igual<Datos<'/libros/:autor/:titulo'>, { autor: string; titulo: string }> = true;" }
+      - { dice: 'No hay `titulo` si la ruta no lo tiene', codigo: "const d: Datos<'/libros/:autor'> = { autor: 'Ende' }; console.log(d.titulo);", falla: 2339 }
+    bien: 'De un texto ha salido un objeto con sus propiedades. Todo, antes de ejecutar nada.'
+  - id: leer
+    titulo: Leer una dirección
+    explica:
+      - 'Hasta ahora todo eran tipos, y desaparecen al compilar. Ahora toca el trabajo de verdad: comparar la ruta con la dirección, parte por parte.'
+      - 'Al final hay un objeto que se ha ido llenando en un bucle. Tú sabes que tiene las propiedades de `Datos<R>`, pero el compilador no puede seguir ese razonamiento.'
+      - 'Es uno de los pocos sitios donde `as` está bien: **una vez, dentro de una función pequeña y probada**. En este paso se permite.'
+    haz:
+      - 'Parte la ruta y la dirección con `split(''/'')`. Si no tienen el mismo número de partes, devuelve `null`.'
+      - 'Si la parte de la ruta empieza por `:`, guarda lo que haya en la dirección con ese nombre.'
+      - 'Si no empieza por `:` y las dos partes son distintas, devuelve `null`.'
+      - 'Al final, devuelve los datos con `as Datos<R>`.'
+    repasa: [los-tipos-especiales/aserciones-as-y, datos-de-afuera/el-tipo-que-miente]
+    pistas:
+      - 'Recorre con índice: `for (let i = 0; i < partes.length; i++)`. Dentro, `const parte = partes[i];` y `const valor = trozos[i];`.'
+      - 'Si es un hueco: `datos[parte.slice(1)] = valor;`. Si no lo es y `parte !== valor`, `return null;`.'
+    veto: '\bany\b|@ts-(ignore|expect-error|nocheck)'
+    inicio: |-
+      function leer<R extends string>(ruta: R, url: string): Datos<R> | null {
+        const partes = ruta.split('/');
+        const trozos = url.split('/');
+        const datos: Record<string, string> = {};
+
+        return null;
+      }
+    solucion: |-
+      function leer<R extends string>(ruta: R, url: string): Datos<R> | null {
+        const partes = ruta.split('/');
+        const trozos = url.split('/');
+        const datos: Record<string, string> = {};
+        if (partes.length !== trozos.length) return null;
+
+        for (let i = 0; i < partes.length; i++) {
+          const parte = partes[i];
+          const valor = trozos[i];
+          if (parte.startsWith(':')) datos[parte.slice(1)] = valor;
+          else if (parte !== valor) return null;
+        }
+        return datos as Datos<R>;
+      }
+    pruebas:
+      - { dice: 'Saca el autor de la dirección', codigo: "console.log(leer('/libros/:autor', '/libros/ende')?.autor);", sale: 'ende' }
+      - { dice: 'Saca los dos', codigo: "const d = leer('/libros/:autor/:titulo', '/libros/ende/momo'); console.log(d?.autor, d?.titulo);", sale: 'ende momo' }
+      - { dice: 'Si el principio no coincide, `null`', codigo: "console.log(leer('/libros/:autor', '/discos/ende'));", sale: 'null' }
+      - { dice: 'Si sobran partes, `null`', codigo: "console.log(leer('/libros/:autor', '/libros/ende/momo'));", sale: 'null' }
+      - { dice: 'Hay que contar con que no coincida', codigo: "console.log(leer('/libros/:autor', '/x').autor);", falla: 2531 }
+    bien: 'El `as` está encerrado en una función con pruebas. Quien la use no verá ninguno.'
+  - id: rutas
+    titulo: La lista de rutas
+    explica:
+      - 'Una web tiene muchas rutas. Al pedir una dirección, gana la primera que coincida.'
+      - 'Cada ruta tiene unos datos distintos, así que no se pueden guardar juntas tal cual. El truco es guardar **funciones que ya no enseñan ese tipo**: reciben una dirección y devuelven la página o `null`. Los datos de cada ruta se quedan dentro.'
+    haz:
+      - '`pon` recibe una ruta y una función `ver`, que recibe sus `Datos<R>` y devuelve un texto. Guarda la función y devuelve `this`, para encadenar.'
+      - '`ir` prueba las rutas en orden y devuelve la primera página. Si ninguna coincide, `No encontrada`.'
+    repasa: [clases/this-como-tipo-y-mixins, genericos/interfaces-tipos-y-clases-genericas]
+    pistas:
+      - 'La firma: `pon<R extends string>(ruta: R, ver: (datos: Datos<R>) => string): this`.'
+      - 'Lo que se guarda: `(url) => { const datos = leer(ruta, url); return datos && ver(datos); }`. En `ir`, un `for…of` que devuelva la primera página que no sea `null`.'
+    inicio: |-
+      class Rutas {
+        private lista: ((url: string) => string | null)[] = [];
+
+        pon(ruta: string, ver: (datos: Record<string, string>) => string): this {
+          return this;
+        }
+
+        ir(url: string): string {
+          return 'No encontrada';
+        }
+      }
+    solucion: |-
+      class Rutas {
+        private lista: ((url: string) => string | null)[] = [];
+
+        pon<R extends string>(ruta: R, ver: (datos: Datos<R>) => string): this {
+          this.lista.push((url) => {
+            const datos = leer(ruta, url);
+            return datos && ver(datos);
+          });
+          return this;
+        }
+
+        ir(url: string): string {
+          for (const probar of this.lista) {
+            const pagina = probar(url);
+            if (pagina !== null) return pagina;
+          }
+          return 'No encontrada';
+        }
+      }
+    pruebas:
+      - { dice: 'Va a la ruta que coincide', codigo: "const w = new Rutas().pon('/ayuda', () => 'Ayuda').pon('/libros/:autor', (d) => 'Libros de ' + d.autor); console.log(w.ir('/libros/ende'));", sale: 'Libros de ende' }
+      - { dice: 'Gana la primera', codigo: "const w = new Rutas().pon('/libros/nuevos', () => 'Novedades').pon('/libros/:autor', (d) => d.autor); console.log(w.ir('/libros/nuevos'));", sale: 'Novedades' }
+      - { dice: 'Si no hay ninguna, lo dice', codigo: "console.log(new Rutas().pon('/ayuda', () => 'Ayuda').ir('/nada'));", sale: 'No encontrada' }
+      - { dice: 'No deja usar un dato que la ruta no tiene', codigo: "new Rutas().pon('/libros/:autor', (d) => d.titulo);", falla: 2339 }
+    bien: 'Escribes la ruta y el editor te ofrece sus datos. Así funcionan por dentro los enrutadores que usarás.'
+  - id: enlace
+    titulo: El camino de vuelta
+    explica:
+      - 'Falta lo contrario: de los datos a la dirección. Sirve para escribir enlaces sin pegar textos a mano.'
+      - 'Con el mismo tipo, `Datos<R>`, el compilador te pide **justo** los huecos de esa ruta. Si falta uno, no compila. Y si un día cambias la ruta, te señalará cada enlace.'
+    haz:
+      - '`enlace(''/libros/:autor'', { autor: ''ende'' })` da `/libros/ende`.'
+      - 'Parte la ruta, cambia cada hueco por su valor y vuelve a unirla.'
+    repasa: [programar-con-tipos/tipos-mapeados]
+    pistas:
+      - 'Para buscar por nombre necesitas un objeto que admita cualquier clave: `const valores: Record<string, string> = datos;`. Cabe, porque todas sus propiedades son `string`.'
+      - '`ruta.split(''/'').map((p) => (p.startsWith('':'') ? valores[p.slice(1)] : p)).join(''/'')`.'
+    inicio: |-
+      function enlace(ruta: string, datos: Record<string, string>): string {
+        return ruta;
+      }
+    solucion: |-
+      function enlace<R extends string>(ruta: R, datos: Datos<R>): string {
+        const valores: Record<string, string> = datos;
+        return ruta
+          .split('/')
+          .map((p) => (p.startsWith(':') ? valores[p.slice(1)] : p))
+          .join('/');
+      }
+    pruebas:
+      - { dice: 'Rellena un hueco', codigo: "console.log(enlace('/libros/:autor', { autor: 'ende' }));", sale: '/libros/ende' }
+      - { dice: 'Rellena dos', codigo: "console.log(enlace('/libros/:autor/:titulo', { autor: 'ende', titulo: 'momo' }));", sale: '/libros/ende/momo' }
+      - { dice: 'Ida y vuelta dan lo mismo', codigo: "console.log(leer('/libros/:autor', enlace('/libros/:autor', { autor: 'verne' }))?.autor);", sale: 'verne' }
+      - { dice: 'No deja olvidar un hueco', codigo: "enlace('/libros/:autor/:titulo', { autor: 'ende' });", falla: 2741 }
+    bien: 'La ruta se escribe una vez. De ella salen los datos, las páginas y los enlaces.'
+vista: |-
+  document.body.innerHTML = `<form><label>Dirección<input id="u" value="/libros/ende/momo" autocomplete="off" spellcheck="false"></label><button>ir</button></form><div id="b"></div><div class="pa"><p id="i" role="status"></p><p id="a"></p></div>`;
+  document.head.append(Object.assign(document.createElement('style'), { textContent: 'form{margin-bottom:14px;display:flex;gap:8px;align-items:end}label{flex:1;font-weight:700}input{display:block;width:100%;box-sizing:border-box;margin-top:4px;min-height:44px;padding:6px 12px;border:2px solid #ff8440;border-radius:12px;background:#070a22;color:#fff;font:16px monospace}.pa{margin-top:14px;padding:22px 16px;border:2px solid #2f3f9e;border-radius:14px;min-height:96px}.pa #i{font-size:22px}' }));
+  const de = (x) => document.getElementById(x), limpio = (t) => t[0].toUpperCase() + t.slice(1), RUTAS = ['/libros/:autor', '/libros/:autor/:titulo'];
+  const w = typeof Rutas === 'function' ? new Rutas().pon('/', () => 'Inicio de la biblioteca').pon('/libros/:autor', (d) => `Libros de ${limpio(d.autor)}`).pon('/libros/:autor/:titulo', (d) => `${limpio(d.titulo)}, de ${limpio(d.autor)}`) : null;
+  const ir = () => {
+    const u = de('u').value;
+    if (typeof leer !== 'function') { de('i').textContent = 'De momento, todo son tipos.'; de('a').textContent = 'Desaparecen al compilar. El programa empieza a leer en el paso 4.'; return; }
+    const r = RUTAS.find((x) => leer(x, u));
+    de('i').textContent = w ? w.ir(u) : 'Las páginas llegan en el paso 5.';
+    de('a').textContent = r ? `Ruta ${r} → ${JSON.stringify(leer(r, u))}` : 'Sin huecos que leer.';
+  };
+  document.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); ir(); });
+  de('b').append(...[['/'], [RUTAS[0], { autor: 'verne' }], [RUTAS[1], { autor: 'ende', titulo: 'momo' }], ['/nada/de/nada/aqui']].map(([r, d]) => { const u = d && typeof enlace === 'function' ? enlace(r, d) : d ? r.replace(/:(\w+)/g, (_, k) => d[k]) : r, b = document.createElement('button'); b.className = 'd'; b.textContent = u; b.onclick = () => { de('u').value = u; ir(); }; return b; }));
+  ir();
+uso: |-
+  const web = new Rutas()
+    .pon('/', () => 'Inicio')
+    .pon('/libros/:autor', (d) => `Libros de ${d.autor}`)
+    .pon('/libros/:autor/:titulo', (d) => `${d.titulo}, de ${d.autor}`);
+  for (const url of ['/', enlace('/libros/:autor/:titulo', { autor: 'ende', titulo: 'momo' }), '/nada']) {
+    console.log(url, '→', web.ir(url));
+  }
+ideas:
+  - 'Admite huecos opcionales, como `/libros/:autor?`, que den una propiedad con `?`.'
+  - 'Haz que `:pagina<number>` dé un `number`, y convierte el texto al leer.'
+  - 'Guarda todas las rutas en un objeto `as const` y que `enlace` solo acepte una de ellas.'

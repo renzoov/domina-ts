@@ -1,4 +1,5 @@
 ---
+import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import { PROYECTOS } from '../datos/proyectos';
 import { liso, rutas } from '../datos/temario';
@@ -11,24 +12,27 @@ const lista = await Promise.all(PROYECTOS.map(async (p, i) => {
   const errores = m && !m.texto ? (await revisa(pre + m.codigo, { espera: m.espera, donde: `Proyecto ${p.titulo}` })).errores.map((e) => ({ ...e, ini: e.ini - pre.length, fin: e.fin - pre.length })) : [];
   return { ...p, n: i + 1, a: prepara(p.antes), html: m && (m.texto ? escapar(m.codigo) : pinta(m.codigo, { errores })), mensaje: errores[0]?.texto };
 }));
+const guias = new Map([...await getCollection('proyectos'), ...await getCollection('descargables')].map((g) => [g.id, g.data.pasos.length]));
+for (const p of lista) if (p.slug && !guias.has(p.slug)) throw new Error(`Falta la guía de ${p.slug}`);
+const listos = lista.filter((p) => p.slug).length;
 const web = lista.filter((p) => p.web).length;
 ---
 <Base proyectos titulo="Proyectos de TypeScript · domina.ts" descripcion={`${lista.length} proyectos para practicar TypeScript, de una unión de estados a un programa que lee otros programas. ${web} se hacen en el navegador.`} migas={[['Proyectos', '/proyectos']]}>
   <main id="contenido" class="apo">
     <h1>Ahora, <em>constrúyelo</em></h1>
-    <p class="ba">{lista.length} programas completos, tres por cada ruta. {web} se harán aquí mismo y {lista.length - web}, en tu computadora. Todos están en camino: mientras tanto, prepárate con sus lecciones.</p>
+    <p class="ba">{lista.length} programas completos, tres por cada ruta. {web} se hacen aquí mismo y {lista.length - web}, en tu computadora.{listos < lista.length && ` Ya puedes construir ${listos}; los demás están en camino.`}</p>
     {rutas.map((r, k) => (
       <section style={`--c:var(--a${k + 1})`} aria-labelledby={`ruta-${k + 1}`}>
         <h2 id={`ruta-${k + 1}`}>{r.titulo}</h2>
         <ul class:list={['mis', { alreves: k === 1 }]}>{lista.filter((p) => p.a.ruta === k).map((p) => (
           <li class:list={{ gran: p.muestra }}>
-            <p class="cima"><b><span class="oculto">Proyecto </span>{p.n}</b><span>{p.web ? 'En el navegador' : 'En tu computadora'}</span><small>En camino</small></p>
+            <p class="cima"><b><span class="oculto">Proyecto </span>{p.n}</b><span>{p.web ? 'En el navegador' : 'En tu computadora'}</span>{!p.slug && <small>En camino</small>}</p>
             <svg class="dibu" viewBox="0 0 240 130" aria-hidden="true" set:html={p.dibujo} />
             <h3 set:html={enLinea(p.titulo)} />
             <p class="re" set:html={enLinea(p.resumen)} />
             {p.html && <div class="mues"><pre class="cod" tabindex="0"><code set:html={p.html} /></pre>{p.mensaje && <p class="men" lang="en">{p.mensaje}</p>}<p class="di-m" set:html={enLinea(p.muestra!.dice)} /></div>}
             <ul class="tem" aria-label="Qué practicas">{p.temas.map((x) => <li set:html={enLinea(x)} />)}</ul>
-            <p class="pre"><a href={p.a.url}>Prepárate: sección {p.antes}<span class="oculto">, {p.a.titulo}</span></a></p>
+            <p class="pre">{p.slug && <a class="bt" href={`/proyectos/${p.slug}`} data-slug={p.slug} data-pasos={guias.get(p.slug)}>Empezar<span class="oculto">: {liso(p.titulo)}</span></a>}<a class="sec" href={p.a.url}>Prepárate: sección {p.antes}<span class="oculto">, {p.a.titulo}</span></a></p>
           </li>
         ))}</ul>
       </section>
@@ -45,7 +49,7 @@ const web = lista.filter((p) => p.web).length;
   .gran{grid-area:g!important;display:flex!important;flex-direction:column;gap:12px!important;padding:24px 26px!important}.gran .dibu{height:clamp(150px,15vw,210px);padding:10px;border-radius:var(--r);background:var(--codf)}.gran h3{font-size:clamp(1.7rem,2.4vw,2.3rem)}.gran .re{font-size:1.1rem}.gran .pre{margin-top:auto}
   .mues{display:grid;border:1px solid var(--borde);border-radius:var(--r);overflow:hidden}.mues>*{padding:12px 16px}.mues .cod{font-size:14px}.men{font:600 14px/1.5 var(--fm);color:var(--no);border-top:1px solid var(--borde);background:var(--codf)}.di-m{border-top:1px solid var(--borde);color:var(--texto2)}
   .tem{list-style:none;display:flex;flex-wrap:wrap;gap:7px}.tem li{padding:2px 12px;border:1.5px solid color-mix(in srgb,var(--c) 50%,var(--fondo));border-radius:99px;font-size:14.5px;font-weight:600}.tem :global(code){color:inherit}
-  .apo .pre a{display:inline-flex;align-items:center;min-height:44px;color:var(--c);font-weight:700}
+  .pre{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}.pre .bt{background:var(--c);border-color:var(--c)}.apo .pre .sec{display:inline-flex;align-items:center;min-height:44px;color:var(--c);font-weight:700}
   .dibu{width:100%;height:auto;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round}
   .dibu :global(:is(.l,.c,.b,.ok,.no)){stroke-width:3}.dibu :global(.l){stroke:#7f8acb}.dibu :global(.c){stroke:var(--c);fill:var(--fondo)}.dibu :global(path.c){fill:none}.dibu :global(.r){fill:var(--c)}.dibu :global(.b){stroke:#fff}.dibu :global(.ok){stroke:var(--ok)}.dibu :global(.no){stroke:var(--no)}.dibu :global(.r~.b){stroke:var(--sobre)}.dibu :global(.an){stroke-width:10}
   .dibu :global(text){fill:#fff;font:600 14px var(--fm)}.dibu :global(text.k){fill:var(--c)}.dibu :global(text.s){fill:var(--sobre);font-weight:700}.dibu :global(text.g){fill:var(--no);font-size:27px;font-weight:700}
@@ -53,3 +57,9 @@ const web = lista.filter((p) => p.web).length;
   @media(max-width:1100px){.mis,.alreves{grid-template-columns:minmax(0,1fr);grid-template-areas:none}.mis>li,.gran{grid-area:auto!important}}
   @media(max-width:560px){.mis>li{padding:16px;grid-template-columns:minmax(0,1fr)}.mis>li:not(.gran)>.dibu{grid-column:1;grid-row:auto;max-height:150px}.gran{padding:16px!important}}
 </style>
+<script>
+  import { todos } from '../guiones/comun';
+  import { datos } from '../guiones/progreso';
+  const { ej } = datos();
+  todos('[data-slug]').forEach((b) => { const n = Object.keys(ej).filter((k) => k.startsWith(`proyecto/${b.dataset.slug}#`)).length, t = +b.dataset.pasos!; if (n) b.firstChild!.textContent = n >= t ? 'Terminado: volver a verlo' : `Seguir: ${n} de ${t} pasos`; });
+</script>

@@ -1,0 +1,78 @@
+minutos: 90
+pregunta: 'Un `any` escrito se encuentra buscando la palabra. ¿Y los que no están escritos? Para esos hay que preguntarle al compilador.'
+probar: 'npm run cazar'
+pasos:
+  - id: archivos
+    titulo: Los archivos
+    explica:
+      - 'En la carpeta `tienda` hay 14 archivos y dos `any`. Ninguno está escrito: buscar la palabra no sirve. Tu programa los va a encontrar.'
+      - 'Lo primero es saber qué archivos hay. Un proyecto de verdad tiene además `node_modules`, con miles que no son tuyos, y archivos `.d.ts`, que solo describen.'
+    haz:
+      - 'En `src/archivos.ts`, completa `archivosDe`. Devuelve los `.ts` y `.tsx` de la carpeta y de todas las que tenga dentro.'
+      - 'Cada uno con su ruta completa, como `tienda/datos/cliente.ts`. Siempre con `/`, también en Windows, y en orden.'
+      - 'Sáltate `node_modules` y los `.d.ts`.'
+    repasa: [tipar-el-entorno/node-js]
+    pistas:
+      - '`readdirSync(carpeta, { recursive: true, encoding: ''utf8'' })` ya entra en las carpetas de dentro.'
+      - 'Tres pasos seguidos: `map` para poner la carpeta delante y cambiar las barras, `filter` y `sort`.'
+    bien: 'Ya sabe qué leer. Ahora, a leerlo.'
+  - id: nombres
+    titulo: Recorrer el árbol
+    explica:
+      - 'El compilador convierte cada archivo en un árbol. `forEachChild` llama a una función con cada hijo; si esa función se llama a sí misma, recorre el árbol entero.'
+      - 'Se buscan los sitios donde **nace un nombre** que guarda un valor. Son tres: una variable, un parámetro y cada trozo de una desestructuración, como la `a` de `const { a } = x`.'
+    haz:
+      - 'En `src/nombres.ts`, completa `nombresDe`: el texto de cada nombre, su línea y su nodo.'
+      - 'Las líneas se cuentan desde 1. El compilador las cuenta desde 0.'
+      - 'En `const { a } = x`, el nombre de la variable no es un nombre, sino un patrón. Quédate solo con los identificadores.'
+    repasa: [el-compilador-como-herramienta/recorre-un-arbol]
+    pistas:
+      - 'De `typescript/ast/is` necesitas `isVariableDeclaration`, `isParameterDeclaration`, `isBindingElement` e `isIdentifier`.'
+      - 'La línea: `archivo.getLineAndCharacterOfPosition(nodo.name.getStart(archivo)).line + 1`.'
+    bien: 'El árbol dice cómo está escrito el programa. Para saber qué es cada cosa hay que preguntar.'
+  - id: tipos
+    titulo: Preguntar el tipo
+    explica:
+      - 'En `const total = JSON.parse(json).total` no pone `any` en ningún sitio. Lo sabe el **checker**, que calcula el tipo de cada nodo.'
+      - 'Un tipo lleva unas banderas que dicen de qué clase es. No compares el texto «any»: una variable podría llamarse así.'
+    haz:
+      - 'En `src/buscar.ts`, la API ya está abierta y tienes `program` y `checker`. Completa el hueco.'
+      - 'Por cada archivo, pide su árbol, saca los nombres y pregunta el tipo de cada nodo.'
+      - 'Si es `any`, guárdalo en `hallazgos`.'
+    repasa: [el-compilador-como-herramienta/la-nueva-api, el-comprobador-por-dentro/como-se-representa-un-tipo]
+    pistas:
+      - '`program.getSourceFile(archivo)` da el árbol, o `undefined`. `checker.getTypeAtLocation(nodo)` da el tipo.'
+      - 'Importa `TypeFlags` de `typescript/sync`. La pregunta es `tipo.flags & TypeFlags.Any`.'
+    bien: 'Los has encontrado sin que nadie los escribiera. Eso no lo hace ninguna búsqueda de texto.'
+  - id: informe
+    titulo: Que se lea bien
+    explica:
+      - 'Un informe se lee de un vistazo si está en columnas. Cada columna mide lo que su texto más largo, y dos espacios más.'
+      - 'Al final va la cuenta, y bien escrita: «1 archivo», no «1 archivos».'
+    haz:
+      - 'En `src/informe.ts`, completa `informe`. Cada línea lleva `archivo:línea`, el nombre y la palabra `any`.'
+      - 'Después, una línea vacía y la cuenta: `2 any en 14 archivos`.'
+      - 'Si no hay ninguno, solo `Ningún any en 14 archivos`.'
+    repasa: [tipos-de-todos-los-dias/arrays-y-readonly]
+    pistas:
+      - 'El ancho: `Math.max(...textos.map((t) => t.length)) + 2`. Para rellenar, `padEnd`.'
+      - 'Prepara primero la cuenta. Si no hay hallazgos, devuélvela y ya está.'
+    bien: 'Con el archivo y la línea así escritos, muchos editores te llevan al sitio con un clic.'
+  - id: terminal
+    titulo: Un programa de terminal
+    explica:
+      - 'Queda unirlo todo en `cazador.ts`. Un programa de terminal habla de dos maneras: con lo que escribe y con su **código de salida**. 0 quiere decir que todo va bien.'
+      - 'Gracias a ese número se puede poner en una revisión automática: si aparece un `any` nuevo, el cambio no pasa.'
+    haz:
+      - '`node cazador.ts tienda` escribe el informe. Sale con 1 si hay algún `any` y con 0 si no.'
+      - 'Sin carpeta, `Uso: node cazador.ts <carpeta>`. Si no existe, `No existe la carpeta «tiendaza»`. Las dos van por `console.error` y salen con 2.'
+      - 'Caza también en tu propio código: `node cazador.ts src`.'
+    repasa: [tipar-el-entorno/node-js]
+    pistas:
+      - 'La carpeta es `process.argv[2]`. Para saber si existe, `existsSync`.'
+      - 'Usa `process.exitCode = 1` en vez de `process.exit(1)`: así da tiempo a que se escriba todo.'
+    bien: 'Lee programas, entiende sus tipos y avisa. Ya puedes apuntarlo a cualquier proyecto.'
+ideas:
+  - 'Caza también las funciones que devuelven `any`, aunque nadie guarde el resultado.'
+  - 'Pide todos los tipos de un archivo de una vez: `getTypeAtLocation` acepta una lista. Mide cuánto ganas.'
+  - 'Haz que lea las opciones del `tsconfig.json` de la carpeta, en vez de llevarlas escritas.'

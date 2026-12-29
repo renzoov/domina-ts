@@ -1,0 +1,140 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { PROYECTOS } from '../../datos/proyectos';
+import { REPO } from '../../datos/sitio';
+import { leccion, liso, rutas } from '../../datos/temario';
+import { resolverGuia } from '../../util/guias';
+import { enLinea, escapar, pinta } from '../../util/pinta';
+import vistos from '../../datos/descargables.json';
+import { descargable } from '../../util/descargables';
+export async function getStaticPaths() { return [...await getCollection('proyectos'), ...await getCollection('descargables')].map((guia) => ({ params: { slug: guia.id }, props: { guia } })); }
+const { guia } = Astro.props, d = guia.data, pc = guia.collection === 'descargables' ? guia.data : null, enWeb = guia.collection === 'proyectos' ? guia.data : null, n = PROYECTOS.findIndex((x) => x.slug === guia.id), p = PROYECTOS[n], sigue = PROYECTOS[n + 1];
+if (!p) throw new Error(`El proyecto «${guia.id}» no está en src/datos/proyectos.ts`);
+const k = rutas.findIndex((r) => r.secciones.some((s) => s.n === p.antes)), sec = rutas[k].secciones.find((s) => s.n === p.antes)!;
+if (p.web === !!pc) throw new Error(`«${guia.id}»: src/datos/proyectos.ts y su guía no dicen lo mismo sobre dónde se hace`);
+const repaso = (id: string) => { const t = leccion(id); return { url: t.leccion.url, n: `${t.seccion.n}.${t.leccion.n}`, titulo: t.leccion.titulo }; };
+const datos = enWeb && { vista: enWeb.vista, uso: enWeb.uso, modelo: await resolverGuia(guia.id, enWeb), pasos: enWeb.pasos.map((x) => ({ id: x.id, inicio: x.inicio, solucion: x.solucion, veto: x.veto, pruebas: x.pruebas, bien: enLinea(x.bien), pistas: x.pistas.map(enLinea) })) };
+// Lo que se descarga: tiene que ser justo lo que probó «npm run proyectos»
+const cosas = pc && descargable(guia.id), visto = pc && vistos[guia.id as keyof typeof vistos];
+if (cosas && (visto?.huella !== cosas.huella || visto.pasos.length !== d.pasos.length)) throw new Error(`«${guia.id}» ha cambiado y no se ha probado. Ejecuta «npm run proyectos ${guia.id}».`);
+const nombres = Object.keys(cosas?.base ?? {}).filter((f) => !f.startsWith('.')), suyos = new Set(cosas?.pasos.flatMap((x) => [...Object.keys(x.cambia), ...x.borra]));
+const carpetas = [...new Set(nombres.map((f) => (f.includes('/') ? f.split('/')[0] : '')))].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : a < b ? -1 : 1));
+const DICE: Record<string, string> = { src: 'el código', pruebas: 'las comprobaciones, no se tocan', medidor: 'tu herramienta para medir', tienda: 'la víctima: 14 archivos, 2 any' };
+const colorea = (f: string, t: string) => (/\.(ts|js|mjs)$/.test(f) ? pinta(t) : escapar(t));
+---
+<Base proyectos titulo={`${liso(p.titulo)} · Proyectos · domina.ts`} descripcion={`${liso(p.resumen)} Un proyecto de TypeScript en ${d.pasos.length} pasos.`} migas={[['Proyectos', '/proyectos'], [liso(p.titulo), `/proyectos/${guia.id}`]]}>
+  <main id="contenido" class="pj" style={`--c:var(--a${k + 1})`}>
+    <header class="pj-h">
+      <div>
+        <p class="cima"><b><span class="oculto">Proyecto </span>{n + 1}</b><span>{rutas[k].titulo}</span><span>{pc ? 'En tu computadora' : 'En el navegador'}</span><span>{d.pasos.length} pasos</span><span>{d.minutos} min</span></p>
+        <h1 set:html={enLinea(p.titulo)} />
+        <p class="preg" set:html={enLinea(d.pregunta)} />
+        <p class="conv">Conviene haber leído hasta la <a href={sec.lecciones[0].url}>sección {sec.n}: <span set:html={enLinea(sec.titulo)} /></a>.</p>
+      </div>
+    </header>
+    {pc && cosas && visto && (
+    <div class="mesa" data-descargable={guia.id}>
+      <section class="panel" aria-label="Pasos del proyecto">
+        <div class="cab"><h2>Paso a paso</h2><span data-cuenta aria-live="polite">0 de {pc.pasos.length}</span></div>
+        <div class="fich" role="tablist" aria-label="Pasos">{pc.pasos.map((x, i) => <button type="button" role="tab" id={`tab-${x.id}`} aria-controls={`paso-${x.id}`} aria-selected={i ? 'false' : 'true'} aria-label={`Paso ${i + 1}: ${liso(x.titulo)}`}>{i + 1}</button>)}</div>
+        {pc.pasos.map((x, i) => (
+          <div class="paso" role="tabpanel" id={`paso-${x.id}`} aria-labelledby={`tab-${x.id}`} hidden={i > 0} data-paso={x.id}>
+            <h3><small>Paso {i + 1}</small> <span set:html={enLinea(x.titulo)} /></h3>
+            {x.explica.map((t) => <p set:html={enLinea(t)} />)}
+            <div class="haz"><b>Hazlo así</b><ul>{x.haz.map((t) => <li set:html={enLinea(t)} />)}</ul></div>
+            {x.repasa.length > 0 && <p class="rep">Repasa: {x.repasa.map(repaso).map((r, j) => <>{j > 0 && ', '}<a href={r.url} target="_blank">{r.n} <span set:html={enLinea(r.titulo)} /><span class="oculto"> (se abre en otra pestaña)</span></a></>)}</p>}
+            <div class="orden"><code>npm run paso {i + 1}</code><button type="button" data-copia={`npm run paso ${i + 1}`}>Copiar</button></div>
+            <ul class="prs" aria-label="Lo que se comprueba">{visto.pasos[i].comprueba.map((q) => <li><span set:html={enLinea(q)} /></li>)}</ul>
+            <details class="term"><summary>Qué dice la terminal antes de empezar</summary><pre class="cod" tabindex="0"><code>{visto.pasos[i].antes}</code></pre></details>
+            <div class="bts"><button type="button" class="bt" data-hecho aria-pressed="false">Me sale «Paso superado»</button><button type="button" class="bt d" data-pista>Una pista</button><button type="button" class="bt d" data-solucion aria-expanded="false">Ver una solución</button></div>
+            <ul class="pis" data-pistas aria-live="polite">{x.pistas.map((t) => <li hidden set:html={enLinea(t)} />)}</ul>
+            <div class="sol" data-sol hidden>
+              {cosas.pasos[i].borra.length > 0 && <p>Se van {cosas.pasos[i].borra.map((f, k) => <>{k > 0 && ', '}<code>{f}</code></>)}.</p>}
+              {Object.entries(cosas.pasos[i].cambia).map(([f, t]) => <div><b>{f}</b><pre class="cod" tabindex="0"><code set:html={colorea(f, t.trimEnd())} /></pre></div>)}
+            </div>
+            <div class="nota" data-bien hidden><b>Correcto.</b> <Fragment set:html={enLinea(x.bien)} /></div>
+            <button type="button" class="bt" data-sigue disabled>Marca el paso para continuar</button>
+          </div>
+        ))}
+      </section>
+      <section class="lado" aria-label="El proyecto en tu computadora">
+        <div class="panel">
+          <div class="cab"><h2>En tu computadora</h2><span>{nombres.length} archivos</span></div>
+          <div class="baja">
+            <a class="bt" href={`/descargas/${guia.id}.zip`} download>Descargar el proyecto (.zip)</a>
+            <ol>
+              <li>Descomprímelo y abre la carpeta en tu editor. Necesitas <a href="https://nodejs.org/es" target="_blank" rel="noopener noreferrer">Node 22.18<span class="oculto"> (se abre en otra pestaña)</span></a> o uno más nuevo.</li>
+              <li>Abre una terminal dentro de la carpeta e instala TypeScript: <div class="orden"><code>npm install</code><button type="button" data-copia="npm install">Copiar</button></div></li>
+              <li>Mira el programa funcionando: <div class="orden"><code>{pc.probar}</code><button type="button" data-copia={pc.probar}>Copiar</button></div></li>
+              <li>Haz los pasos. Cada uno se comprueba en la terminal: <div class="orden"><code>npm run paso 1</code><button type="button" data-copia="npm run paso 1">Copiar</button></div></li>
+            </ol>
+          </div>
+          <div class="arb"><h3>Qué hay dentro</h3>
+            <ul>{carpetas.map((c) => { const l = nombres.filter((f) => (c ? f.startsWith(`${c}/`) : !f.includes('/'))); return c ? <li><b>{c}/</b> <span>{DICE[c]}</span>{(c === 'src' || c === 'medidor') && <ul>{l.map((f) => <li class:list={{ tuyo: suyos.has(f) }}>{f.slice(c.length + 1)}</li>)}</ul>}</li> : l.map((f) => <li class:list={{ tuyo: suyos.has(f) }}>{f}</li>); })}</ul>
+            <p>En color, los archivos que vas a cambiar.</p>
+          </div>
+        </div>
+      </section>
+    </div>)}
+    {enWeb && <div class="mesa" data-proyecto={guia.id}>
+      <script type="application/json" data-datos set:html={JSON.stringify(datos).replace(/</g, '\\u003c')} />
+      <section class="panel" aria-label="Pasos del proyecto">
+        <div class="cab"><h2>Paso a paso</h2><span data-cuenta aria-live="polite">0 de {enWeb.pasos.length}</span></div>
+        <div class="fich" role="tablist" aria-label="Pasos">{enWeb.pasos.map((x, i) => <button type="button" role="tab" id={`tab-${x.id}`} aria-controls={`paso-${x.id}`} aria-selected={i ? 'false' : 'true'} aria-label={`Paso ${i + 1}: ${liso(x.titulo)}`} disabled={i > 0}>{i + 1}</button>)}</div>
+        {enWeb.pasos.map((x, i) => (
+          <div class="paso" role="tabpanel" id={`paso-${x.id}`} aria-labelledby={`tab-${x.id}`} hidden={i > 0} data-paso={x.id}>
+            <h3><small>Paso {i + 1}</small> <span set:html={enLinea(x.titulo)} /></h3>
+            {x.explica.map((t) => <p set:html={enLinea(t)} />)}
+            <div class="haz"><b>Hazlo así</b><ul>{x.haz.map((t) => <li set:html={enLinea(t)} />)}</ul></div>
+            {x.repasa.length > 0 && <p class="rep">Repasa: {x.repasa.map(repaso).map((r, j) => <>{j > 0 && ', '}<a href={r.url} target="_blank">{r.n} <span set:html={enLinea(r.titulo)} /><span class="oculto"> (se abre en otra pestaña)</span></a></>)}</p>}
+            <div class="ed"><div data-editor><pre class="cod" tabindex="0"><code set:html={pinta(x.inicio)} /></pre></div><div class="signos" role="group" aria-label="Signos para escribir" data-signos hidden>{[...'{}<>:;|&=?[]()`'].map((s) => <button type="button">{s}</button>)}</div></div>
+            <div class="bts"><button type="button" class="bt" data-abrir>Escribir</button><button type="button" class="bt" data-comprobar hidden>Comprobar</button><button type="button" class="bt d" data-reinicia hidden>Reiniciar el paso</button><button type="button" class="bt d" data-solucion hidden>Ver una solución</button></div>
+            <div class="car" data-carga role="status"></div>
+            <ul class="prs" aria-label="Lo que se comprueba">{x.pruebas.map((q) => <li><span set:html={enLinea(q.dice)} /></li>)}</ul>
+            <div class="nota" role="status"></div>
+            <button type="button" class="bt" data-sigue disabled>Acierta para continuar</button>
+          </div>
+        ))}
+      </section>
+      <section class="lado" aria-label="El programa">
+        <div class="panel">
+          <div class="cab"><h2>El programa</h2><span>funcionando</span></div>
+          <div class="seg" role="group" aria-label="Qué ver"><button type="button" data-ver="modelo" aria-pressed="true">Así quedará</button><button type="button" data-ver="mio" aria-pressed="false">El tuyo</button></div>
+          <div class="marco" data-marco="modelo"></div>
+          <div class="marco" data-marco="mio" hidden></div>
+          <p class="avi" data-aviso role="status" hidden></p>
+        </div>
+        <details class="panel todo-c"><summary>Todo tu código hasta aquí</summary><pre class="cod" tabindex="0"><code data-hoja set:html={pinta(enWeb.pasos[0].inicio)} /></pre></details>
+        <button type="button" class="bt d" data-descarga>Descargar mi código</button>
+        <div data-pruebas hidden></div>
+      </section>
+    </div>}
+    <section class="fin panel" data-fin hidden aria-labelledby="fin-t">
+      <h2 id="fin-t">¡Lo construiste!</h2>
+      {pc ? <p>Compruébalo todo de una vez con <code>npm run paso</code>. El proyecto es tuyo: súbelo a tu GitHub y sigue cambiándolo.</p> : <p>Es un solo archivo, con un ejemplo de uso al final. Descárgalo y ejecútalo en tu computadora: <code>node {guia.id}.ts</code>.</p>}
+      <div class="bts">{enWeb && <button type="button" class="bt" data-descarga>Descargar mi proyecto</button>}{sigue?.slug && <a class="bt d" href={`/proyectos/${sigue.slug}`}>Siguiente: {liso(sigue.titulo)}</a>}</div>
+      <h3>Para seguir por tu cuenta</h3>
+      <ul>{d.ideas.map((t) => <li set:html={enLinea(t)} />)}</ul>
+    </section>
+    <p class="err-p">¿Viste un error en este proyecto? <a href={`${REPO}/issues/new?${new URLSearchParams({ title: `[Proyecto] ${liso(p.titulo)}: ` })}`} target="_blank" rel="noopener noreferrer">Avísame en GitHub<span class="oculto"> (se abre en otra pestaña)</span></a> y lo corrijo.</p>
+  </main>
+</Base>
+<style>
+  .pj{max-width:1560px;margin:0 auto;padding:22px var(--g) 0}.pj a:not(.bt){color:var(--a3);text-underline-offset:3px}h1{color:var(--c);font-size:clamp(2.2rem,4.4vw,4.2rem);margin:14px 0 12px}.preg{font-size:1.2rem;max-width:62ch}.conv{color:var(--texto2);margin-top:10px}
+  .cima{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;font-weight:600;color:var(--texto2)}.cima b{display:grid;place-items:center;width:42px;height:42px;border-radius:12px 21px 21px 12px;background:var(--c);color:var(--sobre);font-weight:900;font-size:1.3rem}
+  .mesa{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:start;margin-top:28px}.panel{border-color:color-mix(in srgb,var(--c) 60%,var(--fondo))}.cab h2{color:var(--c)}
+  .paso{display:grid;gap:13px;padding:16px 20px 22px}.paso h3{font-weight:900;font-size:1.55rem;line-height:1.15}.paso h3 small{display:block;color:var(--c);font:700 15px var(--ft);margin-bottom:3px}.paso>p{color:var(--texto2);max-width:68ch}.paso :global(strong){color:var(--a2)}
+  .haz{padding:14px 18px;border-left:4px solid var(--c);border-radius:0 var(--r) var(--r) 0;background:var(--codf)}.haz ul{padding-left:20px;margin-top:6px;display:grid;gap:6px}.haz li::marker{color:var(--c)}.rep{font-size:15.5px}
+  .paso .ed .cod{padding:14px 16px}.car:empty,.nota:empty{display:none}.paso .prs{font:15.5px/1.45 var(--ft)}.paso .prs :global(.det){display:block;margin-top:4px;color:var(--no);font:14px/1.5 var(--fm)}
+  .lado{position:sticky;top:14px;display:grid;gap:14px}.lado .seg{padding:14px 18px}.marco{height:430px;border-top:1px solid var(--borde);background:#0b1030}.marco :global(iframe){display:block;width:100%;height:100%;border:0;color-scheme:dark}.avi{padding:12px 18px;border-top:1px solid var(--borde);color:var(--texto2);overflow-wrap:anywhere}
+  .todo-c summary{padding:12px 18px;cursor:pointer;font-weight:700;min-height:48px}.todo-c .cod{max-height:380px;overflow:auto;font-size:14px;border-top:1px solid var(--borde)}.lado>.bt{justify-self:start}
+  .fin>.bts{padding:0}.fin{margin-top:26px;padding:26px;border-color:var(--ok)}.fin h2{color:var(--ok);font-size:2rem}.fin>*{margin-bottom:12px}.fin h3{font-weight:900;font-size:1.25rem;margin-top:20px}.fin ul{padding-left:20px;display:grid;gap:6px;color:var(--texto2)}.err-p{margin-top:26px;color:var(--texto2)}
+  .orden{display:flex;border:1px solid var(--borde);border-radius:var(--r);background:var(--codf);overflow:hidden}.orden code{flex:1;min-width:0;padding:10px 14px;background:none;border:0;color:#fff;overflow-x:auto;white-space:nowrap}.orden code::before{content:"$ ";color:var(--c)}.orden button{min-height:44px;padding:0 16px;border:0;border-left:1px solid var(--borde);background:none;color:var(--c);font-weight:700}.orden button:hover{background:var(--pan)}
+  .term{border:1px solid var(--borde);border-radius:var(--r);overflow:hidden}.term summary{padding:10px 14px;min-height:44px;cursor:pointer;font-weight:600}.term .cod{font-size:13.5px;border-top:1px solid var(--borde);white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow-y:auto}.pis{list-style:none;padding:0;display:grid;gap:8px}.pis:not(:has(li:not([hidden]))){display:none}.pis li{padding:11px 15px;border-left:4px solid var(--a2);border-radius:0 var(--r) var(--r) 0;background:var(--codf);overflow-wrap:anywhere}
+  .sol{display:grid;gap:12px}.sol[hidden]{display:none}.sol>div{border:1px solid var(--borde);border-radius:var(--r);overflow:hidden}.sol b{display:block;padding:8px 14px;font:600 14.5px var(--fm);color:var(--c)}.sol .cod{max-height:420px;overflow:auto;font-size:14px;border-top:1px solid var(--borde)}.paso [data-hecho][aria-pressed=true]{background:none;color:var(--ok);border-color:var(--ok)}
+  .baja{padding:18px 20px;display:grid;gap:16px}.baja>.bt{background:var(--c);border-color:var(--c);justify-self:start}.baja ol{padding-left:22px;display:grid;gap:14px}.baja li::marker{color:var(--c);font-weight:800}.baja .orden{margin-top:8px}
+  .arb{padding:16px 20px 20px;border-top:1px solid var(--borde)}.arb h3{font-weight:900;font-size:1.15rem;margin-bottom:8px}.arb ul{list-style:none;padding:0;font:15px/1.75 var(--fm)}.arb ul ul{padding-left:22px}.arb span,.arb p{color:var(--texto2);font:15px var(--ft)}.arb p{margin-top:10px}.arb .tuyo{color:var(--c);font-weight:600}
+  @media(max-width:1000px){.mesa{grid-template-columns:minmax(0,1fr)}.lado{position:static}[data-descargable] .lado{order:-1}}@media(max-width:560px){.marco{height:510px}.paso{padding:14px 14px 18px}.fin{padding:18px}}
+</style>
+<script>if (document.querySelector('[data-proyecto]')) void import('../../guiones/proyecto'); else void import('../../guiones/descargable');</script>

@@ -1,0 +1,259 @@
+minutos: 45
+pregunta: 'Un cohete en la rampa no tiene altura, y uno en órbita ya no puede despegar. ¿Y si el código que lo intenta ni siquiera compilara?'
+pasos:
+  - id: fases
+    titulo: Las tres fases
+    explica:
+      - 'El punto de partida es un objeto con todo opcional. Es cómodo, pero permite disparates: un cohete en la rampa con altura, o uno en órbita sin nada.'
+      - 'Cada fase tiene **sus propios datos**. Escribe un tipo para cada una y únelos. La propiedad `fase` dirá cuál es.'
+    haz:
+      - '`Rampa`: `fase` es `''rampa''` y tiene `combustible`, un número.'
+      - '`Vuelo`: `fase` es `''vuelo''` y tiene `combustible` y `altura`, dos números.'
+      - '`Orbita`: `fase` es `''orbita''` y tiene `altura` y `vueltas`, dos números.'
+      - '`Mision`: cualquiera de las tres.'
+    repasa: [uniones-y-estrechamiento/uniones-discriminadas]
+    pistas:
+      - 'La fase no es un `string` cualquiera: es un literal. En `Rampa` se escribe `fase: ''rampa'';`.'
+      - 'Son tres `interface`, sin ningún `?`, y una unión al final: `type Mision = Rampa | Vuelo | Orbita;`.'
+    inicio: |-
+      interface Mision {
+        fase: string;
+        combustible?: number;
+        altura?: number;
+        vueltas?: number;
+      }
+    solucion: |-
+      interface Rampa {
+        fase: 'rampa';
+        combustible: number;
+      }
+
+      interface Vuelo {
+        fase: 'vuelo';
+        combustible: number;
+        altura: number;
+      }
+
+      interface Orbita {
+        fase: 'orbita';
+        altura: number;
+        vueltas: number;
+      }
+
+      type Mision = Rampa | Vuelo | Orbita;
+    pruebas:
+      - { dice: 'Vale un cohete en la rampa, con combustible', codigo: "const m: Rampa = { fase: 'rampa', combustible: 100 }; const n: Mision = m;" }
+      - { dice: 'Vale uno en vuelo y uno en órbita', codigo: "const a: Vuelo = { fase: 'vuelo', combustible: 60, altura: 10 }; const b: Orbita = { fase: 'orbita', altura: 200, vueltas: 0 }; const m: Mision[] = [a, b];" }
+      - { dice: 'No vale uno en la rampa con altura', codigo: "const m: Mision = { fase: 'rampa', combustible: 100, altura: 300 };", falla: 2353 }
+      - { dice: 'No vale uno en órbita sin sus vueltas', codigo: "const m: Mision = { fase: 'orbita', altura: 200 };", falla: 2322 }
+      - { dice: 'No vale una fase inventada', codigo: "const m: Mision = { fase: 'playa', combustible: 1 };", falla: 2322 }
+    bien: 'Ya no hay misiones imposibles: el tipo las rechaza antes de que existan.'
+  - id: informe
+    titulo: El informe
+    explica:
+      - 'La pantalla necesita una frase para cada fase. Como cada una tiene datos distintos, primero hay que preguntar cuál es.'
+      - 'Un `switch` sobre `m.fase` lo resuelve: dentro de cada `case`, el compilador ya sabe qué propiedades hay.'
+      - 'La función `nunca` va en el `default`. Si algún día añades una fase y olvidas su frase, dejará de compilar justo ahí.'
+    haz:
+      - 'En la rampa: `En la rampa, con 100 de combustible`.'
+      - 'En vuelo: `Volando a 70 km`.'
+      - 'En órbita: `En órbita, vuelta 3`.'
+      - 'En el `default`, devuelve `nunca(m)`.'
+    repasa: [uniones-y-estrechamiento/uniones-discriminadas, uniones-y-estrechamiento/exhaustividad-con-never]
+    pistas:
+      - 'Empieza por `switch (m.fase) {` y un `case ''rampa'':` que devuelva su frase con `m.combustible`.'
+      - 'Las frases son plantillas, con acento grave: `return` y después el texto con `${m.altura}` dentro.'
+    inicio: |-
+      function nunca(x: never): never {
+        throw new Error('Caso sin tratar: ' + JSON.stringify(x));
+      }
+
+      function informe(m: Mision): string {
+        return `Volando a ${m.altura} km`;
+      }
+    solucion: |-
+      function nunca(x: never): never {
+        throw new Error('Caso sin tratar: ' + JSON.stringify(x));
+      }
+
+      function informe(m: Mision): string {
+        switch (m.fase) {
+          case 'rampa':
+            return `En la rampa, con ${m.combustible} de combustible`;
+          case 'vuelo':
+            return `Volando a ${m.altura} km`;
+          case 'orbita':
+            return `En órbita, vuelta ${m.vueltas}`;
+          default:
+            return nunca(m);
+        }
+      }
+    pruebas:
+      - { dice: 'La frase de la rampa', codigo: "console.log(informe({ fase: 'rampa', combustible: 100 }));", sale: 'En la rampa, con 100 de combustible' }
+      - { dice: 'La frase del vuelo', codigo: "console.log(informe({ fase: 'vuelo', combustible: 60, altura: 70 }));", sale: 'Volando a 70 km' }
+      - { dice: 'La frase de la órbita', codigo: "console.log(informe({ fase: 'orbita', altura: 200, vueltas: 3 }));", sale: 'En órbita, vuelta 3' }
+      - { dice: '`nunca` sigue sin aceptar nada', codigo: "nunca('rampa');", falla: 2345 }
+    bien: 'Cada `case` ve solo sus datos, y el `default` vigila que no falte ninguno.'
+  - id: maniobras
+    titulo: Las maniobras
+    explica:
+      - 'Aquí está la idea del proyecto. Una maniobra no recibe «una misión»: recibe **la fase en la que tiene sentido**.'
+      - 'Si `despegar` pide una `Rampa`, nadie podrá llamarla con un cohete en órbita. No hace falta un `if` dentro: lo impide el tipo.'
+      - 'Lo que devuelve también cuenta. Al subir puedes seguir en vuelo o llegar a la órbita, así que el retorno es una unión.'
+    haz:
+      - '`despegar` recibe una `Rampa` y devuelve un `Vuelo` con `40` menos de combustible y altura `10`.'
+      - '`subir` recibe un `Vuelo` y suma `60` a la altura. Si llega a `200` o más, devuelve una `Orbita` con `0` vueltas. Si no, el `Vuelo` con su nueva altura.'
+      - '`girar` recibe una `Orbita` y devuelve otra con una vuelta más.'
+    repasa: [disenar-con-tipos/que-los-estados-imposibles-no-se-puedan-escribir, funciones/el-retorno]
+    pistas:
+      - 'Cambia primero los tipos: `function despegar(m: Rampa): Vuelo`. Los errores te dirán qué falta.'
+      - 'En `subir`, guarda `const altura = m.altura + 60;` y decide con un `if`. Para copiar cambiando una cosa: `{ ...m, altura }`.'
+    inicio: |-
+      function despegar(m: Mision): Mision {
+        return m;
+      }
+
+      function subir(m: Mision): Mision {
+        return m;
+      }
+
+      function girar(m: Mision): Mision {
+        return m;
+      }
+    solucion: |-
+      function despegar(m: Rampa): Vuelo {
+        return { fase: 'vuelo', combustible: m.combustible - 40, altura: 10 };
+      }
+
+      function subir(m: Vuelo): Vuelo | Orbita {
+        const altura = m.altura + 60;
+        if (altura >= 200) return { fase: 'orbita', altura, vueltas: 0 };
+        return { ...m, altura };
+      }
+
+      function girar(m: Orbita): Orbita {
+        return { ...m, vueltas: m.vueltas + 1 };
+      }
+    pruebas:
+      - { dice: 'Al despegar gasta 40 y sube a 10', codigo: "const v: Vuelo = despegar({ fase: 'rampa', combustible: 100 }); console.log(v.combustible, v.altura);", sale: '60 10' }
+      - { dice: 'Al subir desde 10 sigue en vuelo, a 70', codigo: "console.log(informe(subir({ fase: 'vuelo', combustible: 60, altura: 10 })));", sale: 'Volando a 70 km' }
+      - { dice: 'Al pasar de 200 llega a la órbita', codigo: "console.log(informe(subir({ fase: 'vuelo', combustible: 60, altura: 140 })));", sale: 'En órbita, vuelta 0' }
+      - { dice: 'Girar suma una vuelta', codigo: "console.log(girar({ fase: 'orbita', altura: 200, vueltas: 1 }).vueltas);", sale: '2' }
+      - { dice: 'No deja despegar desde la órbita', codigo: "const o: Orbita = { fase: 'orbita', altura: 200, vueltas: 0 }; despegar(o);", falla: 2741 }
+      - { dice: 'No deja girar en la rampa', codigo: "const r: Rampa = { fase: 'rampa', combustible: 100 }; girar(r);", falla: 2739 }
+    bien: 'Una orden sin sentido ya no es un fallo del programa: es una línea que no compila.'
+  - id: ordenes
+    titulo: Las órdenes del panel
+    explica:
+      - 'El panel tiene botones, y un botón no sabe en qué fase está el cohete. Aquí sí llega una `Mision` cualquiera, y hay que preguntar.'
+      - '`ordenar` es la frontera: mira la fase, llama a la maniobra que toca y, si la orden no tiene sentido, deja la misión como estaba.'
+      - '`permitidas` le dice al panel qué botones encender.'
+    haz:
+      - '`Orden` solo puede ser `''despegar''`, `''subir''` o `''girar''`.'
+      - '`ordenar` llama a la maniobra si la fase y la orden encajan. Si no, devuelve `m`.'
+      - '`permitidas` devuelve una lista: `despegar` en la rampa, `subir` en vuelo y `girar` en órbita.'
+    repasa: [tipos-de-todos-los-dias/tipos-literales, uniones-y-estrechamiento/uniones-discriminadas]
+    pistas:
+      - 'Junta las dos preguntas: `if (m.fase === ''rampa'' && orden === ''despegar'') return despegar(m);`. Dentro, `m` ya es una `Rampa`.'
+      - 'En `permitidas`, un `switch` como el del informe. Si escribes el retorno, `Orden[]`, el compilador revisa cada lista.'
+    inicio: |-
+      type Orden = string;
+
+      function ordenar(m: Mision, orden: Orden): Mision {
+        return m;
+      }
+
+      function permitidas(m: Mision): Orden[] {
+        return [];
+      }
+    solucion: |-
+      type Orden = 'despegar' | 'subir' | 'girar';
+
+      function ordenar(m: Mision, orden: Orden): Mision {
+        if (m.fase === 'rampa' && orden === 'despegar') return despegar(m);
+        if (m.fase === 'vuelo' && orden === 'subir') return subir(m);
+        if (m.fase === 'orbita' && orden === 'girar') return girar(m);
+        return m;
+      }
+
+      function permitidas(m: Mision): Orden[] {
+        switch (m.fase) {
+          case 'rampa':
+            return ['despegar'];
+          case 'vuelo':
+            return ['subir'];
+          case 'orbita':
+            return ['girar'];
+          default:
+            return nunca(m);
+        }
+      }
+    pruebas:
+      - { dice: 'Despega si se lo ordenas en la rampa', codigo: "console.log(informe(ordenar({ fase: 'rampa', combustible: 100 }, 'despegar')));", sale: 'Volando a 10 km' }
+      - { dice: 'Girar en la rampa no cambia nada', codigo: "console.log(informe(ordenar({ fase: 'rampa', combustible: 100 }, 'girar')));", sale: 'En la rampa, con 100 de combustible' }
+      - { dice: 'Cinco órdenes seguidas llegan a la órbita', codigo: "const lista: Orden[] = ['despegar', 'subir', 'subir', 'subir', 'subir', 'girar']; let m: Mision = { fase: 'rampa', combustible: 100 }; for (const o of lista) m = ordenar(m, o); console.log(informe(m));", sale: 'En órbita, vuelta 1' }
+      - { dice: 'Cada fase permite lo suyo', codigo: "console.log(permitidas({ fase: 'rampa', combustible: 1 }).join(), permitidas({ fase: 'vuelo', combustible: 1, altura: 1 }).join(), permitidas({ fase: 'orbita', altura: 200, vueltas: 0 }).join());", sale: 'despegar subir girar' }
+      - { dice: 'No vale una orden inventada', codigo: "ordenar({ fase: 'rampa', combustible: 100 }, 'bailar');", falla: 2345 }
+    bien: 'Las preguntas están en un solo sitio, en la entrada. De ahí para dentro, los tipos ya lo saben.'
+  - id: bitacora
+    titulo: La bitácora
+    explica:
+      - 'El panel guarda cada misión por la que ha pasado el cohete. Quieres saber la altura máxima, pero en la rampa **no hay altura**.'
+      - 'No hace falta nombrar las fases una a una. `''altura'' in m` pregunta por la propiedad, y deja pasar a todas las que la tienen.'
+    haz:
+      - '`alturaMaxima` recibe una lista de misiones y devuelve la altura mayor.'
+      - 'Si ninguna tiene altura, devuelve `0`.'
+    repasa: [uniones-y-estrechamiento/estrechar-con-typeof-in-instanceof-e-igualdad]
+    pistas:
+      - 'Empieza con `let maxima = 0;` y recorre la lista con `for…of`.'
+      - 'Dentro del bucle: `if (''altura'' in m && m.altura > maxima) maxima = m.altura;`.'
+    inicio: |-
+      function alturaMaxima(historia: Mision[]): number {
+        let maxima = 0;
+        for (const m of historia) {
+          maxima = m.altura;
+        }
+        return maxima;
+      }
+    solucion: |-
+      function alturaMaxima(historia: Mision[]): number {
+        let maxima = 0;
+        for (const m of historia) {
+          if ('altura' in m && m.altura > maxima) maxima = m.altura;
+        }
+        return maxima;
+      }
+    pruebas:
+      - { dice: 'Encuentra la mayor, aunque no sea la última', codigo: "console.log(alturaMaxima([{ fase: 'vuelo', combustible: 1, altura: 70 }, { fase: 'orbita', altura: 220, vueltas: 1 }, { fase: 'vuelo', combustible: 1, altura: 30 }]));", sale: '220' }
+      - { dice: 'En la rampa es 0', codigo: "console.log(alturaMaxima([{ fase: 'rampa', combustible: 100 }]));", sale: '0' }
+      - { dice: 'Con la lista vacía también', codigo: "console.log(alturaMaxima([]));", sale: '0' }
+    bien: 'Si mañana añades una fase con altura, esta función la contará sin tocar nada.'
+vista: |-
+  const inicial = { fase: 'rampa', combustible: 100 };
+  let m = inicial, historia = [m];
+  document.body.innerHTML = `<svg viewBox="0 0 320 220"><path d="M0 190q160 -34 320 0v30H0z" fill="#2f3f9e"/><path d="M20 60Q160 -4 300 60" fill="none" stroke="#6fc8ff" stroke-width="2" stroke-dasharray="6 6"/><text x="236" y="28" fill="#6fc8ff" font-size="12">200 km</text><path d="M140 186h40" stroke="#fff" stroke-width="4"/><g id="c"><path id="f" d="M-7 14h14L0 34z" fill="#ffb03b"/><path d="M-10 4-18 18l10-3zM10 4l8 14-10-3z" fill="#ff8440"/><path d="M0-22C10-12 11 2 7 15H-7C-11 2-10-12 0-22z" fill="#fff"/><circle cy="-4" r="4" fill="#2f7fc4"/></g></svg><p id="i" role="status"></p><div id="b"></div><p id="a"></p>`;
+  const de = (x) => document.getElementById(x);
+  const pinta = () => {
+    const alt = m.altura ?? 0, enOrbita = m.fase === 'orbita', x = enOrbita ? 40 + ((m.vueltas * 70) % 260) : 160, y = enOrbita ? 60 - 58 * (1 - ((x - 160) / 140) ** 2) * 0.55 : 170 - alt * 0.7;
+    de('c').style.transform = `translate(${x}px,${y}px) rotate(${enOrbita ? 90 : 0}deg)`;
+    de('f').style.display = m.fase === 'vuelo' ? '' : 'none';
+    de('i').textContent = typeof informe === 'function' ? informe(m) : 'Falta el informe: es el paso 2.';
+    const hay = typeof ordenar === 'function' && typeof permitidas === 'function', si = hay ? permitidas(m) : [];
+    de('b').replaceChildren(...['despegar', 'subir', 'girar'].map((o) => { const b = document.createElement('button'); b.textContent = o; b.disabled = !si.includes(o); b.onclick = () => { m = ordenar(m, o); historia.push(m); pinta(); }; return b; }), Object.assign(document.createElement('button'), { textContent: 'empezar de nuevo', className: 'd', onclick() { m = inicial; historia = [m]; pinta(); } }));
+    de('a').textContent = !hay ? 'Los botones se encienden en el paso 4.' : typeof alturaMaxima === 'function' ? `Altura máxima: ${alturaMaxima(historia)} km` : 'La altura máxima llega en el paso 5.';
+  };
+  document.head.append(Object.assign(document.createElement('style'), { textContent: '#c{transition:transform .8s}' }));
+  pinta();
+uso: |-
+  const plan: Orden[] = ['despegar', 'subir', 'subir', 'subir', 'subir', 'girar'];
+  const historia: Mision[] = [{ fase: 'rampa', combustible: 100 }];
+  for (const orden of plan) {
+    const siguiente = ordenar(historia[historia.length - 1], orden);
+    historia.push(siguiente);
+    console.log(orden, '→', informe(siguiente));
+  }
+  console.log('Altura máxima:', alturaMaxima(historia));
+ideas:
+  - 'Añade una fase `''averia''`, con su `motivo`. El compilador te llevará, uno por uno, a los sitios que faltan.'
+  - 'Haz que `subir` gaste combustible y que, sin él, el cohete vuelva a la rampa.'
+  - 'Añade la orden `''volver''`, que solo valga en órbita.'

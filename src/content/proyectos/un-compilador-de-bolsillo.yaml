@@ -1,0 +1,341 @@
+minutos: 90
+pregunta: 'TypeScript lee tu texto, arma un árbol, comprueba los tipos y escribe JavaScript. ¿Cabe todo eso en cien líneas? Cabe, si el lenguaje es muy pequeño.'
+pasos:
+  - id: escaner
+    titulo: El escáner
+    explica:
+      - 'El lenguaje se llama Mini y tiene una sola clase de línea: `dato total = precio * 2`. Un valor puede ser un número, un texto entre comillas, el nombre de otro dato, o una operación con `+` o `*`.'
+      - 'El compilador empieza sin saber nada de eso: solo ve letras. El **escáner** las agrupa en piezas, igual que tú lees palabras y no letras sueltas.'
+      - 'Cada pieza guarda `pos`, su sitio en el texto. Parece un detalle, pero es lo que permite subrayar un error.'
+    haz:
+      - '`Pieza` es una unión con `clase`: `''numero''` (con `valor`, un número), `''texto''` y `''nombre''` (con `valor`, un texto) y `''signo''` (con `valor`: `''+''`, `''*''` o `''=''`). Todas tienen `pos`.'
+      - '`escanear` recibe una línea y devuelve sus piezas. La expresión `TROZO` ya está escrita: separa los cuatro casos.'
+      - 'El texto se guarda sin comillas.'
+    repasa: [el-viaje-del-codigo/escaner-y-parser]
+    pistas:
+      - '`linea.matchAll(TROZO)` da una coincidencia por pieza. `m[1]` es el número, `m[2]` el texto, `m[3]` el nombre y `m[4]` el signo. Solo uno de ellos existe cada vez.'
+      - 'Una cadena de `if`: `if (m[1] !== undefined) piezas.push({ clase: ''numero'', valor: Number(m[1]), pos });`. Para el signo, comprueba los tres: `m[4] === ''+'' || m[4] === ''*'' || m[4] === ''=''`.'
+    inicio: |-
+      type Pieza = { clase: string; valor: string; pos: number };
+
+      const TROZO = /(\d+)|"([^"]*)"|([a-z]\w*)|([+*=])/g;
+
+      function escanear(linea: string): Pieza[] {
+        const piezas: Pieza[] = [];
+        for (const m of linea.matchAll(TROZO)) {
+          const pos = m.index;
+        }
+        return piezas;
+      }
+    solucion: |-
+      type Signo = '+' | '*' | '=';
+      type Pieza =
+        | { clase: 'numero'; valor: number; pos: number }
+        | { clase: 'texto'; valor: string; pos: number }
+        | { clase: 'nombre'; valor: string; pos: number }
+        | { clase: 'signo'; valor: Signo; pos: number };
+
+      const TROZO = /(\d+)|"([^"]*)"|([a-z]\w*)|([+*=])/g;
+
+      function escanear(linea: string): Pieza[] {
+        const piezas: Pieza[] = [];
+        for (const m of linea.matchAll(TROZO)) {
+          const pos = m.index;
+          if (m[1] !== undefined) piezas.push({ clase: 'numero', valor: Number(m[1]), pos });
+          else if (m[2] !== undefined) piezas.push({ clase: 'texto', valor: m[2], pos });
+          else if (m[3] !== undefined) piezas.push({ clase: 'nombre', valor: m[3], pos });
+          else if (m[4] === '+' || m[4] === '*' || m[4] === '=') piezas.push({ clase: 'signo', valor: m[4], pos });
+        }
+        return piezas;
+      }
+    pruebas:
+      - { dice: 'Separa las piezas y dice su clase', codigo: "console.log(escanear('total = precio * 2').map((p) => p.clase).join(' '));", sale: 'nombre signo nombre signo numero' }
+      - { dice: 'El número es un número, y sabe dónde está', codigo: "const [, , p] = escanear('x = 40'); if (p?.clase === 'numero') console.log(p.valor + 2, p.pos);", sale: '42 4' }
+      - { dice: 'El texto sale sin comillas, con sus espacios', codigo: "const p = escanear('\"hola a todos\"')[0]; console.log(p?.clase, p?.valor);", sale: 'texto hola a todos' }
+      - { dice: 'No existe un signo cualquiera', codigo: "const p: Pieza = { clase: 'signo', valor: '?', pos: 0 };", falla: 2322 }
+    bien: 'Ya no hay letras: hay piezas. Es la primera parada del viaje de la sección 21.'
+  - id: arbol
+    titulo: El árbol
+    explica:
+      - 'Las piezas van en fila, pero `1 + 2 * 3` no se calcula en fila. Un **árbol** dice qué va con qué: una suma, con un 1 a un lado y una multiplicación al otro.'
+      - 'Una operación tiene dentro otros dos nodos, que pueden ser operaciones. El tipo se nombra a sí mismo, y por eso las funciones que lo recorren también se llaman a sí mismas.'
+    haz:
+      - '`Nodo` es una unión con `clase`: `''numero''`, `''texto''` y `''nombre''`, las tres con `valor`, y `''operacion''`, con `signo` (`''+''` o `''*''`), `izq` y `der`. Todas tienen `pos`.'
+      - '`dibujar` escribe un nodo con paréntesis en cada operación: `(1 + (2 * 3))`. Los textos, con comillas.'
+    repasa: [programar-con-tipos/tipos-recursivos-y-sus-limites, uniones-y-estrechamiento/uniones-discriminadas]
+    pistas:
+      - 'La cuarta opción: `{ clase: ''operacion''; signo: ''+'' | ''*''; izq: Nodo; der: Nodo; pos: number }`.'
+      - 'En `dibujar`, un `switch`. En la operación, llama a `dibujar` con cada lado, y ponlo todo entre paréntesis.'
+    inicio: |-
+      type Nodo = { clase: 'numero'; valor: number; pos: number };
+
+      function dibujar(n: Nodo): string {
+        return String(n.valor);
+      }
+    solucion: |-
+      type Nodo =
+        | { clase: 'numero'; valor: number; pos: number }
+        | { clase: 'texto'; valor: string; pos: number }
+        | { clase: 'nombre'; valor: string; pos: number }
+        | { clase: 'operacion'; signo: '+' | '*'; izq: Nodo; der: Nodo; pos: number };
+
+      function dibujar(n: Nodo): string {
+        switch (n.clase) {
+          case 'numero':
+            return String(n.valor);
+          case 'texto':
+            return `"${n.valor}"`;
+          case 'nombre':
+            return n.valor;
+          case 'operacion':
+            return `(${dibujar(n.izq)} ${n.signo} ${dibujar(n.der)})`;
+        }
+      }
+    pruebas:
+      - { dice: 'Los nodos sencillos', codigo: "console.log(dibujar({ clase: 'numero', valor: 7, pos: 0 }), dibujar({ clase: 'texto', valor: 'hola', pos: 0 }), dibujar({ clase: 'nombre', valor: 'precio', pos: 0 }));", sale: '7 "hola" precio' }
+      - { dice: 'Una operación dentro de otra', codigo: "const n = (valor: number): Nodo => ({ clase: 'numero', valor, pos: 0 }); console.log(dibujar({ clase: 'operacion', signo: '+', izq: n(1), der: { clase: 'operacion', signo: '*', izq: n(2), der: n(3), pos: 0 }, pos: 0 }));", sale: '(1 + (2 * 3))' }
+      - { dice: 'Una operación sin su lado derecho no vale', codigo: "const n: Nodo = { clase: 'operacion', signo: '+', izq: { clase: 'numero', valor: 1, pos: 0 }, pos: 0 };", falla: 2322 }
+    bien: 'Un tipo de cuatro opciones describe cualquier expresión del lenguaje, por larga que sea.'
+  - id: parser
+    titulo: El parser
+    explica:
+      - 'El **parser** lleva las piezas al árbol. Va leyendo de izquierda a derecha y recuerda por dónde va, en `i`.'
+      - 'El truco para que `*` gane a `+` es repartir el trabajo. `suma` no sabe de multiplicaciones: pide sus lados a `producto`. Y `producto` pide los suyos a `suelto`, que solo lee una pieza. Lo que se lee más adentro se agrupa antes.'
+      - 'Los errores se lanzan con su sitio. `Tropiezo` ya está escrito; lo recogerá el último paso.'
+    haz:
+      - '`suelto` lee una pieza y devuelve su nodo. Si no queda nada o es un signo, lanza un `Tropiezo`: `falta un valor`.'
+      - '`producto` lee un `suelto` y, mientras venga un `*`, lee otro y los junta.'
+      - '`suma` hace lo mismo con `+`, pero sus lados son productos.'
+    repasa: [el-viaje-del-codigo/escaner-y-parser, clases/propiedades-e-inicializacion-estricta]
+    pistas:
+      - 'En `suelto`: `const p = this.piezas[this.i];`, comprueba, `this.i++` y devuelve la pieza. Una pieza que no es un signo ya tiene la forma de un `Nodo`.'
+      - 'En `producto`: `let izq = this.suelto();` y un bucle `while (this.sigue(''*''))` con `izq = { clase: ''operacion'', signo: ''*'', izq, der: this.suelto(), pos: izq.pos };`.'
+    inicio: |-
+      class Tropiezo extends Error {
+        pos: number;
+        constructor(mensaje: string, pos: number) {
+          super(mensaje);
+          this.pos = pos;
+        }
+      }
+
+      class Parser {
+        private piezas: Pieza[];
+        private i = 0;
+        constructor(piezas: Pieza[]) {
+          this.piezas = piezas;
+        }
+
+        /** Si viene ese signo, lo pasa y dice que sí. */
+        sigue(signo: Signo): boolean {
+          const p = this.piezas[this.i];
+          if (p?.clase !== 'signo' || p.valor !== signo) return false;
+          this.i++;
+          return true;
+        }
+
+        /** Dónde está lo que falta por leer, o -1 si no queda nada. */
+        resto(): number {
+          return this.piezas[this.i]?.pos ?? -1;
+        }
+
+        suelto(): Nodo {
+          throw new Tropiezo('falta un valor', this.resto());
+        }
+
+        producto(): Nodo {
+          return this.suelto();
+        }
+
+        suma(): Nodo {
+          return this.producto();
+        }
+      }
+    solucion: |-
+      class Tropiezo extends Error {
+        pos: number;
+        constructor(mensaje: string, pos: number) {
+          super(mensaje);
+          this.pos = pos;
+        }
+      }
+
+      class Parser {
+        private piezas: Pieza[];
+        private i = 0;
+        constructor(piezas: Pieza[]) {
+          this.piezas = piezas;
+        }
+
+        /** Si viene ese signo, lo pasa y dice que sí. */
+        sigue(signo: Signo): boolean {
+          const p = this.piezas[this.i];
+          if (p?.clase !== 'signo' || p.valor !== signo) return false;
+          this.i++;
+          return true;
+        }
+
+        /** Dónde está lo que falta por leer, o -1 si no queda nada. */
+        resto(): number {
+          return this.piezas[this.i]?.pos ?? -1;
+        }
+
+        suelto(): Nodo {
+          const p = this.piezas[this.i];
+          if (!p || p.clase === 'signo') throw new Tropiezo('falta un valor', this.resto());
+          this.i++;
+          return p;
+        }
+
+        producto(): Nodo {
+          let izq = this.suelto();
+          while (this.sigue('*')) izq = { clase: 'operacion', signo: '*', izq, der: this.suelto(), pos: izq.pos };
+          return izq;
+        }
+
+        suma(): Nodo {
+          let izq = this.producto();
+          while (this.sigue('+')) izq = { clase: 'operacion', signo: '+', izq, der: this.producto(), pos: izq.pos };
+          return izq;
+        }
+      }
+    pruebas:
+      - { dice: 'Una pieza suelta es un árbol de un nodo', codigo: "console.log(dibujar(new Parser(escanear('precio')).suma()));", sale: 'precio' }
+      - { dice: 'La multiplicación se agrupa antes', codigo: "console.log(dibujar(new Parser(escanear('1 + 2 * 3')).suma())); console.log(dibujar(new Parser(escanear('1 * 2 + 3')).suma()));", sale: "(1 + (2 * 3))\n((1 * 2) + 3)" }
+      - { dice: 'Tres sumas van de izquierda a derecha', codigo: "console.log(dibujar(new Parser(escanear('1 + 2 + 3')).suma()));", sale: '((1 + 2) + 3)' }
+      - { dice: 'Si falta un lado, lo dice', codigo: "try { new Parser(escanear('1 +')).suma(); } catch (e) { if (e instanceof Tropiezo) console.log(e.message, e.pos); }", sale: 'falta un valor -1' }
+    bien: 'Tres métodos que se llaman en orden bastan para que 1 + 2 * 3 dé 7. Así lo hacen también los parsers grandes.'
+  - id: comprobador
+    titulo: El comprobador
+    explica:
+      - 'Llega la parte que hace de TypeScript lo que es. El **comprobador** recorre el árbol y calcula el tipo de cada nodo a partir de los de dentro.'
+      - 'Un nombre no lleva su tipo encima: hay que buscarlo en la **tabla**, donde se apuntaron los datos anteriores. Es lo que hace el binder.'
+      - 'Aquí las reglas las pones tú. En Mini, sumar un texto y un número es un error, aunque JavaScript lo admita.'
+    haz:
+      - '`TipoMini` es `''numero''` o `''texto''`.'
+      - '`tipoDe` da el tipo de un nodo. Si el nombre no está en la tabla, lanza `no existe «precio»`.'
+      - 'Con `*`, los dos lados son números. Si no: `solo se multiplican números`.'
+      - 'Con `+`, los dos lados son iguales, y ese es el resultado. Si no: `no se puede sumar numero y texto`.'
+    repasa: [el-viaje-del-codigo/checker, el-comprobador-por-dentro/de-donde-sale-un-mensaje-de-error]
+    pistas:
+      - 'Los tres primeros casos son una línea cada uno. En `nombre`: `const t = tabla.get(n.valor);` y, si no hay, `throw new Tropiezo(…, n.pos)`.'
+      - 'En la operación, primero los dos lados: `const a = tipoDe(n.izq, tabla);` y `const b = tipoDe(n.der, tabla);`. Señala `n.der.pos` cuando no encajen.'
+    inicio: |-
+      type TipoMini = string;
+
+      function tipoDe(n: Nodo, tabla: Map<string, TipoMini>): TipoMini {
+        return 'numero';
+      }
+    solucion: |-
+      type TipoMini = 'numero' | 'texto';
+
+      function tipoDe(n: Nodo, tabla: Map<string, TipoMini>): TipoMini {
+        switch (n.clase) {
+          case 'numero':
+            return 'numero';
+          case 'texto':
+            return 'texto';
+          case 'nombre': {
+            const t = tabla.get(n.valor);
+            if (!t) throw new Tropiezo(`no existe «${n.valor}»`, n.pos);
+            return t;
+          }
+          case 'operacion': {
+            const a = tipoDe(n.izq, tabla);
+            const b = tipoDe(n.der, tabla);
+            if (n.signo === '*' && (a !== 'numero' || b !== 'numero')) throw new Tropiezo('solo se multiplican números', n.der.pos);
+            if (a !== b) throw new Tropiezo(`no se puede sumar ${a} y ${b}`, n.der.pos);
+            return a;
+          }
+        }
+      }
+    pruebas:
+      - { dice: 'El tipo sube desde las hojas', codigo: "const t = (s: string) => tipoDe(new Parser(escanear(s)).suma(), new Map()); console.log(t('1 + 2 * 3'), t('\"a\" + \"b\"'));", sale: 'numero texto' }
+      - { dice: 'Busca los nombres en la tabla', codigo: "console.log(tipoDe(new Parser(escanear('saludo')).suma(), new Map([['saludo', 'texto']])));", sale: 'texto' }
+      - { dice: 'Avisa si el nombre no existe, y dónde', codigo: "try { tipoDe(new Parser(escanear('2 * precoi')).suma(), new Map()); } catch (e) { if (e instanceof Tropiezo) console.log(e.message, e.pos); }", sale: 'no existe «precoi» 4' }
+      - { dice: 'No suma un número y un texto', codigo: "try { tipoDe(new Parser(escanear('1 + \"a\"')).suma(), new Map()); } catch (e) { if (e instanceof Tropiezo) console.log(e.message, e.pos); }", sale: 'no se puede sumar numero y texto 4' }
+      - { dice: 'No multiplica textos', codigo: "try { tipoDe(new Parser(escanear('\"a\" * \"b\"')).suma(), new Map()); } catch (e) { if (e instanceof Tropiezo) console.log(e.message); }", sale: 'solo se multiplican números' }
+      - { dice: '`TipoMini` son solo dos', codigo: "const t: TipoMini = 'fecha';", falla: 2322 }
+    bien: 'Has escrito un comprobador de tipos. Pequeño, pero con el mismo trabajo que el que revisa tu código.'
+  - id: compilar
+    titulo: Todo junto
+    explica:
+      - 'Falta unir las piezas. Por cada línea: escanear, leer `dato`, el nombre y el `=`, armar el árbol, comprobarlo, apuntar su tipo en la tabla y escribir JavaScript.'
+      - 'Un error en una línea no debe tapar los de las demás. Se recoge el `Tropiezo`, se apunta y **se sigue**. Por eso `tsc` te da la lista completa.'
+      - 'Y como hace TypeScript, el JavaScript sale de las líneas buenas aunque haya errores en otras.'
+    haz:
+      - '`compilar` recibe el programa entero y devuelve `errores`, una lista de textos, y `js`.'
+      - 'Cada línea buena da `const total = (precio * 2);`. `dibujar` ya escribe un JavaScript válido.'
+      - 'Los errores llevan la línea y la columna, contando desde uno: `2:14 no existe «precoi»`. Si no hay sitio, porque la línea se acabó, señala justo después de su última letra.'
+      - 'Las líneas vacías se saltan. Si la línea no empieza por `dato nombre =`: `se esperaba: dato nombre = valor`. Si sobra algo al final: `esto sobra`.'
+    repasa: [el-viaje-del-codigo/el-viaje-completo, el-viaje-del-codigo/emision, los-tipos-especiales/errores-en-catch]
+    pistas:
+      - 'Recorre `codigo.split(''\n'').entries()`. Dentro del `try`: `const [dato, nombre, igual, ...valor] = escanear(linea);`, comprueba los tres primeros y crea `new Parser(valor)`.'
+      - 'En el `catch`: `if (!(e instanceof Tropiezo)) throw e;` y después `const col = e.pos < 0 ? linea.length : e.pos;`. El texto es `${i + 1}:${col + 1} ${e.message}`.'
+    inicio: |-
+      function compilar(codigo: string): { errores: string[]; js: string } {
+        const tabla = new Map<string, TipoMini>();
+        const errores: string[] = [];
+        const js: string[] = [];
+
+        return { errores, js: js.join('\n') };
+      }
+    solucion: |-
+      function compilar(codigo: string): { errores: string[]; js: string } {
+        const tabla = new Map<string, TipoMini>();
+        const errores: string[] = [];
+        const js: string[] = [];
+
+        for (const [i, linea] of codigo.split('\n').entries()) {
+          if (!linea.trim()) continue;
+          try {
+            const [dato, nombre, igual, ...valor] = escanear(linea);
+            if (dato?.valor !== 'dato' || nombre?.clase !== 'nombre' || igual?.valor !== '=') {
+              throw new Tropiezo('se esperaba: dato nombre = valor', 0);
+            }
+            const parser = new Parser(valor);
+            const arbol = parser.suma();
+            if (parser.resto() >= 0) throw new Tropiezo('esto sobra', parser.resto());
+            tabla.set(nombre.valor, tipoDe(arbol, tabla));
+            js.push(`const ${nombre.valor} = ${dibujar(arbol)};`);
+          } catch (e) {
+            if (!(e instanceof Tropiezo)) throw e;
+            const col = e.pos < 0 ? linea.length : e.pos;
+            errores.push(`${i + 1}:${col + 1} ${e.message}`);
+          }
+        }
+
+        return { errores, js: js.join('\n') };
+      }
+    pruebas:
+      - { dice: 'Un programa correcto da JavaScript', codigo: "const r = compilar('dato precio = 10\\n\\ndato total = precio * 2 + 1'); console.log(r.errores.length); console.log(r.js);", sale: "0\nconst precio = 10;\nconst total = ((precio * 2) + 1);" }
+      - { dice: 'El JavaScript funciona', codigo: "const { js } = compilar('dato saludo = \"hola \"\\ndato todo = saludo + \"Ana\"'); console.log(new Function(js + '; return todo')());", sale: 'hola Ana' }
+      - { dice: 'Señala la línea y la columna', codigo: "console.log(compilar('dato precio = 10\\ndato total = precoi * 2').errores.join());", sale: '2:14 no existe «precoi»' }
+      - { dice: 'Da todos los errores, no solo el primero', codigo: "console.log(compilar('hola\\ndato a = 1 +\\ndato b = 1 2\\ndato c = 1 + \"x\"').errores.join('\\n'));", sale: "1:1 se esperaba: dato nombre = valor\n2:13 falta un valor\n3:12 esto sobra\n4:14 no se puede sumar numero y texto" }
+      - { dice: 'Las líneas buenas salen aunque otra falle', codigo: "console.log(compilar('dato a = 1\\ndato b = \"x\" * 2').js);", sale: 'const a = 1;' }
+    bien: 'Texto, piezas, árbol, tipos y JavaScript. El mismo viaje que hace tu código cada vez que guardas.'
+vista: |-
+  document.body.innerHTML = `<label>Programa en Mini<textarea id="u" rows="4" spellcheck="false"></textarea></label><div id="b"></div><p id="i" role="status"></p><pre id="e"></pre><p id="a"></p><pre id="j"></pre>`;
+  document.head.append(Object.assign(document.createElement('style'), { textContent: 'label{font-weight:700}textarea,pre{box-sizing:border-box;width:100%;margin:6px 0 12px;padding:10px 12px;border-radius:12px;background:#070a22;color:#fff;font:15px/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere}textarea{display:block;border:2px solid #6fc8ff;resize:none}pre:empty{display:none}pre{border:1px solid #55609f}#e{color:#ff8a80}.si{color:#3ee07f!important}.no{color:#ff6b5e!important}' }));
+  const de = (x) => document.getElementById(x), u = de('u'), hay = (n) => ({ escaner: typeof escanear, arbol: typeof dibujar, parser: typeof Parser, tipos: typeof tipoDe, todo: typeof compilar })[n] === 'function';
+  const mira = () => {
+    const i = de('i'), pon = (t, c, e = '', a = '', j = '') => { i.textContent = t; i.className = c; de('e').textContent = e; de('a').textContent = a; de('j').textContent = j; };
+    if (hay('todo')) { const r = compilar(u.value), n = r.errores.length; let sale = ''; if (!n && r.js) { const ns = [...r.js.matchAll(/^const (\w+)/gm)].map((m) => m[1]); sale = Object.entries(new Function(`${r.js}\nreturn {${ns}}`)()).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join('   '); } return pon(n ? `${n} ${n > 1 ? 'errores' : 'error'}` : 'Compila', n ? 'no' : 'si', r.errores.join('\n'), sale ? `Al ejecutarlo → ${sale}` : 'El JavaScript que sale:', r.js); }
+    const linea = u.value.split('\n').find((l) => l.trim()) ?? '', piezas = escanear(linea);
+    if (!hay('parser')) return pon('Las piezas de la primera línea', '', '', '', piezas.map((p) => `${p.pos}  ${p.clase}  ${p.valor}`).join('\n'));
+    try { pon('El árbol de la primera línea', '', '', 'Los errores y el JavaScript llegan en el paso 5.', dibujar(new Parser(piezas.slice(3)).suma())); } catch (e) { pon('El árbol de la primera línea', 'no', e.message); }
+  };
+  u.oninput = mira;
+  de('b').append(...[['correcto', 'dato precio = 10\ndato total = precio * 2 + 1\ndato nota = "hoy " + "no"'], ['con errores', 'dato precio = 10\ndato total = precoi * 2\ndato nota = "son " + precio']].map(([t, v]) => Object.assign(document.createElement('button'), { textContent: t, className: 'd', onclick() { u.value = v; mira(); } })));
+  de('b').firstChild.click();
+uso: |-
+  const programa = `dato precio = 10
+  dato total = precio * 2 + 1
+  dato nota = "son " + total`;
+  const { errores, js } = compilar(programa);
+  console.log(js);
+  console.log(errores.join('\n'));
+ideas:
+  - 'Añade los paréntesis. Solo tienes que tocar el escáner y `suelto`.'
+  - 'Añade `dato x: numero = …` y comprueba que el valor cabe en el tipo que promete.'
+  - 'Cuando un nombre no exista, propón el más parecido: «¿querías decir `precio`?».'

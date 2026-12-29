@@ -54,6 +54,7 @@ const datosGoogle = noindex ? null : portada
     <div class="todo">
       {proyectos ? <header class="top">
         <a class="marca" href="/"><Logo tam={42} /><span>domina<b>.ts</b><small>Proyectos</small><span class="oculto">: ir al inicio</span></span></a>
+        {Astro.url.pathname.startsWith('/proyectos/') && <a class="a-py" href="/proyectos">Todos los proyectos</a>}
         <a class="vuelve" href="/"><svg viewBox="0 0 40 24" aria-hidden="true"><path class="fu" d="M31 12l9-5v10z" fill="#ffb03b" /><path d="M24 6l8-6v7zM24 18l8 6v-7z" fill="#ff8440" /><path d="M31 6H15C8 6 3 9 0 12c3 3 8 6 15 6h16z" fill="#fff" /><circle cx="11" cy="12" r="3" fill="#2f7fc4" /></svg>Volver a las lecciones</a>
       </header> : <div class="top">
         <a class="pro" href="/proyectos"><svg viewBox="0 0 34 34" aria-hidden="true"><path fill="var(--a3)" d="M2 23h30v9H2z" /><path fill="var(--a1)" d="M2 12h14v9H2z" /><path class="pz" fill="var(--a2)" d="M18 12h14v9H18z" /></svg><span>Proyectos</span></a>

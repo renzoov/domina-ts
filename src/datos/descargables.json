@@ -1,0 +1,162 @@
+{
+ "cazador-de-any": {
+  "huella": "22b6904793a6f73c",
+  "pasos": [
+   {
+    "antes": "Paso 1\n  ✗ Encuentra los 14 archivos de la tienda\n    Debe encontrar: 14\n    Y sale: 0\n  ✗ Los da con su ruta, con `/`, y en orden\n    Debe salir: \".comprobar/a/c.tsx .comprobar/a/z.ts .comprobar/b.ts\"\n    Y sale: \"\"\n  ✗ Se salta `node_modules`, los `.d.ts` y lo que no es TypeScript\n    Debe salir: \".comprobar/a.ts\"\n    Y sale: \"\"\n  ✓ No queda ningún error\n\nFaltan 3.",
+    "comprueba": [
+     "Encuentra los 14 archivos de la tienda",
+     "Los da con su ruta, con `/`, y en orden",
+     "Se salta `node_modules`, los `.d.ts` y lo que no es TypeScript",
+     "No queda ningún error"
+    ]
+   },
+   {
+    "antes": "Paso 2\n  ✗ Encuentra variables, con su línea\n    Debe salir: \"1 a, 3 b, 3 c\"\n    Y sale: \"\"\n  ✗ Encuentra parámetros, también dentro de otras funciones\n    Debe salir: \"1 x, 2 y\"\n    Y sale: \"\"\n  ✗ Encuentra los nombres que salen al desestructurar\n    Debe salir: \"1 a, 1 c, 2 d\"\n    Y sale: \"\"\n  ✓ No da los nombres de funciones, tipos ni propiedades\n  ✓ No queda ningún error\n\nFaltan 3.",
+    "comprueba": [
+     "Encuentra variables, con su línea",
+     "Encuentra parámetros, también dentro de otras funciones",
+     "Encuentra los nombres que salen al desestructurar",
+     "No da los nombres de funciones, tipos ni propiedades",
+     "No queda ningún error"
+    ]
+   },
+   {
+    "antes": "Paso 3\n  ✗ Encuentra un `any` escrito y otro que llega sin avisar\n    Debe salir: \".comprobar/a.ts:1 a, .comprobar/a.ts:2 b\"\n    Y sale: \"\"\n  ✓ No se confunde con `unknown`, ni con la palabra «any»\n  ✗ Sigue el tipo de un archivo a otro\n    Debe salir: \".comprobar/b.ts:2 dato\"\n    Y sale: \"\"\n  ✗ En la tienda hay dos\n    Debe salir: \"tienda/api.ts:9 cliente, tienda/pedido.ts:4 total\"\n    Y sale: \"\"\n  ✓ No queda ningún error\n\nFaltan 3.",
+    "comprueba": [
+     "Encuentra un `any` escrito y otro que llega sin avisar",
+     "No se confunde con `unknown`, ni con la palabra «any»",
+     "Sigue el tipo de un archivo a otro",
+     "En la tienda hay dos",
+     "No queda ningún error"
+    ]
+   },
+   {
+    "antes": "Paso 4\n  ✗ Pone los hallazgos en columnas\n    Debe salir: \"tienda/api.ts:9     cliente  any\\ntienda/pedido.ts:4  total    any\\n\\n2 any en 14 archivos\"\n    Y sale: \"\"\n  ✗ Con un solo archivo, lo dice en singular\n    Debe salir: \"a.ts:1  x  any\\n\\n1 any en 1 archivo\"\n    Y sale: \"\"\n  ✗ Si no hay ninguno, solo da la cuenta\n    Debe salir: \"Ningún any en 3 archivos\"\n    Y sale: \"\"\n  ✓ No queda ningún error\n\nFaltan 3.",
+    "comprueba": [
+     "Pone los hallazgos en columnas",
+     "Con un solo archivo, lo dice en singular",
+     "Si no hay ninguno, solo da la cuenta",
+     "No queda ningún error"
+    ]
+   },
+   {
+    "antes": "Paso 5\n  ✗ Caza los dos de la tienda, y termina con el código 1\n    Debe salir: \"tienda/api.ts:9     cliente  any\\ntienda/pedido.ts:4  total    any\\n\\n2 any en 14 archivos\"\n    Y sale: \"Aquí se cazarán los any de tienda\"\n  ✗ Con una carpeta limpia, termina con el código 0\n    Debe salir: \"Ningún any en 1 archivo\"\n    Y sale: \"Aquí se cazarán los any de .comprobar\"\n  ✗ Si la carpeta no existe, lo explica y termina con el 2\n    Debe salir: \"No existe la carpeta «tiendaza»\"\n    Y sale: \"\"\n  ✗ Sin carpeta, dice cómo se usa\n    Debe salir: \"Uso: node cazador.ts <carpeta>\"\n    Y sale: \"\"\n  ✓ El cazador, por dentro, está limpio\n  ✓ No queda ningún error\n\nFaltan 4.",
+    "comprueba": [
+     "Caza los dos de la tienda, y termina con el código 1",
+     "Con una carpeta limpia, termina con el código 0",
+     "Si la carpeta no existe, lo explica y termina con el 2",
+     "Sin carpeta, dice cómo se usa",
+     "El cazador, por dentro, está limpio",
+     "No queda ningún error"
+    ]
+   }
+  ]
+ },
+ "el-proyecto-que-tarda": {
+  "huella": "21680e5770679856",
+  "pasos": [
+   {
+    "antes": "Paso 1\n  ✗ Lee un informe de ejemplo\n    Debe salir: \"{\\\"tipos\\\":318088,\\\"instanciaciones\\\":270700,\\\"comprobar\\\":5.677}\"\n    Y sale: \"{\\\"tipos\\\":0,\\\"instanciaciones\\\":0,\\\"comprobar\\\":0}\"\n  ✗ Lo que no aparece se queda en 0\n    Debe salir: \"{\\\"tipos\\\":12,\\\"instanciaciones\\\":0,\\\"comprobar\\\":0}\"\n    Y sale: \"{\\\"tipos\\\":0,\\\"instanciaciones\\\":0,\\\"comprobar\\\":0}\"\n  ✗ `npm run medir` enseña los tipos del proyecto\n    Esto es lo que dice:\n    Comprobar: 0 s\n    Tipos: 0\n    Instanciaciones: 0\n    \n    Los archivos llegan en el paso 2.\n  ✓ No queda ningún error\n\nFaltan 3.",
+    "comprueba": [
+     "Lee un informe de ejemplo",
+     "Lo que no aparece se queda en 0",
+     "`npm run medir` enseña los tipos del proyecto",
+     "No queda ningún error"
+    ]
+   },
+   {
+    "antes": "Paso 2\n  ✗ Junta el principio y el final de un archivo\n    Debe salir: \"a.ts 3\"\n    Y sale: \"\"\n  ✗ No se lía con dos archivos a la vez\n    Debe salir: \"b.ts 8, a.ts 3\"\n    Y sale: \"\"\n  ✗ Solo cuenta `checkSourceFile`\n    Debe salir: \"a.ts 0.5\"\n    Y sale: \"\"\n  ✗ `npm run medir` señala los archivos de la estación\n    Esto es lo que dice:\n    Comprobar: 5.137 s\n    Tipos: 349326\n    Instanciaciones: 270837\n    \n    Los archivos llegan en el paso 2.\n\nFaltan 4.",
+    "comprueba": [
+     "Junta el principio y el final de un archivo",
+     "No se lía con dos archivos a la vez",
+     "Solo cuenta `checkSourceFile`",
+     "`npm run medir` señala los archivos de la estación"
+    ]
+   },
+   {
+    "antes": "Paso 3\n  ✓ Las prioridades no han cambiado\n  ✓ Un evento inventado sigue sin compilar\n  ✗ Comprobar `eventos.ts` cuesta, como mucho, la cuarta parte\n    Antes: 4.687 s. Ahora: 4.593 s\n  ✓ No queda ningún error\n\nFalta una.",
+    "comprueba": [
+     "Las prioridades no han cambiado",
+     "Un evento inventado sigue sin compilar",
+     "Comprobar `eventos.ts` cuesta, como mucho, la cuarta parte",
+     "No queda ningún error"
+    ]
+   },
+   {
+    "antes": "Paso 4\n  ✗ `codigos.ts` crea menos de 3000 tipos\n    Crea 31489\n  ✓ El tipo sigue pidiendo `P-` o `T-` y un número\n  ✗ `esCodigo` comprueba las cuatro cifras al ejecutar\n    Falta exportar esCodigo\n  ✗ Después de `esCodigo`, un texto es un `Codigo`\n    Errores que debe dar: 0\n    Y sale: 2\n  ✓ No queda ningún error\n\nFaltan 3.",
+    "comprueba": [
+     "`codigos.ts` crea menos de 3000 tipos",
+     "El tipo sigue pidiendo `P-` o `T-` y un número",
+     "`esCodigo` comprueba las cuatro cifras al ejecutar",
+     "Después de `esCodigo`, un texto es un `Codigo`",
+     "No queda ningún error"
+    ]
+   },
+   {
+    "antes": "Paso 5\n  ✗ `angulos.ts` crea menos de 3000 tipos\n    Crea 282833\n  ✗ `medio` da el número si vale, y lanza un `RangeError` si no\n    Falta exportar medio\n  ✗ `gira` da la vuelta, y no acepta un número sin comprobar\n    medio is not a function\n  ✓ La estación dice lo mismo que el primer día\n  ✓ No queda ningún error\n  ✗ El proyecto entero crea menos de 40.000 tipos\n    Crea 286682\n\nFaltan 4.",
+    "comprueba": [
+     "`angulos.ts` crea menos de 3000 tipos",
+     "`medio` da el número si vale, y lanza un `RangeError` si no",
+     "`gira` da la vuelta, y no acepta un número sin comprobar",
+     "La estación dice lo mismo que el primer día",
+     "No queda ningún error",
+     "El proyecto entero crea menos de 40.000 tipos"
+    ]
+   }
+  ]
+ },
+ "rescatar-un-proyecto": {
+  "huella": "b1524892656b376f",
+  "pasos": [
+   {
+    "antes": "Paso 1\n  ✗ El compilador revisa también los `.js`\n    En tsconfig.json, checkJs sigue apagado\n  ✓ No queda ningún error\n  ✗ El cohete, que está agotado, ya no se vende\n    Debe salir: \"Agotado: cohete\"\n    Y sale: \"1 x Cohete de madera: 24.00 €\\nTotal: 24.00 €\"\n  ✓ La taza se sigue vendiendo\n\nFaltan 2.",
+    "comprueba": [
+     "El compilador revisa también los `.js`",
+     "No queda ningún error",
+     "El cohete, que está agotado, ya no se vende",
+     "La taza se sigue vendiendo"
+    ]
+   },
+   {
+    "antes": "Paso 2\n  ✗ `anadir` no acepta una cantidad en texto\n    El compilador deja pasar anadir(carrito, 'taza', '2')\n  ✗ El carrito sabe qué tienen sus líneas\n    c.lineas[0].cantidaz debería dar un error, y c.lineas[0].cantidad.toFixed(), no\n  ✓ No queda ningún error\n  ✗ Dos tazas y una taza son tres\n    Debe salir: \"3 x Taza: 25.50 €\\nTotal: 25.50 €\"\n    Y sale: \"21 x Taza: 178.50 €\\nTotal: 178.50 €\"\n\nFaltan 3.",
+    "comprueba": [
+     "`anadir` no acepta una cantidad en texto",
+     "El carrito sabe qué tienen sus líneas",
+     "No queda ningún error",
+     "Dos tazas y una taza son tres"
+    ]
+   },
+   {
+    "antes": "Paso 3\n  ✗ `dinero` y `catalogo` son archivos `.ts`, y los viejos no están\n    Mira src/dinero\n  ✗ `catalogo.ts` exporta el tipo `Producto`\n    La tercera línea, y solo ella, debe dar el error: \"2322\"\n    Y sale: \"2305\"\n  ✗ `euros` solo acepta números\n    El compilador deja pasar euros('850')\n  ✓ No queda ningún error\n  ✓ La tienda sigue vendiendo\n\nFaltan 3.",
+    "comprueba": [
+     "`dinero` y `catalogo` son archivos `.ts`, y los viejos no están",
+     "`catalogo.ts` exporta el tipo `Producto`",
+     "`euros` solo acepta números",
+     "No queda ningún error",
+     "La tienda sigue vendiendo"
+    ]
+   },
+   {
+    "antes": "Paso 4\n  ✗ En `src` ya no hay ningún `.js`\n    Quedan: carrito.js, cupones.js, pedido.js, tienda.js\n  ✗ `cupones.ts` exporta el tipo `Cupon`, y solo hay dos clases\n    Errores que debe dar una clase mal escrita: 1\n    Y sale: 0\n  ✓ No queda ningún error\n  ✗ El cupón DESPEGUE descuenta un 10 %\n    Debe salir: \"2 x Taza: 17.00 €\\nDescuento: -1.70 €\\nTotal: 15.30 €\"\n    Y sale: \"\"\n  ✗ LUNA descuenta 5 €, y nunca más de lo que cuesta\n    Debe salir: \"1 x Taza: 8.50 €\\nDescuento: -5.00 €\\nTotal: 3.50 €\"\n    Y sale: \"\"\n\nFaltan 4.",
+    "comprueba": [
+     "En `src` ya no hay ningún `.js`",
+     "`cupones.ts` exporta el tipo `Cupon`, y solo hay dos clases",
+     "No queda ningún error",
+     "El cupón DESPEGUE descuenta un 10 %",
+     "LUNA descuenta 5 €, y nunca más de lo que cuesta"
+    ]
+   },
+   {
+    "antes": "Paso 5\n  ✗ `strict` está encendido, y ya no hace falta `allowJs`\n    En tsconfig.json, strict sigue apagado\n  ✓ No queda ningún error\n  ✓ Sin atajos: ni `any`, ni `as`, ni `!`\n  ✗ Un producto que no existe se explica, y no rompe la tienda\n    Debe salir: \"No existe: globo\"\n    Y sale: \"TypeError: Cannot read properties of undefined (reading 'existencias')\"\n  ✓ Todo lo demás sigue igual\n\nFaltan 2.",
+    "comprueba": [
+     "`strict` está encendido, y ya no hace falta `allowJs`",
+     "No queda ningún error",
+     "Sin atajos: ni `any`, ni `as`, ni `!`",
+     "Un producto que no existe se explica, y no rompe la tienda",
+     "Todo lo demás sigue igual"
+    ]
+   }
+  ]
+ }
+}

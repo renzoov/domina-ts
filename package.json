@@ -7,6 +7,7 @@
   },
   "scripts": {
     "motor": "node herramientas/motor.mjs",
+    "proyectos": "node herramientas/proyectos.mjs",
     "predev": "npm run motor",
     "prebuild": "npm run motor",
     "dev": "astro dev",

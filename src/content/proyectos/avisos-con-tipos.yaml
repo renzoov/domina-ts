@@ -1,0 +1,228 @@
+minutos: 50
+pregunta: 'Una parte del programa avisa: «ha llegado un pago». Otra escucha. Si una escribe `pago` y la otra `pagos`, nadie se entera. ¿Cómo consigues que se entere el compilador?'
+pasos:
+  - id: mapa
+    titulo: El mapa de avisos
+    explica:
+      - 'Cada aviso tiene un nombre y trae sus propios datos. Lo más claro es escribirlo como un mapa: a la izquierda el nombre, a la derecha lo que trae.'
+      - 'Este mapa no guarda nada al ejecutar. Es un **tipo**, y todo lo demás saldrá de él.'
+    haz:
+      - '`Tienda` tiene tres avisos: `alta` trae `{ nombre: string }`, `pago` trae `{ total: number }` y `baja` trae `{ motivo: string }`.'
+      - '`Nombre` son las claves de `Tienda`. Que salgan solas, sin copiarlas.'
+    repasa: [genericos/relacionar-parametros-con-keyof, tipos-a-partir-de-tipos/keyof]
+    pistas:
+      - 'Una propiedad por aviso. La primera: `alta: { nombre: string };`.'
+      - 'Las claves de un tipo se piden con `keyof`: `type Nombre = keyof Tienda;`.'
+    inicio: |-
+      interface Tienda {
+        // aquí van los tres avisos
+      }
+
+      type Nombre = string;
+    solucion: |-
+      interface Tienda {
+        alta: { nombre: string };
+        pago: { total: number };
+        baja: { motivo: string };
+      }
+
+      type Nombre = keyof Tienda;
+    pruebas:
+      - { dice: '`Nombre` es exactamente uno de los tres', codigo: "const x: Igual<Nombre, 'alta' | 'pago' | 'baja'> = true;" }
+      - { dice: 'Un pago trae su total', codigo: "const x: Igual<Tienda['pago'], { total: number }> = true;" }
+      - { dice: 'Un alta trae un nombre, y una baja, un motivo', codigo: "const x: Igual<Tienda['alta'], { nombre: string }> = true; const y: Igual<Tienda['baja'], { motivo: string }> = true;" }
+      - { dice: 'No existe el aviso «pagos»', codigo: "const n: Nombre = 'pagos';", falla: 2820 }
+    bien: 'Un solo sitio dice qué avisos hay. Añadir uno será añadir una línea.'
+  - id: canal
+    titulo: Un canal
+    explica:
+      - 'Empieza por lo pequeño: un solo aviso. Un **canal** guarda a quienes escuchan y, cuando llega un dato, los llama a todos.'
+      - 'El canal no sabe qué datos llevará. Por eso es genérico: `D` es el hueco. Quien lo cree dirá con qué se llena.'
+      - '`escuchar` devuelve una función que sirve para dejar de escuchar. Así, quien se apunta tiene en la mano cómo borrarse.'
+    haz:
+      - '`Escucha<D>` es una función que recibe `datos`, de tipo `D`, y no devuelve nada que importe.'
+      - '`escuchar` añade la función a `oyentes` y devuelve otra que la quita.'
+      - '`avisar` llama a todos los oyentes con los datos.'
+    repasa: [genericos/interfaces-tipos-y-clases-genericas, funciones/callbacks-y-tipado-por-contexto]
+    pistas:
+      - 'El tipo de la función: `type Escucha<D> = (datos: D) => void;`. Después, usa `Escucha<D>` donde ahora pone `unknown`.'
+      - '`escuchar` hace dos cosas: `this.oyentes.add(f);` y `return () => { this.oyentes.delete(f); };`.'
+    inicio: |-
+      type Escucha<D> = unknown;
+
+      class Canal<D> {
+        private oyentes = new Set<unknown>();
+
+        escuchar(f: unknown): () => void {
+          return () => {};
+        }
+
+        avisar(datos: unknown): void {
+        }
+      }
+    solucion: |-
+      type Escucha<D> = (datos: D) => void;
+
+      class Canal<D> {
+        private oyentes = new Set<Escucha<D>>();
+
+        escuchar(f: Escucha<D>): () => void {
+          this.oyentes.add(f);
+          return () => {
+            this.oyentes.delete(f);
+          };
+        }
+
+        avisar(datos: D): void {
+          for (const f of this.oyentes) f(datos);
+        }
+      }
+    pruebas:
+      - { dice: 'Quien escucha recibe el dato', codigo: "const c = new Canal<number>(); c.escuchar((n) => console.log('llega', n + 1)); c.avisar(4);", sale: 'llega 5' }
+      - { dice: 'Pueden escuchar varios', codigo: "const c = new Canal<string>(); c.escuchar((t) => console.log('A', t.length)); c.escuchar((t) => console.log('B', t)); c.avisar('hola');", sale: "A 4\nB hola" }
+      - { dice: 'Se puede dejar de escuchar', codigo: "const c = new Canal<number>(); const deja = c.escuchar((n) => console.log(n)); c.avisar(1); deja(); c.avisar(2);", sale: '1' }
+      - { dice: 'Un canal de números no acepta un texto', codigo: "new Canal<number>().avisar('cuatro');", falla: 2345 }
+    bien: 'Con un solo hueco, `D`, el dato que entra y el que sale son siempre del mismo tipo.'
+  - id: emisor
+    titulo: El emisor
+    explica:
+      - 'Ahora, un canal por aviso. `Emisor<E>` recibe el mapa entero en su hueco, `E`.'
+      - 'La línea de `canales` ya está escrita. Se lee: «por cada clave `K` del mapa, quizá un canal con los datos de esa clave». Empieza vacía, y cada canal se crea la primera vez que hace falta.'
+      - 'Lo importante es **unir el nombre con sus datos**. Con `K extends keyof E`, el compilador recuerda qué nombre has escrito. Y `E[K]` son sus datos, no los de otro.'
+    haz:
+      - '`escuchar` recibe `nombre`, de tipo `K`, y una `Escucha<E[K]>`. Se apunta en su canal y devuelve cómo dejarlo.'
+      - '`avisar` recibe `nombre`, de tipo `K`, y `datos`, de tipo `E[K]`.'
+      - 'Si el canal no existe, `escuchar` lo crea. `avisar` no: si no hay canal, no hay nadie a quien avisar.'
+    repasa: [genericos/relacionar-parametros-con-keyof, tipos-a-partir-de-tipos/acceso-indexado]
+    pistas:
+      - 'Los dos métodos empiezan igual: `escuchar<K extends keyof E>(nombre: K, …`. Lo que cambia es el segundo parámetro.'
+      - 'Crear el canal solo si falta: `const canal = (this.canales[nombre] ??= new Canal<E[K]>());`. Para avisar: `this.canales[nombre]?.avisar(datos);`.'
+    inicio: |-
+      class Emisor<E> {
+        private canales: { [K in keyof E]?: Canal<E[K]> } = {};
+
+        escuchar(nombre: keyof E, f: Escucha<unknown>): () => void {
+          return () => {};
+        }
+
+        avisar(nombre: keyof E, datos: unknown): void {
+        }
+      }
+    solucion: |-
+      class Emisor<E> {
+        private canales: { [K in keyof E]?: Canal<E[K]> } = {};
+
+        escuchar<K extends keyof E>(nombre: K, f: Escucha<E[K]>): () => void {
+          const canal = (this.canales[nombre] ??= new Canal<E[K]>());
+          return canal.escuchar(f);
+        }
+
+        avisar<K extends keyof E>(nombre: K, datos: E[K]): void {
+          this.canales[nombre]?.avisar(datos);
+        }
+      }
+    pruebas:
+      - { dice: 'Quien escucha `pago` recibe un `total` que es un número', codigo: "const t = new Emisor<Tienda>(); t.escuchar('pago', (d) => console.log(d.total.toFixed(2))); t.avisar('pago', { total: 30 });", sale: '30.00' }
+      - { dice: 'Cada aviso llega solo a los suyos', codigo: "const t = new Emisor<Tienda>(); t.escuchar('alta', (d) => console.log('hola', d.nombre)); t.escuchar('baja', (d) => console.log('adios', d.motivo)); t.avisar('alta', { nombre: 'Ana' });", sale: 'hola Ana' }
+      - { dice: 'Avisar sin nadie escuchando no falla', codigo: "new Emisor<Tienda>().avisar('baja', { motivo: 'mudanza' }); console.log('sigue');", sale: 'sigue' }
+      - { dice: 'Dejar de escuchar también funciona', codigo: "const t = new Emisor<Tienda>(); const deja = t.escuchar('pago', () => console.log('no')); deja(); t.avisar('pago', { total: 1 }); console.log('nada');", sale: 'nada' }
+      - { dice: 'No vale un nombre mal escrito', codigo: "new Emisor<Tienda>().avisar('pagos', { total: 30 });", falla: 2345 }
+      - { dice: 'No vale un pago con los datos de un alta', codigo: "new Emisor<Tienda>().avisar('pago', { nombre: 'Ana' });", falla: 2353 }
+    bien: 'El nombre decide los datos. Escribe `''pago''` y el editor ya sabe que hay un `total`.'
+  - id: una-vez
+    titulo: Solo la primera vez
+    explica:
+      - 'A veces interesa un aviso una sola vez: el primer pago del día, por ejemplo.'
+      - 'No hace falta tocar la clase. Una función suelta puede escuchar, dejar de escuchar en cuanto llegue algo y entonces llamar a la tuya.'
+      - 'Tiene que servir para **cualquier** emisor, no solo para la tienda. Por eso lleva dos huecos: el mapa y el nombre.'
+    haz:
+      - '`unaVez` recibe un `Emisor<E>`, un `nombre` de tipo `K` y una `Escucha<E[K]>`.'
+      - 'Llama a la función con el primer aviso y con ninguno más.'
+      - 'Devuelve cómo dejar de escuchar, por si no quieres esperar.'
+    repasa: [genericos/restricciones-con-extends, genericos/funciones-genericas-e-inferencia]
+    pistas:
+      - 'Los huecos: `function unaVez<E, K extends keyof E>(emisor: Emisor<E>, nombre: K, f: Escucha<E[K]>)`.'
+      - 'Guarda lo que devuelve `escuchar` y úsalo dentro: `const deja = emisor.escuchar(nombre, (datos) => { deja(); f(datos); });`.'
+    inicio: |-
+      function unaVez(emisor: Emisor<Tienda>, nombre: Nombre, f: Escucha<unknown>): () => void {
+        return emisor.escuchar(nombre, f);
+      }
+    solucion: |-
+      function unaVez<E, K extends keyof E>(emisor: Emisor<E>, nombre: K, f: Escucha<E[K]>): () => void {
+        const deja = emisor.escuchar(nombre, (datos) => {
+          deja();
+          f(datos);
+        });
+        return deja;
+      }
+    pruebas:
+      - { dice: 'Solo llega el primero', codigo: "const t = new Emisor<Tienda>(); unaVez(t, 'pago', (d) => console.log('primero', d.total)); t.avisar('pago', { total: 5 }); t.avisar('pago', { total: 9 });", sale: 'primero 5' }
+      - { dice: 'Vale para otro mapa de avisos', codigo: "const j = new Emisor<{ gol: number }>(); unaVez(j, 'gol', (n) => console.log('gol', n + 1)); j.avisar('gol', 1); j.avisar('gol', 2);", sale: 'gol 2' }
+      - { dice: 'Se puede cancelar antes', codigo: "const t = new Emisor<Tienda>(); const deja = unaVez(t, 'pago', () => console.log('no')); deja(); t.avisar('pago', { total: 5 }); console.log('nada');", sale: 'nada' }
+      - { dice: 'Un `total` no tiene `toUpperCase`', codigo: "unaVez(new Emisor<Tienda>(), 'pago', (d) => d.total.toUpperCase());", falla: 2339 }
+    bien: 'No tocaste la clase, y los tipos han llegado hasta el final.'
+  - id: caja
+    titulo: La caja de la tienda
+    explica:
+      - 'Falta usarlo. La caja no sabe quién vende ni cómo: solo escucha y suma. Quien avisa tampoco sabe que existe la caja.'
+      - 'Fíjate en los callbacks: no tendrás que anotar ningún tipo. El nombre del aviso ya lo dice todo.'
+    haz:
+      - '`abrirCaja` recibe un `Emisor<Tienda>`.'
+      - 'Suma el `total` de cada `pago`. Cuenta los clientes: `alta` suma uno y `baja` resta uno.'
+      - 'Devuelve una función que dice cómo va: `Clientes: 2. Total: 45 €`.'
+    repasa: [funciones/callbacks-y-tipado-por-contexto]
+    pistas:
+      - 'Dos variables con `let`, `clientes` y `total`, y tres llamadas a `tienda.escuchar(…)`.'
+      - 'El de los pagos: `tienda.escuchar(''pago'', (d) => { total += d.total; });`. Al final, `return () =>` y la plantilla.'
+    inicio: |-
+      function abrirCaja(tienda: Emisor<Tienda>): () => string {
+        let clientes = 0;
+        let total = 0;
+
+        return () => 'todavía no lo sé';
+      }
+    solucion: |-
+      function abrirCaja(tienda: Emisor<Tienda>): () => string {
+        let clientes = 0;
+        let total = 0;
+
+        tienda.escuchar('alta', () => {
+          clientes++;
+        });
+        tienda.escuchar('baja', () => {
+          clientes--;
+        });
+        tienda.escuchar('pago', (d) => {
+          total += d.total;
+        });
+
+        return () => `Clientes: ${clientes}. Total: ${total} €`;
+      }
+    pruebas:
+      - { dice: 'Empieza a cero', codigo: "console.log(abrirCaja(new Emisor<Tienda>())());", sale: 'Clientes: 0. Total: 0 €' }
+      - { dice: 'Suma pagos y clientes', codigo: "const t = new Emisor<Tienda>(); const ver = abrirCaja(t); t.avisar('alta', { nombre: 'Ana' }); t.avisar('alta', { nombre: 'Leo' }); t.avisar('pago', { total: 30 }); t.avisar('pago', { total: 15 }); console.log(ver());", sale: 'Clientes: 2. Total: 45 €' }
+      - { dice: 'Una baja resta', codigo: "const t = new Emisor<Tienda>(); const ver = abrirCaja(t); t.avisar('alta', { nombre: 'Ana' }); t.avisar('baja', { motivo: 'mudanza' }); console.log(ver());", sale: 'Clientes: 0. Total: 0 €' }
+    bien: 'Quien avisa y quien escucha no se conocen. Lo único que comparten es el mapa.'
+vista: |-
+  document.body.innerHTML = `<div id="b"></div><div class="fi"><p class="ca" data-k="alta">alta</p><p class="ca" data-k="pago">pago</p><p class="ca" data-k="baja">baja</p></div><p id="i" role="status"></p><ol id="l"></ol>`;
+  document.head.append(Object.assign(document.createElement('style'), { textContent: '.fi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}.ca{margin:0;padding:18px 6px;text-align:center;border:2px solid #2f3f9e;border-radius:12px;font-weight:700;transition:background .3s,color .3s}.ca.on{background:#ff8440;color:#180800}#l{padding-left:22px;margin:8px 0}#l li{margin:3px 0}' }));
+  const de = (x) => document.getElementById(x), hay = typeof Emisor === 'function';
+  const t = hay ? new Emisor() : null, ver = hay && typeof abrirCaja === 'function' ? abrirCaja(t) : null, nombres = ['Ana', 'Leo', 'Mar', 'Iris'], motivos = ['mudanza', 'precio', 'sin tiempo'];
+  let n = 0;
+  const pon = (s) => { const li = document.createElement('li'); li.textContent = s; de('l').prepend(li); while (de('l').children.length > 5) de('l').lastChild.remove(); };
+  const estado = () => { de('i').textContent = !hay ? 'Falta el emisor: es el paso 3.' : ver ? ver() : 'La caja llega en el paso 5.'; };
+  if (hay) { for (const k of ['alta', 'pago', 'baja']) t.escuchar(k, (d) => { const c = document.querySelector(`[data-k=${k}]`); c.classList.add('on'); setTimeout(() => c.classList.remove('on'), 500); pon(`${k}: ${JSON.stringify(d)}`); }); if (typeof unaVez === 'function') unaVez(t, 'pago', () => pon('¡El primer pago del día!')); }
+  const datos = { alta: () => ({ nombre: nombres[n++ % 4] }), pago: () => ({ total: 5 + ((n++ * 7) % 40) }), baja: () => ({ motivo: motivos[n++ % 3] }) };
+  de('b').append(...Object.keys(datos).map((k) => { const b = document.createElement('button'); b.textContent = `avisar ${k}`; b.disabled = !hay; b.onclick = () => { t.avisar(k, datos[k]()); estado(); }; return b; }));
+  estado();
+uso: |-
+  const tienda = new Emisor<Tienda>();
+  const ver = abrirCaja(tienda);
+  unaVez(tienda, 'pago', (d) => console.log('El primer pago del día:', d.total));
+  tienda.avisar('alta', { nombre: 'Ana' });
+  tienda.avisar('pago', { total: 30 });
+  console.log(ver());
+ideas:
+  - 'Añade a `Tienda` un aviso `devolucion`, con su `total`, y haz que la caja lo reste.'
+  - 'Escribe `escucharTodo`, que reciba una función y la llame con el nombre y los datos de cualquier aviso.'
+  - 'Haz un emisor para un juego, con `gol`, `falta` y `final`. No tendrás que cambiar ni una línea de la clase.'

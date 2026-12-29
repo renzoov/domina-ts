@@ -1,0 +1,260 @@
+minutos: 60
+pregunta: 'Escribes `fetch(''/libros'')` y el compilador se encoge de hombros: puede llegar cualquier cosa. ¿Y si cada dirección supiera qué pide, qué devuelve y cómo puede fallar?'
+pasos:
+  - id: contrato
+    titulo: El contrato
+    explica:
+      - 'Un servidor y su cliente comparten un acuerdo: a esta dirección se le manda esto y contesta aquello. Casi siempre está en un documento que nadie lee. Aquí será un **tipo**.'
+      - 'Cada clave junta el método y la dirección. Cada valor dice qué se envía y qué se recibe. Si no se envía nada, `undefined`.'
+    haz:
+      - '`Api` tiene `''GET /libros''`: no envía nada y recibe `Libro[]`.'
+      - '`''POST /libros''`: envía `{ titulo: string }` y recibe un `Libro`.'
+      - '`''DELETE /libros''`: envía `{ id: number }` y recibe `{ borrado: boolean }`.'
+      - '`Ruta` son las claves. `Envia<R>` y `Recibe<R>` sacan cada mitad de una ruta.'
+    repasa: [tipos-a-partir-de-tipos/acceso-indexado, tipos-a-partir-de-tipos/una-sola-fuente-de-verdad]
+    pistas:
+      - 'La primera: `''GET /libros'': { envia: undefined; recibe: Libro[] };`. Las comillas hacen falta porque la clave lleva un espacio.'
+      - '`type Envia<R extends Ruta> = Api[R][''envia''];`, y la otra igual.'
+    inicio: |-
+      interface Libro {
+        id: number;
+        titulo: string;
+      }
+
+      interface Api {
+        // las tres rutas
+      }
+
+      type Ruta = string;
+      type Envia<R extends Ruta> = unknown;
+      type Recibe<R extends Ruta> = unknown;
+    solucion: |-
+      interface Libro {
+        id: number;
+        titulo: string;
+      }
+
+      interface Api {
+        'GET /libros': { envia: undefined; recibe: Libro[] };
+        'POST /libros': { envia: { titulo: string }; recibe: Libro };
+        'DELETE /libros': { envia: { id: number }; recibe: { borrado: boolean } };
+      }
+
+      type Ruta = keyof Api;
+      type Envia<R extends Ruta> = Api[R]['envia'];
+      type Recibe<R extends Ruta> = Api[R]['recibe'];
+    pruebas:
+      - { dice: 'Hay tres rutas, ni una más', codigo: "const x: Igual<Ruta, 'GET /libros' | 'POST /libros' | 'DELETE /libros'> = true;" }
+      - { dice: 'Pedir la lista no envía nada y recibe libros', codigo: "const x: Igual<Envia<'GET /libros'>, undefined> = true; const y: Igual<Recibe<'GET /libros'>, Libro[]> = true;" }
+      - { dice: 'Crear envía un título y recibe el libro', codigo: "const x: Igual<Envia<'POST /libros'>, { titulo: string }> = true; const y: Igual<Recibe<'POST /libros'>, Libro> = true;" }
+      - { dice: 'Borrar envía un `id`', codigo: "const x: Igual<Envia<'DELETE /libros'>, { id: number }> = true; const y: Igual<Recibe<'DELETE /libros'>, { borrado: boolean }> = true;" }
+      - { dice: 'Una ruta inventada no existe', codigo: "const r: Ruta = 'GET /discos';", falla: 2322 }
+    bien: 'El acuerdo ya no está en un documento: está donde el compilador lo lee cada día.'
+  - id: fallos
+    titulo: Las tres formas de fallar
+    explica:
+      - 'Una petición puede salir mal por razones muy distintas. Puede no haber red. Puede contestar el servidor que no. O puede llegar algo que no hay quien lea.'
+      - 'Con `throw`, nada de eso aparece en el tipo: quien llama tiene que acordarse. Si el fallo es **un valor**, está a la vista y no se puede ignorar.'
+    haz:
+      - '`Fallo` es una unión con `tipo`: `''red''`, `''estado''` (que trae `codigo`, un número) o `''formato''`.'
+      - '`Respuesta<T>`: si `ok` es `true`, trae `datos`. Si es `false`, trae `fallo`.'
+      - '`explicar` da una frase: `No hay conexión`, `El servidor contestó 500` o `La respuesta no se entiende`.'
+    repasa: [disenar-con-tipos/errores-como-valores, uniones-y-estrechamiento/exhaustividad-con-never]
+    pistas:
+      - 'Solo uno de los tres trae más datos: `{ tipo: ''estado''; codigo: number }`.'
+      - 'En `explicar`, un `switch (f.tipo)` con tres `case`. Con el retorno `string` escrito, el compilador avisa si falta uno.'
+    inicio: |-
+      type Fallo = { tipo: string; codigo?: number };
+
+      type Respuesta<T> = T | undefined;
+
+      function explicar(f: Fallo): string {
+        return 'Algo salió mal';
+      }
+    solucion: |-
+      type Fallo = { tipo: 'red' } | { tipo: 'estado'; codigo: number } | { tipo: 'formato' };
+
+      type Respuesta<T> = { ok: true; datos: T } | { ok: false; fallo: Fallo };
+
+      function explicar(f: Fallo): string {
+        switch (f.tipo) {
+          case 'red':
+            return 'No hay conexión';
+          case 'estado':
+            return `El servidor contestó ${f.codigo}`;
+          case 'formato':
+            return 'La respuesta no se entiende';
+        }
+      }
+    pruebas:
+      - { dice: 'Cada fallo tiene su frase', codigo: "console.log(explicar({ tipo: 'red' })); console.log(explicar({ tipo: 'estado', codigo: 500 })); console.log(explicar({ tipo: 'formato' }));", sale: "No hay conexión\nEl servidor contestó 500\nLa respuesta no se entiende" }
+      - { dice: 'Un fallo de estado sin código no vale', codigo: "const f: Fallo = { tipo: 'estado' };", falla: 2322 }
+      - { dice: 'Con `ok` se llega a los datos', codigo: "const r = { ok: true, datos: 5 } as Respuesta<number>; if (r.ok) console.log(r.datos + 1);", sale: '6' }
+      - { dice: 'Sin mirar `ok`, no', codigo: "const r = { ok: true, datos: 5 } as Respuesta<number>; r.datos;", falla: 2339 }
+    bien: 'Nadie podrá decir que no sabía que podía fallar. Lo pone en el tipo.'
+  - id: pedir
+    titulo: Pedir
+    explica:
+      - 'Aquí se habla con la red. En vez de llamar a `fetch` directamente, la función recibe **quien hace la petición**. `Red` describe lo poco que necesitas de él, y el `fetch` de verdad cabe ahí.'
+      - 'Así puedes probarla con un servidor de mentira, sin conexión. Es lo que hace esta página.'
+      - 'Con `await` dentro de un `try`, cada parte que puede fallar se convierte en su `Fallo`. Al leer el JSON se permite un `as`: es una promesa sobre el servidor. El proyecto anterior enseña cómo comprobarla.'
+    haz:
+      - '`pedir` recibe una `Red`, una ruta `R` y su `Envia<R>`. Devuelve una promesa de `Respuesta<Recibe<R>>`.'
+      - 'De `''GET /libros''` salen el método, `GET`, y la dirección, `/libros`. El cuerpo va con `JSON.stringify`.'
+      - 'Si la red lanza un error, el fallo es `red`. Si `ok` es falso, `estado`. Si el JSON no se puede leer, `formato`.'
+    repasa: [tipar-el-entorno/promesas-y-async, datos-de-afuera/el-tipo-que-miente]
+    pistas:
+      - 'La firma: `async function pedir<R extends Ruta>(red: Red, ruta: R, cuerpo: Envia<R>): Promise<Respuesta<Recibe<R>>>`. Para partir: `const [method = ''GET'', url = ''''] = ruta.split('' '');`.'
+      - 'Son dos `try`. El primero solo envuelve `await red(…)` y devuelve el fallo `red`. El segundo envuelve `await r.json()` y devuelve `formato`. En medio va el `if (!r.ok)`.'
+    veto: '\bany\b|@ts-(ignore|expect-error|nocheck)'
+    inicio: |-
+      type Red = (
+        url: string,
+        opciones: { method: string; body?: string },
+      ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
+
+      async function pedir(red: Red, ruta: Ruta, cuerpo: unknown): Promise<unknown> {
+        const r = await red('/libros', { method: 'GET' });
+        return r.json();
+      }
+    solucion: |-
+      type Red = (
+        url: string,
+        opciones: { method: string; body?: string },
+      ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
+
+      async function pedir<R extends Ruta>(red: Red, ruta: R, cuerpo: Envia<R>): Promise<Respuesta<Recibe<R>>> {
+        const [method = 'GET', url = ''] = ruta.split(' ');
+        let r: Awaited<ReturnType<Red>>;
+        try {
+          r = await red(url, { method, body: cuerpo && JSON.stringify(cuerpo) });
+        } catch {
+          return { ok: false, fallo: { tipo: 'red' } };
+        }
+        if (!r.ok) return { ok: false, fallo: { tipo: 'estado', codigo: r.status } };
+        try {
+          return { ok: true, datos: (await r.json()) as Recibe<R> };
+        } catch {
+          return { ok: false, fallo: { tipo: 'formato' } };
+        }
+      }
+    pruebas:
+      - { dice: 'Trae la lista, ya con su tipo', codigo: "const red: Red = async () => ({ ok: true, status: 200, json: async () => [{ id: 1, titulo: 'Momo' }] }); const r = await pedir(red, 'GET /libros', undefined); if (r.ok) console.log(r.datos.map((l) => l.titulo).join());", sale: 'Momo' }
+      - { dice: 'Manda el método, la dirección y el cuerpo', codigo: "const red: Red = async (url, o) => { console.log(o.method, url, o.body); return { ok: true, status: 200, json: async () => ({}) }; }; await pedir(red, 'POST /libros', { titulo: 'Momo' });", sale: 'POST /libros {"titulo":"Momo"}' }
+      - { dice: 'Sin conexión, el fallo es `red`', codigo: "const r = await pedir(async () => { throw new Error('sin red'); }, 'GET /libros', undefined); if (!r.ok) console.log(r.fallo.tipo);", sale: 'red' }
+      - { dice: 'Con un 404, el fallo trae el código', codigo: "const r = await pedir(async () => ({ ok: false, status: 404, json: async () => ({}) }), 'GET /libros', undefined); if (!r.ok) console.log(explicar(r.fallo));", sale: 'El servidor contestó 404' }
+      - { dice: 'Si no llega JSON, el fallo es `formato`', codigo: "const r = await pedir(async () => ({ ok: true, status: 200, json: async () => { throw new Error('no es JSON'); } }), 'GET /libros', undefined); if (!r.ok) console.log(r.fallo.tipo);", sale: 'formato' }
+      - { dice: 'El `fetch` de verdad cabe en `Red`', codigo: 'const red: Red = fetch;' }
+      - { dice: 'No deja crear un libro sin título', codigo: "const red: Red = fetch; pedir(red, 'POST /libros', {});", falla: 2741 }
+    bien: 'Ninguna de las tres cosas que pueden ir mal rompe el programa. Las tres llegan como un valor.'
+  - id: cliente
+    titulo: Un cliente cómodo
+    explica:
+      - 'Funciona, pero escribir `red` y `undefined` en cada llamada cansa. `crearCliente` guarda la red y devuelve una función más corta.'
+      - 'Falta un detalle: a veces hay cuerpo y a veces no. Unos **parámetros rest con un tipo condicional** lo resuelven. Si la ruta no envía nada, la lista de más argumentos está vacía. Si envía algo, tiene uno, y es obligatorio.'
+    haz:
+      - '`Resto<R>` es `[]` si la ruta no envía nada, y `[cuerpo: Envia<R>]` si envía algo.'
+      - '`crearCliente(red)` devuelve una función que recibe la ruta y `...resto`, y llama a `pedir`.'
+      - 'Al pasar `resto[0]` a `pedir`, se permite un `as Envia<R>`.'
+    repasa: [programar-con-tipos/tipos-condicionales, programar-con-tipos/tuplas-variadicas]
+    pistas:
+      - '`type Resto<R extends Ruta> = Envia<R> extends undefined ? [] : [cuerpo: Envia<R>];`.'
+      - 'Devuelve una función flecha genérica: `return <R extends Ruta>(ruta: R, ...resto: Resto<R>) => pedir(red, ruta, resto[0] as Envia<R>);`.'
+    veto: '\bany\b|@ts-(ignore|expect-error|nocheck)'
+    inicio: |-
+      function crearCliente(red: Red) {
+        return <R extends Ruta>(ruta: R, cuerpo: Envia<R>) => pedir(red, ruta, cuerpo);
+      }
+    solucion: |-
+      type Resto<R extends Ruta> = Envia<R> extends undefined ? [] : [cuerpo: Envia<R>];
+
+      function crearCliente(red: Red) {
+        return <R extends Ruta>(ruta: R, ...resto: Resto<R>) => pedir(red, ruta, resto[0] as Envia<R>);
+      }
+    pruebas:
+      - { dice: 'Pedir la lista no necesita nada más', codigo: "const api = crearCliente(async () => ({ ok: true, status: 200, json: async () => [] })); const r = await api('GET /libros'); if (r.ok) console.log(r.datos.length);", sale: '0' }
+      - { dice: 'Crear necesita su cuerpo', codigo: "const api = crearCliente(async (_, o) => ({ ok: true, status: 200, json: async () => ({ id: 1, ...JSON.parse(o.body ?? '{}') }) })); const r = await api('POST /libros', { titulo: 'Momo' }); if (r.ok) console.log(r.datos.id, r.datos.titulo);", sale: '1 Momo' }
+      - { dice: 'Sin el cuerpo, no compila', codigo: "const red: Red = fetch; crearCliente(red)('POST /libros');", falla: 2554 }
+      - { dice: 'Con un cuerpo que sobra, tampoco', codigo: "const red: Red = fetch; crearCliente(red)('GET /libros', { titulo: 'Momo' });", falla: 2554 }
+    bien: 'Escribes la ruta y el editor te dice si falta algo, qué falta y qué te van a devolver.'
+  - id: reintentos
+    titulo: Volver a intentarlo
+    explica:
+      - 'Muchos fallos se arreglan solos: la red vuelve, el servidor se recupera. Conviene insistir un poco antes de rendirse.'
+      - 'Como la red entra por fuera, no hace falta tocar nada de lo escrito. `conReintentos` recibe una `Red` y devuelve **otra `Red`** que insiste. El cliente no nota la diferencia.'
+      - 'No todo merece otra oportunidad. Un 500 puede ser pasajero, pero un 404 seguirá siendo un 404.'
+    haz:
+      - '`conReintentos(red, veces)` prueba como mucho `veces` veces.'
+      - 'Repite si la red lanza un error o si el código es `500` o mayor.'
+      - 'Si se acaban los intentos, devuelve la última respuesta, o lanza el último error.'
+    repasa: [tipar-el-entorno/promesas-y-async, funciones/callbacks-y-tipado-por-contexto]
+    pistas:
+      - 'Devuelve `async (url, opciones) => { … }`. Dentro, un bucle `for (let i = 1; ; i++)` que salga con `return` o con `throw`.'
+      - 'En el `try`: `const r = await red(url, opciones); if (r.status < 500 || i >= veces) return r;`. En el `catch`: `if (i >= veces) throw e;`.'
+    inicio: |-
+      function conReintentos(red: Red, veces: number): Red {
+        return red;
+      }
+    solucion: |-
+      function conReintentos(red: Red, veces: number): Red {
+        return async (url, opciones) => {
+          for (let i = 1; ; i++) {
+            try {
+              const r = await red(url, opciones);
+              if (r.status < 500 || i >= veces) return r;
+            } catch (e) {
+              if (i >= veces) throw e;
+            }
+          }
+        };
+      }
+    pruebas:
+      - { dice: 'Si a la tercera funciona, nadie se entera', codigo: "let n = 0; const red: Red = async () => { n++; if (n < 3) throw new Error('sin red'); return { ok: true, status: 200, json: async () => [] }; }; const r = await crearCliente(conReintentos(red, 3))('GET /libros'); console.log(r.ok, n);", sale: 'true 3' }
+      - { dice: 'También insiste con un 500, y al final lo devuelve', codigo: "let n = 0; const red: Red = async () => { n++; return { ok: false, status: 500, json: async () => ({}) }; }; const r = await crearCliente(conReintentos(red, 2))('GET /libros'); console.log(r.ok, n);", sale: 'false 2' }
+      - { dice: 'Con un 404 no insiste', codigo: "let n = 0; const red: Red = async () => { n++; return { ok: false, status: 404, json: async () => ({}) }; }; await crearCliente(conReintentos(red, 5))('GET /libros'); console.log(n);", sale: '1' }
+      - { dice: 'Si nunca hay red, el fallo es `red`', codigo: "let n = 0; const r = await crearCliente(conReintentos(async () => { n++; throw new Error('sin red'); }, 4))('GET /libros'); if (!r.ok) console.log(r.fallo.tipo, n);", sale: 'red 4' }
+    bien: 'Una pieza que recibe una red y da otra se puede poner y quitar sin que nadie más se entere.'
+vista: |-
+  let libros = [{ id: 1, titulo: 'Momo' }, { id: 2, titulo: 'Fortunata y Jacinta' }], modo = 'bien', serie = 2, llamadas = 0;
+  const servidor = async (url, o) => {
+    llamadas++; await new Promise((r) => setTimeout(r, 120));
+    if (modo === 'sin red' || (modo === 'red a ratos' && llamadas % 3)) throw new Error('sin red');
+    if (modo === 'error 500') return { ok: false, status: 500, json: async () => ({}) };
+    if (modo === 'respuesta rota') return { ok: true, status: 200, json: async () => JSON.parse('<html>') };
+    const c = o.body ? JSON.parse(o.body) : {}; let da = libros;
+    if (o.method === 'POST') { da = { id: ++serie, titulo: c.titulo }; libros = [...libros, da]; }
+    if (o.method === 'DELETE') { libros = libros.filter((l) => l.id !== c.id); da = { borrado: true }; }
+    return { ok: true, status: 200, json: async () => da };
+  };
+  document.body.innerHTML = `<label>El servidor está <select id="s"></select></label><div id="b"></div><p id="i" role="status"></p><ul id="l"></ul><p id="a"></p>`;
+  document.head.append(Object.assign(document.createElement('style'), { textContent: 'label{display:block;font-weight:700;margin-bottom:14px}select{min-height:44px;margin-left:6px;padding:4px 10px;border:2px solid #ffe066;border-radius:12px;background:#070a22;color:#fff;font:16px system-ui}ul{list-style:none;margin:10px 0;padding:0}li{padding:9px 14px;margin-bottom:6px;border:1px solid #55609f;border-radius:10px}' }));
+  const de = (x) => document.getElementById(x), hayPedir = typeof pedir === 'function', hayCliente = typeof crearCliente === 'function', hayRe = typeof conReintentos === 'function';
+  const red = hayRe ? conReintentos(servidor, 3) : servidor, api = hayCliente ? crearCliente(red) : hayPedir ? (r, c) => pedir(red, r, c) : null;
+  de('s').append(...['bien', 'red a ratos', 'sin red', 'error 500', 'respuesta rota'].map((t) => new Option(t))); de('s').onchange = () => { modo = de('s').value; };
+  const hace = async (ruta, cuerpo) => {
+    de('i').textContent = 'Pidiendo…'; llamadas = 0;
+    const r = await api(ruta, cuerpo);
+    de('i').textContent = r.ok ? `${ruta}: bien` : explicar(r.fallo);
+    if (r.ok && Array.isArray(r.datos)) de('l').replaceChildren(...r.datos.map((l) => Object.assign(document.createElement('li'), { textContent: l.titulo })));
+    de('a').textContent = `Intentos: ${llamadas}${hayRe ? '' : '. Los reintentos llegan en el paso 5.'}`;
+  };
+  const titulos = ['Platero y yo', 'La Regenta', 'Marianela'];
+  de('b').append(...[['pedir la lista', () => hace('GET /libros')], ['añadir uno', () => hace('POST /libros', { titulo: titulos[serie % 3] })], ['borrar el último', () => hace('DELETE /libros', { id: libros.at(-1)?.id ?? 0 })]].map(([t, f]) => Object.assign(document.createElement('button'), { textContent: t, disabled: !api, onclick: f })));
+  if (api) hace('GET /libros'); else de('i').textContent = 'El programa empieza a pedir en el paso 3.';
+uso: |-
+  const libros: Libro[] = [{ id: 1, titulo: 'Momo' }];
+  let intentos = 0;
+  // Un servidor de mentira que falla la primera vez. Con uno de verdad, pasa `fetch`
+  const red: Red = async (url, { method, body }) => {
+    if (++intentos === 1) throw new Error('sin red');
+    if (method === 'POST') libros.push({ id: libros.length + 1, titulo: JSON.parse(body ?? '{}').titulo });
+    return { ok: true, status: 200, json: async () => (method === 'POST' ? libros[libros.length - 1] : libros) };
+  };
+  const api = crearCliente(conReintentos(red, 3));
+  await api('POST /libros', { titulo: 'La Regenta' });
+  const r = await api('GET /libros');
+  console.log(r.ok ? r.datos.map((l) => l.titulo).join(', ') : explicar(r.fallo));
+ideas:
+  - 'Quita el `as Recibe<R>`: usa el validador del proyecto anterior para comprobar lo que llega.'
+  - 'Haz que `conReintentos` espere un poco más cada vez, y que se pueda cancelar con un `AbortSignal`.'
+  - 'Añade `''PUT /libros''`. ¿Cuántos sitios has tenido que tocar?'

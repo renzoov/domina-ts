@@ -1,0 +1,78 @@
+minutos: 80
+pregunta: 'Son siete archivos pequeños, y comprobarlos cuesta varios segundos. Alguien escribió tipos muy listos. ¿Cuáles?'
+probar: 'npm run estacion'
+pasos:
+  - id: medir
+    titulo: Un número antes que nada
+    explica:
+      - 'El programa controla una estación espacial. Lánzalo con `npm run estacion`: es instantáneo. Lo lento no es ejecutarlo, sino **comprobarlo**. Míralo con `npm run tipos`.'
+      - 'Antes de tocar nada hay que medir. `tsc --extendedDiagnostics` escribe un informe con muchas líneas, y de ahí interesan tres. Vas a escribir la función que las lee.'
+    haz:
+      - 'En `medidor/informe.ts`, completa `leerInforme`. Recibe el texto del informe.'
+      - '`tipos` sale de la línea `Types`, `instanciaciones` de `Instantiations` y `comprobar` de `Check time`, en segundos. Lo que no aparezca vale 0.'
+      - 'Escribe `npm run medir` y apunta los números. Son tu punto de partida.'
+    repasa: [rendimiento-y-typescript-en-go/medir]
+    pistas:
+      - 'Las tres líneas tienen la misma forma: el nombre, dos puntos, espacios y un número. Una sola función pequeña sirve para las tres.'
+      - 'La expresión: new RegExp(nombre + '':\\s+([\\d.]+)''). El número está en el primer grupo, y se pasa con `Number`.'
+    bien: 'Ya tienes un antes. Sin él, no podrías saber si has mejorado algo.'
+  - id: traza
+    titulo: Quién es el lento
+    explica:
+      - 'El informe dice cuánto, pero no dónde. Para eso está la **traza**: un archivo con todo lo que hizo el compilador, momento a momento. `npm run medir` ya la crea, en `traza/trace.json`.'
+      - 'Es una lista de sucesos. `B` quiere decir que algo empieza y `E`, que termina. El compilador comprueba **varios archivos a la vez**, así que el final de uno puede llegar después de que empiece otro.'
+    haz:
+      - 'En `medidor/traza.ts`, completa `porArchivo`. Mira solo los sucesos que se llaman `checkSourceFile`; el archivo está en `args.path`.'
+      - 'Junta cada `B` con el `E` de su archivo. `ts` va en millonésimas de segundo, y `ms`, en milésimas.'
+      - 'Devuélvelos del más caro al más barato, y escribe `npm run medir`.'
+    repasa: [rendimiento-y-typescript-en-go/medir, tipar-el-entorno/colecciones-modernas]
+    pistas:
+      - 'Guarda en un `Map` cuándo empezó cada archivo. Al llegar su `E`, resta.'
+      - '`ms: (ts - (empezo.get(archivo) ?? ts)) / 1000`. Al final, `costes.sort((a, b) => b.ms - a.ms)`.'
+    bien: 'Un solo archivo se lleva casi todo el tiempo. Ya sabes por dónde empezar.'
+  - id: eventos
+    titulo: Doscientos `if`
+    explica:
+      - '`src/eventos.ts` tiene una unión de 1500 eventos y una función con 225 `if`, uno detrás de otro.'
+      - 'Después de cada `if`, el compilador calcula la unión que queda: 1499, 1498, 1497… Son cientos de miles de comparaciones. Con un `switch` mira el texto y va directo a su opción.'
+    haz:
+      - 'Cambia los `if` por un `switch (e.tipo)`. Las prioridades no pueden cambiar.'
+      - 'No lo hagas a mano: usa «Reemplazar» de tu editor con una expresión regular.'
+      - 'Vuelve a medir.'
+    repasa: [rendimiento-y-typescript-en-go/que-hace-lento-a-un-tipo, el-comprobador-por-dentro/el-grafo-de-flujo-de-control]
+    pistas:
+      - 'Busca: if \(e\.tipo === (''.+?'')\) return (\d); y reemplaza por: case $1: return $2;'
+      - 'Después, escribe `switch (e.tipo) {` antes del primer `case` y cierra la llave antes del `return 0;`.'
+    bien: 'De segundos a milésimas, y sin tocar ni un tipo. Pero mira cuántos tipos quedan: ahí no ha cambiado nada.'
+  - id: codigos
+    titulo: Una lista de veinte mil textos
+    explica:
+      - 'El tiempo ya es bueno, pero el compilador sigue creando unos 350.000 tipos, y cada uno ocupa memoria. También la gasta tu editor, todo el día.'
+      - '`src/codigos.ts` describe un código como `P-0712` cifra a cifra. Diez por diez por diez por diez, y por dos letras: **veinte mil** textos, uno a uno.'
+      - 'Un tipo puede ser un molde en vez de una lista. Será menos exacto, así que lo que falta se comprueba al ejecutar.'
+    haz:
+      - '`Codigo` acepta `P-` o `T-` seguidos de un número, con `${number}`.'
+      - 'Exporta `esCodigo`, un predicado de tipo que mira que haya cuatro cifras justas.'
+    repasa: [rendimiento-y-typescript-en-go/que-hace-lento-a-un-tipo, uniones-y-estrechamiento/guardas-propias-y-guardas-inferidas]
+    pistas:
+      - 'El tipo cabe en una línea, con dos plantillas: una para la P y otra para la T.'
+      - '`export function esCodigo(texto: string): texto is Codigo`, y dentro, una expresión regular con `^` y `$`.'
+    bien: 'El compilador comprueba la forma y la función, el detalle. Cada uno hace lo que le sale barato.'
+  - id: angulos
+    titulo: Contar con tipos
+    explica:
+      - 'Queda el más gordo. `Hasta<720>` cuenta del 0 al 719 **dentro del sistema de tipos**: en cada vuelta crea una tupla un poco más larga. Y `Punto` cruza 180 textos con otros 90.'
+      - 'La idea era buena: que nadie pase un ángulo imposible. Se consigue lo mismo con un **tipo con marca**. Es un número que solo puede salir de una función, y esa función comprueba.'
+    haz:
+      - '`Medio` es un número con marca. Lo da `medio(n)`, que lanza un `RangeError` si `n` no es un entero de 0 a 719.'
+      - '`Punto` es un número, dos puntos y otro número.'
+      - 'Arregla `src/estacion.ts`, que ahora no compila. La estación tiene que decir lo mismo que el primer día.'
+    repasa: [disenar-con-tipos/tipos-con-marca-branded, rendimiento-y-typescript-en-go/que-hace-lento-a-un-tipo]
+    pistas:
+      - 'La marca: `declare const marca: unique symbol;` y `type Medio = number & { [marca]: ''medio'' };`.'
+      - 'Para no usar `as`, escribe un predicado, `esMedio(n): n is Medio`. En la estación, `gira(medio(700), 40)`.'
+    bien: 'Compara con lo que apuntaste el primer día. El programa hace lo mismo y protege igual.'
+ideas:
+  - 'Pasa tu medidor a un proyecto tuyo: copia la carpeta `medidor` y lánzala allí.'
+  - 'Haz que `medir.ts` acabe con el código 1 si se pasa de un número de tipos. Así avisará solo, en cada cambio.'
+  - 'Añade a `porArchivo` las expresiones más lentas, con los sucesos `checkExpression`.'

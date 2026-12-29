@@ -36,4 +36,33 @@ const lecciones = defineCollection({
     ejercicios: z.array(ejercicio).min(3).max(10).refine((e) => new Set(e.map((x) => x.id)).size === e.length, 'Dos ejercicios con el mismo id'),
   }),
 });
-export const collections = { lecciones };
+
+/** Guía de un proyecto: pasos que van sumando un solo programa. Se resuelve al construir la web (src/util/guias.ts) */
+const guia = z.object({
+  minutos: z.number(),
+  /** Lo que abre la página */
+  pregunta: z.string(),
+  pasos: z.array(z.object({
+    id: z.string(), titulo: z.string(), explica: z.array(z.string()).min(1), haz: z.array(z.string()).min(1),
+    /** Lecciones para repasar, por «seccion/tema» */ repasa: z.array(z.string()).default([]),
+    pistas, inicio: z.string(), solucion: z.string(), veto: z.string().default(VETO),
+    pruebas: z.array(z.object({ dice: z.string(), codigo: z.string(), falla: z.number().optional(), sale: z.string().optional() })).min(2),
+    bien: z.string(),
+  })).min(3),
+  /** JavaScript que enseña el programa en pantalla. Mira con `typeof` qué hay ya escrito */
+  vista: z.string(),
+  /** Se añade al archivo que se descarga al terminar, para que al ejecutarlo se vea algo */
+  uso: z.string(),
+  /** Para seguir por su cuenta */ ideas: z.array(z.string()).min(2),
+});
+export type Guia = z.infer<typeof guia>;
+const proyectos = defineCollection({ loader: glob({ pattern: '*.yaml', base: './src/content/proyectos' }), schema: guia });
+
+/** Guía de un proyecto que se hace en la computadora. Su código y sus comprobaciones están en proyectos/<slug>; las ejecuta «npm run proyectos» */
+const descargables = defineCollection({ loader: glob({ pattern: '*.yaml', base: './src/content/descargables' }), schema: z.object({
+  minutos: z.number(), pregunta: z.string(),
+  /** Orden para ver el programa funcionando nada más instalarlo */ probar: z.string(),
+  pasos: z.array(z.object({ id: z.string(), titulo: z.string(), explica: z.array(z.string()).min(1), haz: z.array(z.string()).min(1), repasa: z.array(z.string()).default([]), pistas, bien: z.string() })).min(3),
+  ideas: z.array(z.string()).min(2),
+}) });
+export const collections = { lecciones, proyectos, descargables };
