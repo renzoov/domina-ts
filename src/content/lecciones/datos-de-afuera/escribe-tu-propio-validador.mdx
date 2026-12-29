@@ -1,0 +1,153 @@
+---
+minutos: 10
+pregunta: '¿Cuánto código hace falta para no fiarse de nadie?'
+resumen: Cómo comprobar datos desconocidos con funciones pequeñas que se combinan, sin instalar nada.
+ejercicios:
+  - id: cuantas
+    tipo: opciones
+    enunciado: '¿Por qué hay que mirar `dato !== null` además de `typeof dato === ''object''`?'
+    opciones: ['Por costumbre', 'Porque `typeof null` es `''object''`', 'Porque `null` es un texto']
+    correcta: 1
+    bien: 'Un fallo de JavaScript de 1995 que ya no se puede corregir.'
+    mal: 'Prueba `typeof null` en la consola.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Escribe `esLista`: recibe un control para **un** elemento y devuelve un control para una **lista** de ellos.'
+    inicio: |-
+      type Control<T> = (dato: unknown) => dato is T;
+      const esTexto: Control<string> = (d): d is string => typeof d === 'string';
+
+      const esLista = (control) => (dato) => Array.isArray(dato);
+    solucion: |-
+      type Control<T> = (dato: unknown) => dato is T;
+      const esTexto: Control<string> = (d): d is string => typeof d === 'string';
+
+      const esLista = <T,>(control: Control<T>): Control<T[]> =>
+        (dato): dato is T[] => Array.isArray(dato) && dato.every(control);
+    prueba: |-
+      const textos = esLista(esTexto);
+      const d: unknown = ['sol', 'mar'];
+      if (textos(d)) { const primero: string | undefined = d[0]?.toUpperCase(); console.log(primero); }
+      console.log(textos(['sol', 3]), textos('sol'), textos([]));
+    salida: "SOL\nfalse false true"
+    pistas:
+      - 'Es genérica: `<T,>(control: Control<T>): Control<T[]>`.'
+      - 'Tiene que ser una lista **y** que cada elemento pase el control.'
+      - 'La función de dentro devuelve `dato is T[]`, y usa `dato.every(control)`.'
+    bien: 'Y ahora `esLista(esLista(esTexto))` funciona solo.'
+    mal: '¿Compruebas también lo de dentro?'
+  - id: miente
+    tipo: opciones
+    enunciado: '`function esNumero(d: unknown): d is number { return true; }` ¿Qué dice `tsc`?'
+    opciones: ['Error', 'Nada: te cree']
+    correcta: 1
+    bien: 'Un predicado es otra promesa. El trabajo de cumplirla es tuyo.'
+    mal: 'Solo mira que devuelvas un `boolean`.'
+---
+
+export const PIEZAS = `type Control<T> = (dato: unknown) => dato is T;
+
+const texto: Control<string> = (d) => typeof d === 'string';
+const numero: Control<number> = (d): d is number => typeof d === 'number' && Number.isFinite(d);`;
+export const MIO = `type Control<T> = (dato: unknown) => dato is T;
+
+const texto: Control<string> = (d) => typeof d === 'string';
+const numero: Control<number> = (d): d is number => typeof d === 'number';
+
+const objeto = <T extends object>(forma: { [K in keyof T]: Control<T[K]> }): Control<T> =>
+  (d): d is T =>
+    typeof d === 'object' && d !== null &&
+    Object.entries<Control<unknown>>(forma as Record<string, Control<unknown>>)
+      .every(([clave, control]) => control((d as Record<string, unknown>)[clave]));
+
+interface Libro {
+  titulo: string;
+  paginas: number;
+}
+const esLibro = objeto<Libro>({ titulo: texto, paginas: numero });
+
+const llega: unknown = JSON.parse('{ "titulo": "Aura", "paginas": 80 }');
+
+if (esLibro(llega)) {
+  console.log(llega.titulo, 'tiene', llega.paginas, 'páginas');
+} else {
+  console.log('Eso no es un libro');
+}`;
+
+## Míralo
+
+A mano, sin nada más que lo que ya sabes de la sección 6:
+
+<Codigo codigo={`type Libro = { titulo: string; paginas: number };\n\nfunction esLibro(d: unknown): d is Libro {\n  return typeof d === 'object' && d !== null\n    && 'titulo' in d && typeof d.titulo === 'string'\n    && 'paginas' in d && typeof d.paginas === 'number';\n}`} />
+
+Funciona. Con veinte propiedades, ya no hay quien lo lea.
+
+## Pruébalo
+
+Un control pequeño para cada cosa, y uno que los junta. Cambia `80` por `"80"`:
+
+<Editor archivo="control.ts" codigo={MIO} />
+
+## La idea
+
+Un **control** es una función que recibe `unknown` y contesta si es un `T`:
+
+```ts
+type Control<T> = (dato: unknown) => dato is T;
+```
+
+Los hay **simples**, para un texto o un número. Y los hay que reciben otros controles y crean uno nuevo: para un objeto, una lista, algo que puede faltar.
+
+<Recorre titulo="La pieza que junta" codigo={"type Control<T> = (dato: unknown) => dato is T;\n\nconst objeto = <T extends object>(\n  forma: { [K in keyof T]: Control<T[K]> },\n): Control<T> =>\n  (d): d is T =>\n    typeof d === 'object' && d !== null &&\n    Object.entries<Control<unknown>>(forma as Record<string, Control<unknown>>)\n      .every(([clave, control]) => control((d as Record<string, unknown>)[clave]));"} pasos={[
+  { l: 4, dice: 'Un tipo mapeado: por cada propiedad de `T`, un control de su tipo. Si olvidas una, no compila.' },
+  { l: 7, dice: 'Primero, que sea un objeto. `typeof null` también es `object`.' },
+  { l: 9, dice: 'Después, cada propiedad pasa su propio control.' },
+  { l: 5, dice: 'Y sale otro control, listo para usarse dentro de uno mayor.' },
+]} />
+
+### `true` o `false` se queda corto
+
+«No es un libro» no ayuda a nadie. Un validador de verdad dice **qué** falla y **dónde**. En lugar de un predicado, devuelve un resultado, como en la sección 12:
+
+<Frontera titulo="Con motivos" tipo="Libro" control={`type Libro = { titulo: string; paginas: number };\n\nexport function control(dato: unknown): { ok: true; valor: Libro } | { ok: false; error: string } {\n  const o = (typeof dato === 'object' && dato !== null ? dato : {}) as Partial<Record<keyof Libro, unknown>>;\n  const { titulo, paginas } = o;\n  const fallos: string[] = [];\n  if (typeof titulo !== 'string') fallos.push('titulo: se esperaba un texto');\n  if (typeof paginas !== 'number') fallos.push('paginas: se esperaba un número');\n  if (typeof titulo !== 'string' || typeof paginas !== 'number') return { ok: false, error: fallos.join('\\n') };\n  return { ok: true, valor: { titulo, paginas } };\n}`} paquetes={[
+  { v: 'Un fallo', json: '{\n  "titulo": "Aura",\n  "paginas": "80"\n}', entra: false, dice: 'Dice cuál y qué esperaba.' },
+  { v: 'Dos fallos', json: '{}', entra: false, dice: 'Y los dice todos de una vez, no de uno en uno.' },
+  { v: 'Sobra algo', json: '{\n  "titulo": "Aura",\n  "paginas": 80,\n  "clave": "secreta"\n}', entra: true, dice: 'Construye un objeto nuevo solo con lo que conoce. `clave` se queda fuera.' },
+]} />
+
+### Copia, no dejes pasar
+
+Fíjate en el último caso. Si devuelves el objeto tal como llegó, lleva dentro cosas que tu tipo no menciona. Crear uno nuevo es más seguro.
+
+### ¿Merece la pena?
+
+Para uno o dos datos sencillos, sí: son diez líneas y ninguna dependencia. Cuando tengas listas de objetos con fechas y opciones, usa una librería. Ahora ya sabes qué hace por dentro.
+
+## El código
+
+`every` corta en el primer fallo. ¿Cuántos controles se ejecutan aquí?
+
+<Editor archivo="lista.ts" codigo={`${PIEZAS}\n\nconst lista = <T,>(control: Control<T>): Control<T[]> =>\n  (d): d is T[] => Array.isArray(d) && d.every(control);\n\nconst opcional = <T,>(control: Control<T>): Control<T | undefined> =>\n  (d): d is T | undefined => d === undefined || control(d);\n\nconst notas = lista(numero);\nconst apodo = opcional(texto);\n\nconsole.log(notas([7, 9, 'diez', 8]), notas([7, 9]));\nconsole.log(apodo(undefined), apodo(3));`} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2741]} codigo={`type Control<T> = (dato: unknown) => dato is T;\nconst texto: Control<string> = (d) => typeof d === 'string';\n\nfunction objeto<T extends object>(forma: { [K in keyof T]: Control<T[K]> }) {\n  return forma;\n}\n\ninterface Libro {\n  titulo: string;\n  paginas: number;\n}\nobjeto<Libro>({ titulo: texto });`}>
+  <p>Falta el control de <code>paginas</code>. El tipo mapeado te obliga a comprobar todo lo que prometes.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Unas veinte líneas: un control por cada tipo simple y uno que los junta. Lo caro no es comprobar, sino **explicar bien** qué falló. Para eso están las librerías.
+
+<Resumen>
+
+## En resumen
+
+- Un control recibe `unknown` y contesta si es un `T`.
+- Los pequeños se combinan.
+- Mejor un resultado con motivos que un `false`.
+- Devuelve un objeto nuevo, solo con lo que conoces.
+
+<Esquema slot="dibujo" cajas={['`esLista`', '`objeto`', '`texto`']} />
+
+</Resumen>

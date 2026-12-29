@@ -1,0 +1,110 @@
+---
+minutos: 11
+cabecera: 'ESM y CommonJS juntos'
+pregunta: '`require` en unos archivos, `import` en otros, y un error que habla de los dos. ¿Quién es quién?'
+resumen: Cómo sabe Node si un archivo es ESM o CommonJS, cómo se importan entre ellos y qué hace TypeScript con cada uno.
+ejercicios:
+  - id: quien
+    tipo: opciones
+    enunciado: 'En el `package.json` no hay `"type"`. ¿Qué es `app.js` para Node?'
+    opciones: ['ESM', 'CommonJS', 'Depende del nombre de la carpeta']
+    correcta: 1
+    bien: 'Es el valor de siempre. Para ESM, `"type": "module"`.'
+    mal: 'Sin decir nada, vale lo antiguo.'
+  - id: mts
+    tipo: opciones
+    enunciado: '¿En qué se convierte `util.cts`?'
+    opciones: ['`util.js`', '`util.cjs`', '`util.mjs`']
+    correcta: 1
+    bien: 'La `c` y la `m` se conservan.'
+    mal: 'La letra de delante dice la clase de módulo.'
+  - id: ordena
+    tipo: ordena
+    enunciado: '¿Cómo decide Node la clase de un archivo?'
+    pasos: ['¿Acaba en `.mjs` o `.cjs`? Ya está', 'Busca el `package.json` más cercano', 'Mira su campo `"type"`', 'Si no lo tiene, CommonJS']
+    bien: 'De lo más concreto a lo más general.'
+    mal: 'Primero, la extensión.'
+---
+
+export const TC = '{\n  "compilerOptions": {\n    "module": "nodenext",\n    "rootDir": "src",\n    "outDir": "dist"\n  }\n}';
+export const VIEJA = { 'node_modules/vieja/package.json': '{ "name": "vieja", "version": "1.0.0", "main": "index.js" }', 'node_modules/vieja/index.js': 'module.exports = { suma: (a, b) => a + b };', 'node_modules/vieja/index.d.ts': 'export declare function suma(a: number, b: number): number;' };
+
+## Míralo
+
+El mismo archivo `.ts`, en dos proyectos que solo se distinguen en una línea del `package.json`:
+
+<Proyecto titulo="Una palabra lo cambia todo" archivos={{ 'tsconfig.json': TC, 'src/app.ts': "import { doble } from './cuentas.js';\n\nconsole.log(doble(2));", 'src/cuentas.ts': 'export const doble = (n: number) => n * 2;' }} sale={['dist/app.js']} casos={[
+  { v: '"type": "module"', archivos: { 'package.json': '{ "type": "module" }' }, corre: 'dist/app.js', abre: 'dist/app.js', dice: 'ESM: los `import` se quedan.' },
+  { v: '"type": "commonjs"', archivos: { 'package.json': '{ "type": "commonjs" }' }, corre: 'dist/app.js', abre: 'dist/app.js', dice: 'CommonJS: `tsc` los convierte en `require`. Tú escribiste lo mismo.' },
+]} />
+
+## Pruébalo
+
+La clase de cada archivo sale de su extensión o, si no la dice, del `package.json`:
+
+<Encaja titulo="¿Qué es este archivo?" tipo="ESM" pide={[['tipo', "'module'"]]} casos={[
+  { v: 'app.mts', tiene: [['tipo', "'module' as const"]], porVariable: true, dice: 'La `m` lo dice: ESM siempre. Se convierte en `app.mjs`.' },
+  { v: 'app.cts', tiene: [['tipo', "'commonjs' as const"]], porVariable: true, espera: [2322], dice: 'La `c`: CommonJS siempre. Se convierte en `app.cjs`.' },
+  { v: 'app.ts', tiene: [['tipo', "'module' as const"]], porVariable: true, dice: 'No dice nada. Manda el `package.json` más cercano, aquí con `"type": "module"`.' },
+]} />
+
+## La idea
+
+Durante años JavaScript no tuvo módulos, y Node se inventó los suyos: **CommonJS**, con `require` y `module.exports`. Después llegaron los del lenguaje: **ESM**, con `import` y `export`. Hoy conviven.
+
+En TypeScript escribes `import` en los dos casos, y eso despista. Lo que importa es **qué sale**.
+
+### Quién puede traer a quién
+
+| Desde | A un ESM | A un CommonJS |
+|---|---|---|
+| ESM | `import` | `import`, con cuidado |
+| CommonJS | `import()`, o `require` en Node reciente | `require` |
+
+Las versiones actuales de Node dejan hacer `require` de un ESM que no use `await` suelto, y `nodenext` lo sabe. Si tienes que funcionar en Node 18, pon `"module": "node18"` y te avisará.
+
+### La trampa de los nombres
+
+ESM quiere saber qué exporta un archivo **sin ejecutarlo**. En CommonJS eso se decide al ejecutar, así que Node lo adivina leyendo el texto. A veces no acierta:
+
+<Proyecto titulo="Compila, y no existe" oculta={['node_modules/vieja/package.json']} archivos={{ ...VIEJA, 'package.json': '{ "type": "module" }', 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "nodenext",\n    "noEmit": true\n  }\n}' }} casos={[
+  { v: 'Con nombre', archivos: { 'app.ts': "import { suma } from 'vieja';\n\nconsole.log(suma(1, 2));" }, corre: 'app.ts', abre: 'app.ts', dice: 'El `.d.ts` promete un `suma`. Node no lo ve. **El tipo miente**, y nadie lo nota hasta ejecutar.' },
+  { v: 'Entero', archivos: { 'app.ts': "import vieja from 'vieja';\n\nconst { suma } = vieja;\nconsole.log(suma(1, 2));" }, corre: 'app.ts', abre: 'app.ts', dice: 'Todo `module.exports` llega siempre como `default`. Desde ahí, desestructura.' },
+]} />
+
+El mensaje de Node ya trae la solución escrita.
+
+### Qué elegir
+
+- **Proyecto nuevo:** ESM. `"type": "module"` y a otra cosa.
+- **Proyecto en CommonJS que funciona:** déjalo. Con `import` en el código, el cambio será pequeño el día que quieras.
+- **Un archivo suelto que necesita lo contrario:** `.cts` o `.mts`.
+
+## El código
+
+Los dos en el mismo proyecto. `.cts` sirve para esa herramienta vieja que solo entiende CommonJS:
+
+<Proyecto titulo="Juntos" archivos={{ 'package.json': '{ "type": "module" }', 'tsconfig.json': TC, 'src/ajustes.cts': "const ajustes = { puerto: 3000 };\n\nexport = ajustes;", 'src/app.ts': "import ajustes from './ajustes.cjs';\n\nconsole.log(ajustes.puerto + 1);" }} sale={['dist/ajustes.cjs', 'dist/app.js']} corre="dist/app.js" abre="src/ajustes.cts" dice="`export =` es la forma de TypeScript de escribir `module.exports =`. Solo vale en CommonJS." />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Para Node 18" archivos={{ 'package.json': '{ "type": "commonjs" }', 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "node18",\n    "noEmit": true\n  }\n}', 'app.ts': "import { saludo } from './saludo.mjs';\n\nconsole.log(saludo);", 'saludo.mts': "export const saludo = 'Hola';" }} espera={[1479]} dice="`app.ts` será CommonJS, y su `import` se convertirá en `require`. En Node 18, eso no puede traer un ESM. El mensaje da las dos salidas: hacerlo ESM, o usar `import()`." />
+
+## Ahora lo entiendes
+
+Mira dos cosas: la extensión y el `"type"` del `package.json`. Con eso sabes en qué se convierte cada archivo, y el resto del mensaje se entiende.
+
+Y si importas CommonJS, desconfía de los nombres: `import todo from` siempre funciona.
+
+<Resumen>
+
+## En resumen
+
+- `.mts` es ESM y `.cts`, CommonJS.
+- Un `.ts` hace lo que diga `"type"`.
+- `module.exports` llega como `default`.
+- En proyectos nuevos, ESM.
+
+<Esquema slot="dibujo" dos={[['ESM', '`import`', '`.mts`'], ['CommonJS', '`require`', '`.cts`']]} />
+
+</Resumen>

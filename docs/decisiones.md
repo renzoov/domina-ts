@@ -169,3 +169,13 @@ TypeScript 7.1.2 (`typescript/wasm`) frente a 6.0.3, dentro de un Worker, en Chr
 - **Ejercicios:** nuevo tipo `ordena`; las preguntas de opciones admiten dos respuestas o más.
 - **Orden de trabajo:** primero todo el contenido. README, licencias, prueba en un iPhone real y publicación, al final.
 - **Comprobaciones:** `pruebas/lecciones.mjs [seccion]` abre las lecciones en desarrollo; `pruebas/recorrido.mjs [ancho]` recorre la web compilada, pulsa los gráficos y busca desbordes, textos encimados y enlaces rotos.
+
+## Lo que se añadió con la ruta 2
+
+- **Contenido:** secciones 14 a 20, 56 lecciones y un Reto por sección.
+- **Proyectos de varios archivos:** `src/util/proyecto.ts` compila cada ejemplo con el `tsc` real al construir, y falla si los errores no son los esperados. Con `seis` usa TypeScript 6, para comparar versiones.
+- **Gráficos:** `Proyecto`, `Resuelve`, `Plano`, `Frontera`, `Arbol`, `Puestos` y `Migra`. `Recorre` admite `texto`, para lo que no es TypeScript.
+- **Ejercicios:** las preguntas de opciones admiten `texto`, un contenido que se enseña sin comprobar.
+- **Dependencias de desarrollo:** `@types/react` y `expect-type`, para comprobar los ejemplos de React y de pruebas de tipos.
+- **Resultado de los editores:** al construir se ejecutan con las mismas piezas del navegador que usan los ejemplos (`URL`, `FormData`…). Si falta alguna, la construcción se detiene.
+- **Comprobaciones:** `pruebas/graficos.mjs [ancho]` pulsa los gráficos de la ruta 2; `pruebas/editores.mjs [carpeta]` repite cada editor en el navegador y compara el resultado con el de la construcción.

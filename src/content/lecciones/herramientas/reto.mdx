@@ -1,0 +1,100 @@
+---
+minutos: 15
+cabecera: 'Reto: herramientas'
+pregunta: 'Todo está en verde y producción se ha caído. ¿Qué puesto faltaba?'
+resumen: Reto de la sección 19. Decide qué herramienta encuentra cada fallo y revisa un código que parece perfecto.
+ejercicios:
+  - { id: vite, tipo: opciones, enunciado: '`vite build` termina bien. ¿Qué sabes de los tipos?', opciones: ['Que están bien', 'Nada'], correcta: 1, bien: 'Los ha tachado, no los ha leído.', mal: '¿Los miró alguien?' }
+  - { id: promesa, tipo: opciones, enunciado: '`enviar(correo);`, sin `await`. ¿Quién avisa?', opciones: ['`tsc`, con `strict`', 'Un linter con reglas de tipos', 'El empaquetador'], correcta: 1, bien: '`no-floating-promises`.', mal: 'Los tipos encajan perfectamente.' }
+  - { id: cuenta, tipo: opciones, enunciado: 'Un descuento del 10 % cobra el 10 %. ¿Quién avisa?', opciones: ['Una prueba', '`tsc`', 'Un linter'], correcta: 0, bien: 'Es un número correcto y equivocado.', mal: 'Entra un número y sale un número.' }
+  - id: node
+    tipo: opciones
+    enunciado: 'Ejecutas `node app.ts`. ¿Qué cambias en el código?'
+    texto: |-
+      SyntaxError [ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX]:
+      TypeScript enum is not supported in strip-only mode
+    opciones: ['Nada: falta instalar TypeScript', 'El `enum`, por un objeto `as const`', 'La extensión del archivo']
+    correcta: 1
+    bien: 'Node borra, no crea.'
+    mal: 'Lee otra vez la segunda línea.'
+  - id: detective
+    tipo: detective
+    enunciado: 'Pasa `tsc`, y la prueba dice que está bien. Pero ¿qué línea hace que el filtro no filtre?'
+    codigo: |-
+      const usuarios = [{ nombre: 'Ana', activo: true }, { nombre: 'Luis', activo: false }];
+      const estaActivo = async (u: { activo: boolean }) => u.activo;
+
+      const activos = usuarios.filter((u) => estaActivo(u));
+
+      console.log(activos.length);
+    linea: 4
+    salida: '2'
+    bien: '`estaActivo` da una promesa, y una promesa siempre es verdadera.'
+    mal: '¿Qué recibe `filter` de vuelta?'
+  - id: probador
+    tipo: compila
+    enunciado: 'Escribe `probar`: recibe un objeto con pruebas, normales o `async`, las ejecuta **en orden** y devuelve cuántas van bien y los nombres de las que fallan.'
+    inicio: |-
+      function probar(pruebas) {
+        let bien = 0;
+        for (const nombre in pruebas) {
+          pruebas[nombre]();
+          bien++;
+        }
+        return { bien, fallan: [] };
+      }
+    solucion: |-
+      type Prueba = () => void | Promise<void>;
+
+      async function probar(pruebas: Record<string, Prueba>): Promise<{ bien: number; fallan: string[] }> {
+        let bien = 0;
+        const fallan: string[] = [];
+        for (const [nombre, f] of Object.entries(pruebas)) {
+          try {
+            await f();
+            bien++;
+          } catch {
+            fallan.push(nombre);
+          }
+        }
+        return { bien, fallan };
+      }
+    prueba: |-
+      const r = await probar({
+        suma: () => { if (1 + 1 !== 2) throw new Error('no'); },
+        rota: () => { throw new Error('rota'); },
+        lenta: async () => { await Promise.resolve(); throw new Error('tarde'); },
+        buena: async () => { await Promise.resolve(); },
+      });
+      const n: number = r.bien;
+      const f: string[] = r.fallan;
+      console.log(n, f.join());
+    salida: '2 rota,lenta'
+    pistas:
+      - 'Una prueba es `() => void | Promise<void>`.'
+      - '`await f()` sirve para las dos: si no es una promesa, sigue sin más.'
+      - 'El `await` tiene que ir **dentro** del `try`. Si no, el fallo de la lenta se escapa.'
+    bien: 'Acabas de escribir el corazón de Vitest. Y aquí el `catch` no calla: apunta.'
+    mal: '¿Se cuenta como buena la que falla tarde?'
+---
+
+## Cómo va este Reto
+
+Cuatro fallos, y tú decides quién los encuentra. Después, un filtro que no filtra, y tu propio programa de pruebas.
+
+## Lo que ya sabes
+
+- Separar comprobar de ejecutar.
+- Ejecutar `.ts` directamente, y con qué límites.
+- Encargar cada pregunta a su herramienta.
+- Desconfiar de lo que compila demasiado bien.
+
+<Resumen>
+
+## Lo que viene
+
+Un proyecto nuevo es fácil. ¿Y el que ya existe, con cien archivos en JavaScript o con un TypeScript de hace cinco años? La sección 20 lo mueve sin pararlo.
+
+<Esquema slot="dibujo" camino={['Editor', '`tsc`', 'Linter', 'Pruebas', 'Publicar']} />
+
+</Resumen>

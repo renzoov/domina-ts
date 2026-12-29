@@ -1,0 +1,119 @@
+---
+minutos: 8
+cabecera: 'Fusión de declaraciones'
+pregunta: 'Escribes `interface Usuario` en dos sitios y no hay error. ¿Cuál gana?'
+resumen: Qué pasa cuando dos declaraciones tienen el mismo nombre, cuáles se suman y cuándo es un accidente.
+ejercicios:
+  - id: gana
+    tipo: opciones
+    enunciado: 'Dos `interface Punto` en el mismo archivo: una con `x` y otra con `y`. ¿Qué queda?'
+    opciones: ['La segunda', 'Una con `x` y con `y`', 'Un error']
+    correcta: 1
+    bien: 'Se suman.'
+    mal: 'Ninguna gana.'
+  - id: compilador
+    tipo: compilador
+    enunciado: '¿Qué tipo ve el compilador?'
+    codigo: |-
+      function aviso(texto: string) {
+        return texto + '!';
+      }
+      aviso.veces = 0;
+
+      const a = aviso('Hola');
+      const b = aviso.veces;
+    preguntas:
+      - { nombre: a, vez: 1, opciones: ['string', 'number', 'any'] }
+      - { nombre: b, vez: 1, opciones: ['any', 'number', 'undefined'] }
+    bien: 'Una función con una propiedad: las dos cosas a la vez.'
+    mal: '`aviso` se llama como función y tiene un número pegado.'
+  - id: type
+    tipo: opciones
+    enunciado: 'Quieres que un nombre repetido **siempre** sea un error. ¿Qué usas?'
+    opciones: ['`interface`', '`type`']
+    correcta: 1
+    bien: 'Un `type` no se puede declarar dos veces.'
+    mal: '¿Cuál de los dos se suma?'
+---
+
+## Míralo
+
+<Prueba titulo="El mismo nombre, dos veces" opciones={[
+  { v: 'interface', codigo: `interface Usuario {\n  nombre: string;\n}\ninterface Usuario {\n  edad: number;\n}\n\nconst ana: Usuario = { nombre: 'Ana' };`, espera: [2741], dice: 'Se han sumado. Falta la edad.' },
+  { v: 'type', codigo: `type Usuario = {\n  nombre: string;\n};\ntype Usuario = {\n  edad: number;\n};`, espera: [2300, 2300], dice: 'Un `type` solo se escribe una vez.' },
+]} />
+
+## Pruébalo
+
+No solo se suman las interfaces:
+
+<Prueba titulo="Otras parejas" opciones={[
+  { v: 'Clase e interfaz', codigo: `class Pedido {\n  total = 0;\n}\ninterface Pedido {\n  nota?: string;\n}\n\nconst nota = new Pedido().nota;`, dice: 'La interfaz añade a lo que tienen los objetos de la clase. Nadie comprueba que alguien ponga ese valor.' },
+  { v: 'Función y propiedad', codigo: `function saludar(nombre: string) {\n  return 'Hola, ' + nombre;\n}\nsaludar.version = 2;\n\nconst version = saludar.version;`, dice: 'Una función es un objeto. Si le pegas algo justo después, TypeScript lo añade a su tipo.' },
+  { v: 'Valor y tipo', codigo: `const Talla = { S: 'S', M: 'M' } as const;\ntype Talla = (typeof Talla)[keyof typeof Talla];\n\nconst mia: Talla = Talla.M;`, dice: 'Aquí nada se suma: un valor y un tipo viven en mundos distintos, y pueden llamarse igual.' },
+]} />
+
+## La idea
+
+En TypeScript un nombre puede significar hasta tres cosas: un **valor**, un **tipo** o un **espacio de nombres**. Si dos declaraciones no ocupan el mismo hueco, conviven. Si lo ocupan, algunas se suman y otras chocan.
+
+| | Con otra igual |
+|---|---|
+| `interface` | Se suma |
+| `namespace` | Se suma |
+| `enum` | Se suma |
+| `type`, `class`, `const` | Error |
+
+### Para qué existe
+
+Para describir JavaScript, que se comporta así. `Window` crece con cada script, y `Array` gana funciones cada año. En los `.d.ts` de TypeScript, `Array` está repartida en un archivo por año: `lib.es5.d.ts`, `lib.es2015.core.d.ts`… Todas suman.
+
+Y para lo que ya has hecho en esta sección: ampliar `Window` o los tipos de una librería.
+
+### El orden
+
+Si dos interfaces declaran la misma **función** con parámetros distintos, quedan como sobrecargas, y las de la última se miran antes.
+
+Con cualquier otra propiedad, los tipos tienen que coincidir.
+
+### El accidente
+
+En tu propio código casi nunca la quieres. Y hay una trampa: si escribes `interface Event` o `interface Node` en un archivo **sin** `import` ni `export`, no creas un tipo nuevo. Se la estás sumando a la del navegador.
+
+Dos defensas: que todos tus archivos sean módulos, y usar `type` si no vas a heredar de él.
+
+## El código
+
+Una función con memoria, sin variables sueltas:
+
+<Editor archivo="contador.ts" codigo={`function siguiente() {
+  siguiente.ultimo += 1;
+  return 'P-' + siguiente.ultimo;
+}
+siguiente.ultimo = 0;
+
+console.log(siguiente(), siguiente());
+console.log('Van', siguiente.ultimo);`} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2717]} codigo={`interface Producto {\n  precio: number;\n}\ninterface Producto {\n  precio: string;\n}`}>
+  <p>Se suman, pero no se corrigen. Si el nombre se repite, el tipo tiene que ser el mismo.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Ninguna: se suman. Es útil para ampliar lo que no es tuyo. En lo tuyo, suele ser un despiste.
+
+<Resumen>
+
+## En resumen
+
+- Las interfaces con el mismo nombre se suman.
+- Un `type` repetido es un error.
+- Un valor y un tipo pueden llamarse igual.
+- En un script, cuidado con los nombres del navegador.
+
+<Esquema slot="dibujo" camino={['`interface A { x }`', '`interface A { y }`', '`A` tiene `x` e `y`']} />
+
+</Resumen>

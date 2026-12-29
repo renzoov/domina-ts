@@ -7,6 +7,8 @@ import { corre, revisa, tocables } from '../../util/revisa';
 interface Props { archivo: string; codigo: string; espera?: number[]; opciones?: Opciones }
 const { archivo, codigo, espera = [], opciones } = Astro.props;
 const r = await revisa(codigo, { espera, opciones, donde: archivo }), sale = await corre(r.correr);
+// En un ejemplo así, casi seguro falta algo al construir (src/motor/correrNodo.ts), y no en el código
+if (!espera.length && sale.some((l) => l.mal && / is not defined$/.test(l.t))) throw new Error(`${archivo}: al ejecutar sale «${sale.map((l) => l.t).join('\n')}»`);
 const pes = [['errores', 'Errores'], ['tipos', 'Tipos'], ['resultado', 'Resultado'], ['js', 'JavaScript']], abierta = espera.length ? 'errores' : 'resultado';
 ---
 <div class="panel cu" data-cuadro={JSON.stringify(opciones ?? {})}>

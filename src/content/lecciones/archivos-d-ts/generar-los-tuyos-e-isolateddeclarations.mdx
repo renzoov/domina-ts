@@ -1,0 +1,137 @@
+---
+minutos: 9
+version: '5.5'
+cabecera: 'Generar los tuyos: `isolatedDeclarations`'
+pregunta: 'Tu librería tiene tipos, y crear sus `.d.ts` tarda más que todo lo demás. ¿Por qué?'
+resumen: Cómo crear los .d.ts de tu código con declaration, y qué pide isolatedDeclarations para hacerlo mucho más rápido.
+ejercicios:
+  - id: quien
+    tipo: opciones
+    enunciado: '¿Cuál pide `isolatedDeclarations` que anotes?'
+    opciones: ['`export const n = 5;`', '`export function f() { return calcular(); }`', '`const privado = calcular();`']
+    correcta: 1
+    bien: 'Se exporta, y su tipo depende de otra función.'
+    mal: '¿Cuál se exporta y no se sabe a simple vista?'
+  - id: anota
+    tipo: compila
+    enunciado: 'Ya usas `isolatedDeclarations` mentalmente: escribe el tipo de lo que sale de aquí, parámetros incluidos.'
+    inicio: |-
+      export function media(notas) {
+        const suma = notas.reduce((a, b) => a + b, 0);
+        return notas.length ? suma / notas.length : null;
+      }
+    solucion: |-
+      export function media(notas: readonly number[]): number | null {
+        const suma = notas.reduce((a, b) => a + b, 0);
+        return notas.length ? suma / notas.length : null;
+      }
+    prueba: |-
+      const fijas: readonly number[] = [8, 10];
+      const r: number | null = media(fijas);
+      console.log(r, media([]));
+    salida: '9 null'
+    pistas:
+      - '¿Qué devuelve si no hay notas?'
+      - 'La lista no se cambia: acepta también las de solo lectura.'
+    bien: 'Y ahora quien lea la firma sabe que puede salir `null`.'
+    mal: 'La prueba pasa una lista `readonly`.'
+  - id: mapa
+    tipo: opciones
+    enunciado: '¿Para qué sirve `declarationMap`?'
+    opciones: ['Para ir del `.d.ts` al `.ts` original desde el editor', 'Para que pese menos', 'Para verlo en el navegador']
+    correcta: 0
+    bien: 'Con Ctrl y clic llegas al código, y no al plano.'
+    mal: 'Un mapa une dos archivos.'
+---
+
+export const TC = (o = '') => `{\n  "include": ["src"],\n  "compilerOptions": {\n    "rootDir": "src",\n    "outDir": "dist",\n    "declaration": true${o}\n  }\n}`;
+export const FUENTE = `const TASA = 1.08;
+
+export interface Cambio {
+  euros: number;
+  dolares: number;
+}
+
+export function cambiar(euros: number) {
+  return { euros, dolares: euros * TASA };
+}
+
+export const monedas = ['EUR', 'USD'] as const;`;
+
+## Míralo
+
+<Plano titulo="Creado por ti" codigo={FUENTE} piezas={[
+  { v: 'cambiar', dice: 'No escribiste lo que devuelve. El compilador lo dedujo y lo dejó por escrito.' },
+  { v: 'monedas', dice: 'Con `as const`, los valores exactos llegan hasta el plano.' },
+  { v: 'Cambio', dice: 'Está descrita, y `cambiar` no la usa: devuelve algo que se le parece. Si anotas el retorno, el plano dirá `Cambio`.' },
+  { v: 'TASA', dice: 'Se queda en casa.' },
+]} />
+
+## Pruébalo
+
+<Proyecto titulo="¿Se sabe con solo mirar?" casos={[
+  { v: 'Sin la opción', archivos: { 'src/index.ts': "import { cargar } from './datos.js';\n\nexport function lista() {\n  return cargar();\n}", 'src/datos.ts': "export const cargar = () => ['sol', 'mar'];", 'tsconfig.json': TC() }, sale: ['dist/index.d.ts'], abre: 'dist/index.d.ts', dice: 'Para escribir `string[]` tuvo que abrir `datos.ts` y entenderlo.' },
+  { v: 'Con la opción', archivos: { 'src/index.ts': "import { cargar } from './datos.js';\n\nexport function lista() {\n  return cargar();\n}", 'src/datos.ts': "export const cargar = (): string[] => ['sol', 'mar'];", 'tsconfig.json': TC(',\n    "isolatedDeclarations": true') }, espera: [9013], dice: '`isolatedDeclarations`: cada archivo tiene que bastarse solo.' },
+  { v: 'Anotado', archivos: { 'src/index.ts': "import { cargar } from './datos.js';\n\nexport function lista(): string[] {\n  return cargar();\n}", 'src/datos.ts': "export const cargar = (): string[] => ['sol', 'mar'];", 'tsconfig.json': TC(',\n    "isolatedDeclarations": true') }, sale: ['dist/index.d.ts'], abre: 'src/index.ts', dice: 'Ahora el plano se saca leyendo la firma, sin mirar nada más.' },
+]} />
+
+## La idea
+
+`"declaration": true` crea un `.d.ts` por cada archivo. **No los escribas a mano** si el código es tuyo: los creados no pueden mentir.
+
+| Opción | Hace |
+|---|---|
+| `declaration` | Crea los `.d.ts` |
+| `declarationMap` | Une cada uno con su `.ts` |
+| `emitDeclarationOnly` | Solo los `.d.ts`: el JavaScript lo hace otro |
+| `stripInternal` | Quita lo marcado con `@internal` |
+
+### Por qué cuesta
+
+Para saber qué devuelve una función sin anotar, el compilador tiene que entender todo lo que ella usa. A veces, medio proyecto. Y no se puede repartir.
+
+### `isolatedDeclarations`
+
+Es un trato: **tú anotas lo que exportas**, y a cambio cada `.d.ts` se saca de su archivo, sin mirar los demás. Así lo puede hacer cualquier herramienta, y todos a la vez.
+
+No acelera nada por sí sola. Garantiza que tu código esté preparado para las que sí aceleran.
+
+### Qué pide
+
+Solo lo que se **exporta** y no se ve a simple vista:
+
+- `export const n = 5` pasa: se ve que es un `number`.
+- `export const total = calcular()` no.
+- Una función exportada necesita el retorno, salvo que sea evidente.
+- Dentro de las funciones, nada cambia.
+
+El editor lo arregla solo: «Add return type».
+
+### ¿Me interesa?
+
+En una **librería**, sí, aunque sea pequeña: que lo público esté escrito evita cambios sin querer. En una aplicación, no hace falta.
+
+## El código
+
+<Proyecto titulo="Una librería, entera" archivos={{ 'src/index.ts': "export interface Cambio {\n  euros: number;\n  dolares: number;\n}\n\n/** Pasa euros a dólares. */\nexport function cambiar(euros: number): Cambio {\n  return { euros, dolares: euros * 1.08 };\n}", 'tsconfig.json': TC(',\n    "declarationMap": true,\n    "isolatedDeclarations": true') }} sale={['dist/index.js', 'dist/index.d.ts']} abre="dist/index.d.ts" />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Lo privado que se escapa" archivos={{ 'src/index.ts': 'export const Caja = class {\n  private total = 0;\n  sumar(n: number) {\n    this.total += n;\n  }\n};', 'tsconfig.json': TC() }} espera={[4094]} dice="Una clase sin nombre tiene que escribirse en el plano como un objeto, y un objeto no puede tener partes privadas. Ponle nombre: `export class Caja`." />
+
+## Ahora lo entiendes
+
+Porque hay que **deducir** lo que no está escrito, y eso obliga a entender otros archivos. Anota lo que exportas, enciende `isolatedDeclarations`, y ese trabajo desaparece.
+
+<Resumen>
+
+## En resumen
+
+- Los `.d.ts` de tu código los crea `declaration`.
+- `isolatedDeclarations` pide anotar lo que exportas.
+- A cambio, cada archivo se basta solo.
+- Para librerías, merece la pena.
+
+<Esquema slot="dibujo" dos={[['Sin anotar', 'Hay que entenderlo todo'], ['Anotado', 'Se lee y ya está']]} />
+
+</Resumen>

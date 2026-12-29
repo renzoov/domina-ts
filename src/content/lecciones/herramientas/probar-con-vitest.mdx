@@ -1,0 +1,151 @@
+---
+minutos: 10
+cabecera: 'Probar con Vitest'
+pregunta: 'Si los tipos están bien, ¿para qué quieres pruebas? ¿Y se puede probar un tipo?'
+resumen: Qué prueban las pruebas que los tipos no ven, cómo escribirlas con Vitest y cómo comprobar los propios tipos.
+ejercicios:
+  - id: ve
+    tipo: opciones
+    enunciado: '`const conIva = (n: number): number => n * 0.21;` ¿Quién encuentra el fallo?'
+    opciones: ['Los tipos', 'Una prueba', 'El linter']
+    correcta: 1
+    bien: 'Entra un número y sale un número. El equivocado.'
+    mal: '¿Hay algo mal en los tipos?'
+  - id: error
+    tipo: opciones
+    enunciado: 'Quieres comprobar que `sumar(''a'')` **no** compila. ¿Qué escribes encima?'
+    opciones: ['`// @ts-ignore`', '`// @ts-expect-error`', '`// eslint-disable`']
+    correcta: 1
+    bien: 'Si algún día compila, este comentario pasa a ser el error.'
+    mal: 'Uno de ellos exige que haya un error.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Escribe `igual`: compara dos listas de números. Si no son iguales, lanza un error que diga `Se esperaba 1,2 y llegó 1,3`.'
+    inicio: |-
+      function igual(llega, espera) {
+        if (llega !== espera) throw new Error('No');
+      }
+    solucion: |-
+      function igual(llega: readonly number[], espera: readonly number[]): void {
+        const bien = llega.length === espera.length && llega.every((n, i) => n === espera[i]);
+        if (!bien) throw new Error(`Se esperaba ${espera.join()} y llegó ${llega.join()}`);
+      }
+    prueba: |-
+      const fija: readonly number[] = [1, 2];
+      igual([1, 2], fija);
+      igual([], []);
+      for (const mala of [[1, 3], [1], [1, 2, 3]]) {
+        try { igual(mala, fija); console.log('coló'); } catch (e) { console.log(e instanceof Error && e.message); }
+      }
+    salida: "Se esperaba 1,2 y llegó 1,3\nSe esperaba 1,2 y llegó 1\nSe esperaba 1,2 y llegó 1,2,3"
+    pistas:
+      - 'Dos listas distintas nunca son `===`, aunque tengan lo mismo dentro.'
+      - 'Compara primero el largo y después cada elemento, con `every`.'
+      - 'No las cambias: que acepte `readonly number[]`.'
+    bien: 'Por eso `toBe` y `toEqual` son cosas distintas.'
+    mal: '¿Y si una es más larga que la otra?'
+---
+
+export const SHIM = { 'node_modules/vitest/package.json': '{ "name": "vitest", "version": "4.0.0", "type": "module", "types": "index.d.ts" }', 'node_modules/vitest/index.d.ts': "export { expectTypeOf } from 'expect-type';\nexport declare function test(nombre: string, f: () => void | Promise<void>): void;" };
+export const TC = '{\n  "compilerOptions": {\n    "module": "esnext",\n    "noEmit": true\n  }\n}';
+export const OC = ['tsconfig.json', 'node_modules/vitest/package.json', 'node_modules/vitest/index.d.ts'];
+
+## Míralo
+
+Los tipos están perfectos:
+
+<Editor archivo="iva.ts" codigo={`const conIva = (base: number): number => base * 0.21;\n\n// Una prueba, en su forma más simple\nconst llega = conIva(100);\nconsole.log(llega === 121 ? '✓ bien' : '✗ se esperaba 121 y llegó ' + llega);`} />
+
+Cambia `0.21` por `1.21`. Un tipo dice **qué clase** de cosa sale. Una prueba, **cuál**.
+
+## Pruébalo
+
+Un probador entero cabe en unas líneas. Rompe algo y mira:
+
+<Editor archivo="probador.ts" codigo={`const prueba = (nombre: string, f: () => void) => {\n  try {\n    f();\n    console.log('✓', nombre);\n  } catch (e) {\n    console.log('✗', nombre, '→', e instanceof Error ? e.message : e);\n  }\n};\nconst espero = <T,>(llega: T) => ({\n  toBe(quiero: T) {\n    if (!Object.is(llega, quiero)) throw new Error(\`\${llega} no es \${quiero}\`);\n  },\n});\n\n// --- tu código\nconst mayuscula = (t: string) => t[0].toUpperCase() + t.slice(1);\n\n// --- sus pruebas\nprueba('pone la primera en mayúscula', () => espero(mayuscula('ana')).toBe('Ana'));\nprueba('aguanta un texto vacío', () => espero(mayuscula('')).toBe(''));`} />
+
+La segunda falla. `strict` no la vio; `noUncheckedIndexedAccess`, sí.
+
+## La idea
+
+**Vitest** es un programa de pruebas que entiende TypeScript sin configurarlo. Las pruebas van en archivos `.test.ts`, al lado del código:
+
+```txt
+import { expect, test } from 'vitest';
+import { conIva } from './iva';
+
+test('suma el impuesto', () => {
+  expect(conIva(100)).toBe(121);
+});
+```
+
+`npx vitest` se queda mirando y repite las pruebas al guardar.
+
+### Qué probar, si ya hay tipos
+
+No pruebes que una función rechaza un texto donde pide un número: eso ya no compila. Prueba lo que los tipos **no** ven:
+
+- Las cuentas y las reglas.
+- Los bordes: vacío, cero, el último.
+- La frontera: que tu validador rechace lo que debe.
+
+### Los tipos no se comprueban
+
+Vitest **tacha** los tipos, como Vite. Una prueba puede pasar con errores de tipos dentro. Sigue haciendo falta `tsc --noEmit`, y que `include` abarque los `.test.ts`.
+
+### Probar un tipo
+
+Si escribes tipos genéricos, ellos también pueden estar mal. Vitest trae `expectTypeOf`:
+
+<Proyecto titulo="precio.test-d.ts" enlaza={['expect-type']} oculta={OC} archivos={{ ...SHIM, 'tsconfig.json': TC }} casos={[
+  { v: 'Bien', abre: 'precio.test-d.ts', archivos: { 'precio.test-d.ts': "import { expectTypeOf, test } from 'vitest';\n\nconst primero = <T,>(lista: readonly T[]): T | undefined => lista[0];\n\ntest('primero guarda el tipo', () => {\n  expectTypeOf(primero([1, 2])).toEqualTypeOf<number | undefined>();\n  expectTypeOf(primero).returns.not.toBeAny();\n});" }, dice: 'Comprueba el tipo, no el valor. Nada de esto se ejecuta.' },
+  { v: 'Mal', espera: [2344], archivos: { 'precio.test-d.ts': "import { expectTypeOf, test } from 'vitest';\n\nconst primero = <T,>(lista: readonly T[]): T | undefined => lista[0];\n\ntest('primero guarda el tipo', () => {\n  expectTypeOf(primero([1, 2])).toEqualTypeOf<number>();\n});" }, dice: 'Olvidaste el `undefined`, y te lo dice.' },
+]} />
+
+Van en archivos `.test-d.ts` y se ejecutan con `npx vitest --typecheck`. Como son errores de compilación, `tsc` también los ve.
+
+Y para «esto **no** debe compilar», `@ts-expect-error`:
+
+```ts
+const doble = (n: number) => n * 2;
+
+// @ts-expect-error: no acepta textos
+doble('4');
+```
+
+### Imitaciones con tipo
+
+`vi.fn<(id: number) => string>()` crea una función falsa que recuerda sus llamadas. Dale el tipo de la de verdad: si cambia, la imitación también tendrá que cambiar. Un `as any` ahí es una prueba que ya no prueba nada.
+
+### Sin instalar nada
+
+Node trae `node:test` y `node:assert`. Para un proyecto pequeño, sobra.
+
+## El código
+
+Prueba los bordes de esta función. ¿Qué pasa con `rango(3, 1)`?
+
+<Editor archivo="rango.ts" codigo={`const rango = (desde: number, hasta: number): number[] =>\n  Array.from({ length: Math.max(0, hasta - desde + 1) }, (_, i) => desde + i);\n\nconst casos: [number, number, string][] = [\n  [1, 3, '1,2,3'],\n  [2, 2, '2'],\n  [3, 1, ''],\n];\n\nfor (const [a, b, espera] of casos) {\n  const llega = rango(a, b).join();\n  console.log(llega === espera ? '✓' : '✗', a, b, '→', llega || '(vacío)');\n}`} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2578]} codigo={`const doble = (n: number) => n * 2;\n\n// @ts-expect-error: no acepta textos\ndoble(4);`}>
+  <p>Prometiste un error, y no lo hay. Es lo que quieres: si alguien afloja el tipo, esta prueba lo delata.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Los tipos dicen que sale un número. Las pruebas, que sale **el** número. Y sí, un tipo se puede probar: `expectTypeOf` para lo que tiene que ser, y `@ts-expect-error` para lo que no debe compilar.
+
+<Resumen>
+
+## En resumen
+
+- Un tipo dice la clase; una prueba, el valor.
+- Prueba cuentas, bordes y fronteras.
+- Vitest no comprueba tipos: sigue usando `tsc`.
+- `expectTypeOf` prueba los propios tipos.
+
+<Esquema slot="dibujo" dos={[['Tipos', '¿Es un número?'], ['Pruebas', '¿Es 121?']]} />
+
+</Resumen>

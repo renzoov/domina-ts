@@ -1,0 +1,119 @@
+---
+minutos: 8
+cabecera: 'TypeScript en la integración continua'
+pregunta: 'En tu equipo compila, en el de tu compañera no. ¿Quién decide?'
+resumen: Cómo comprobar los tipos en cada cambio con GitHub Actions, en qué orden y cómo hacerlo rápido.
+ejercicios:
+  - id: ci
+    tipo: opciones
+    enunciado: '¿Por qué `npm ci` y no `npm install`?'
+    opciones: ['Es más corto', 'Instala exactamente lo que dice el archivo de bloqueo', 'Instala menos cosas']
+    correcta: 1
+    bien: 'Las mismas versiones, siempre. Si no coinciden, falla.'
+    mal: '¿Qué pasaría si mañana sale otra versión de TypeScript?'
+  - id: orden
+    tipo: ordena
+    enunciado: 'Ordena los pasos: primero lo que avisa antes.'
+    pasos: ['Instalar', 'Tipos y linter', 'Pruebas', 'Construir y publicar']
+    bien: 'Lo rápido, delante. Y sin publicar nada que no haya pasado lo anterior.'
+    mal: '¿Para qué construir algo que no compila?'
+  - id: any
+    tipo: opciones
+    enunciado: 'La comprobación falla y tienes prisa. ¿Qué **no** haces?'
+    opciones: ['Arreglar el tipo', 'Poner `// @ts-expect-error` con el motivo y una tarea', 'Quitar el paso de tipos']
+    correcta: 2
+    bien: 'Si se quita una vez, no vuelve.'
+    mal: 'Dos de las tres dejan rastro.'
+---
+
+## Míralo
+
+Un cambio llega al repositorio. En el editor de quien lo hizo no había rojo, porque el archivo que rompió estaba cerrado:
+
+<Proyecto titulo="Nadie lo vio" archivos={{ 'precio.ts': "// Antes devolvía un number\nexport const precio = (base: number) => ({ base, total: base * 1.21 });", 'cesta.ts': "import { precio } from './precio';\n\nexport const suma = [10, 20].map(precio).reduce((a, b) => a + b);", 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "noEmit": true\n  }\n}' }} oculta={['tsconfig.json']} espera={[2365]} abre="cesta.ts" dice="Solo lo encuentra quien revisa **todo** el proyecto." />
+
+## Pruébalo
+
+<Recorre texto titulo=".github/workflows/revisar.yml" codigo={"name: Revisar\non: [push, pull_request]\n\njobs:\n  revisar:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v6\n      - uses: actions/setup-node@v6\n        with:\n          node-version: 24\n          cache: npm\n      - run: npm ci\n      - run: npx tsc --noEmit\n      - run: npm run lint\n      - run: npm test\n      - run: npm run build"} pasos={[
+  { l: 2, dice: 'En cada cambio que se sube y en cada propuesta.' },
+  { l: 11, dice: 'La misma versión de Node que en producción.' },
+  { l: 13, dice: 'Las versiones exactas del archivo de bloqueo. También la de TypeScript.' },
+  { l: 14, dice: '**La línea que importa.** Si hay un error, `tsc` termina con un código distinto de cero, y todo se para.' },
+  { l: 17, dice: 'Se construye solo si lo demás ha ido bien.' },
+]} />
+
+## La idea
+
+La **integración continua** es un ordenador que repite las comprobaciones en cada cambio, desde cero. No tiene tu configuración ni tus prisas. Por eso decide ella.
+
+### Qué comprobar
+
+| Paso | Responde |
+|---|---|
+| `tsc --noEmit` | ¿Encajan los tipos? |
+| Linter | ¿Tiene sentido? |
+| Pruebas | ¿Hace lo que debe? |
+| Construcción | ¿Se puede publicar? |
+
+Los tres primeros no dependen entre sí. Si tardan, ponlos en trabajos separados y se ejecutan a la vez.
+
+Con Vue, Svelte o Astro, cambia `tsc` por su comprobador. En un repositorio con referencias, `tsc -b`.
+
+### La misma versión para todos
+
+TypeScript cambia sus reglas en cada versión, también en las menores: puede encontrar errores nuevos. Que esté en `devDependencies`, y que el archivo de bloqueo esté en el repositorio. En VS Code, «Use Workspace Version» usa la del proyecto.
+
+Actualízalo en una propuesta aparte. Así, si aparecen errores, sabes por qué.
+
+### Rápido
+
+- Con TypeScript 7, comprobar suele costar segundos: pocas veces hace falta más.
+- `--checkers` decide en cuántas partes se divide. En una máquina con muchos núcleos, súbelo; si falta memoria, bájalo.
+- `--incremental` guarda lo aprendido en un archivo `.tsbuildinfo`. Solo sirve si conservas ese archivo entre ejecuciones.
+
+### Que obligue
+
+En GitHub, protege la rama principal y exige que pase esta revisión. Si es opcional, algún viernes se ignorará.
+
+### Antes de subir
+
+Puedes ejecutarlo tú primero, con un solo nombre para todo:
+
+```json
+{
+  "scripts": {
+    "todo": "tsc --noEmit && eslint . && vitest run"
+  }
+}
+```
+
+## El código
+
+Un control de deuda: contar los `any` y no dejar que crezcan.
+
+<Editor archivo="deuda.ts" codigo={`const archivos: Record<string, string> = {\n  'a.ts': 'const x: any = 1; const y = x as any;',\n  'b.ts': 'const z: number = 2;',\n};\nconst PERMITIDOS = 1;\n\nconst cuenta = Object.values(archivos)\n  .map((texto) => texto.match(/\\bany\\b/g)?.length ?? 0)\n  .reduce((a, b) => a + b, 0);\n\nconsole.log(cuenta > PERMITIDOS\n  ? \`✗ Hay \${cuenta} any, y el límite es \${PERMITIDOS}\`\n  : '✓ Dentro del límite');`} />
+
+La idea: el número solo puede bajar.
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={`const precio = (base: number) => ({ base, total: base * 1.21 });\n\nconst suma: number = precio(10);`}>
+  <p>El cambio del principio, en pequeño. Quien tocó <code>precio</code> tenía que mirar también a quién la usa. O dejar que la máquina lo hiciera.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Ninguno de los dos: decide la integración continua, que instala las mismas versiones y revisa el proyecto entero, siempre igual.
+
+<Resumen>
+
+## En resumen
+
+- Se revisa todo, en cada cambio y desde cero.
+- `npm ci`, para tener las mismas versiones.
+- Primero los tipos, después lo demás.
+- Si no obliga, no sirve.
+
+<Esquema slot="dibujo" camino={['`npm ci`', '`tsc`', 'Linter y pruebas', 'Construir']} />
+
+</Resumen>

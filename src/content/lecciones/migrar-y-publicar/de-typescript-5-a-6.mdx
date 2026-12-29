@@ -1,0 +1,127 @@
+---
+minutos: 9
+version: '6.0'
+cabecera: 'De TypeScript 5 a 6'
+pregunta: 'Actualizas, no tocas nada más y salen errores en el `tsconfig`. ¿Qué ha pasado?'
+resumen: Qué valores de fábrica cambiaron en TypeScript 6, qué opciones quedaron obsoletas y cómo pasar sin sorpresas.
+ejercicios:
+  - id: types
+    tipo: opciones
+    enunciado: 'Tras actualizar a la 6, `describe` y `process` no existen. ¿Qué pones?'
+    opciones: ['`"types": ["node", "jest"]`', '`"lib": ["node"]`', '`"strict": false`']
+    correcta: 0
+    bien: 'Antes entraban todos los `@types`. Ahora hay que nombrarlos.'
+    mal: 'Son nombres globales que vienen de paquetes `@types`.'
+  - id: silencio
+    tipo: opciones
+    enunciado: '¿Qué hace `"ignoreDeprecations": "6.0"`?'
+    opciones: ['Arregla las opciones viejas', 'Calla los avisos, y solo en la 6', 'Las hace valer también en la 7']
+    correcta: 1
+    bien: 'Es una prórroga, y no una solución.'
+    mal: 'En la 7 esas opciones ya no están.'
+  - id: base
+    tipo: opciones
+    enunciado: '¿Cómo queda esto sin `baseUrl`?'
+    texto: |-
+      {
+        "compilerOptions": {
+          "baseUrl": "./src",
+          "paths": { "@/*": ["*"] }
+        }
+      }
+    opciones: ['`"paths": { "@/*": ["*"] }`', '`"paths": { "@/*": ["./src/*"] }`', '`"paths": { "src/*": ["@/*"] }`']
+    correcta: 1
+    bien: 'Lo que decía `baseUrl` pasa a cada ruta.'
+    mal: '¿Dónde se ha quedado `./src`?'
+---
+
+export const VIEJO = '{\n  "include": ["src"],\n  "compilerOptions": {\n    "target": "es5",\n    "module": "esnext",\n    "moduleResolution": "node",\n    "baseUrl": "./src",\n    "outDir": "dist"\n  }\n}';
+
+## Míralo
+
+Un `tsconfig` que funcionaba con la 5:
+
+<Proyecto titulo="El día de la actualización" seis archivos={{ 'tsconfig.json': VIEJO, 'src/app.ts': "export const listo = true;" }} casos={[
+  { v: 'Tal cual', espera: [5107, 5107, 5101, 5011], dice: 'Esto lo contesta TypeScript 6. Tres opciones están **obsoletas**: siguen funcionando, pero en la 7 no estarán. La cuarta es un valor de fábrica que cambió.' },
+  { v: 'Con prórroga', archivos: { 'tsconfig.json': VIEJO.replace('"target"', '"ignoreDeprecations": "6.0",\n    "rootDir": "src",\n    "target"') }, abre: 'tsconfig.json', dice: 'Callado. Sirve para actualizar hoy y arreglar mañana.' },
+  { v: 'Arreglado', archivos: { 'tsconfig.json': '{\n  "include": ["src"],\n  "compilerOptions": {\n    "target": "es2022",\n    "module": "esnext",\n    "rootDir": "src",\n    "outDir": "dist"\n  }\n}' }, abre: 'tsconfig.json', dice: 'Y más corto. Esto ya vale también para la 7.' },
+]} />
+
+## Pruébalo
+
+<Proyecto titulo="Los tres cambios que más se notan" seis casos={[
+  { v: 'strict', espera: [7006], archivos: { 'tsconfig.json': '{\n  "compilerOptions": { "noEmit": true }\n}', 'app.ts': 'export const doble = (n) => n * 2;' }, dice: 'Ahora viene encendido. Si no estabas listo, escribe `"strict": false`, y mira la lección anterior.' },
+  { v: 'types', espera: [2591], enlaza: ['@types/node', 'undici-types'], archivos: { 'tsconfig.json': '{\n  "compilerOptions": { "noEmit": true }\n}', 'app.ts': 'console.log(process.argv.length);' }, dice: '`@types/node` está instalado, pero ya no entra solo. Nómbralo en `types`.' },
+  { v: 'rootDir', espera: [5011], archivos: { 'tsconfig.json': '{\n  "include": ["src"],\n  "compilerOptions": { "outDir": "dist" }\n}', 'src/app.ts': 'export {};' }, dice: 'Antes adivinaba que la raíz era `src`. Ahora hay que decirlo, y no cambia sin avisar.' },
+]} />
+
+## La idea
+
+TypeScript 6 es un **puente**. Trae pocas novedades en el lenguaje. Su trabajo es preparar la 7, que es otro programa: cambia los valores de fábrica por los que usa un proyecto de hoy y avisa de lo que va a desaparecer.
+
+### Los valores de fábrica
+
+| Opción | En la 5 | Desde la 6 |
+|---|---|---|
+| `strict` | `false` | `true` |
+| `target` | `es5` | El último año |
+| `module` | `commonjs` | `esnext` |
+| `types` | Todos los instalados | Ninguno |
+| `rootDir` | Lo adivinaba | La carpeta del `tsconfig` |
+| `noUncheckedSideEffectImports` | `false` | `true` |
+
+Si tu `tsconfig` ya escribía estas opciones, no notarás nada. Es el mejor argumento para escribirlas.
+
+### Lo obsoleto
+
+| Si tienes | Pon |
+|---|---|
+| `target: "es5"` | `es2015` o más; si no, otra herramienta |
+| `moduleResolution: "node"` | `bundler` o `nodenext` |
+| `module: "amd"`, `"umd"`, `"system"` | `esnext`, y un empaquetador |
+| `baseUrl` | Rutas completas en `paths` |
+| `outFile` | Un empaquetador |
+| `esModuleInterop: false` | Quita la línea |
+| `downlevelIteration` | Quita la línea |
+| `import … assert { }` | `import … with { }` |
+| `module Foo { }` | `namespace Foo { }` |
+
+### Cómo hacerlo
+
+1. En la 5, **escribe** las opciones que cambian con su valor actual. Nada debería moverse.
+2. Actualiza a la 6, con `ignoreDeprecations` si hace falta.
+3. Quita las obsoletas de una en una. La herramienta `ts5to6`, aún experimental, ajusta sola `baseUrl` y `rootDir`.
+4. Quita `ignoreDeprecations`. Si no hay avisos, estás listo para la 7.
+
+Cada paso, en un cambio. Si algo se rompe, sabes cuál fue.
+
+### Si `types` da guerra
+
+`"types": ["*"]` recupera lo de antes: todos los `@types` instalados. Úsalo de paso, y acaba nombrándolos.
+
+## El código
+
+El detalle que más duele es el de los módulos de CommonJS. Con `esModuleInterop` siempre encendido, la forma antigua falla:
+
+<Proyecto titulo="import * as" oculta={['node_modules/iniciales/package.json', 'tsconfig.json']} archivos={{ 'app.ts': "import * as iniciales from 'iniciales';\n\nexport const mias = iniciales('Ana Ruiz');", 'node_modules/iniciales/package.json': '{ "name": "iniciales", "version": "1.0.0", "main": "index.js", "types": "index.d.ts" }', 'node_modules/iniciales/index.d.ts': 'declare function iniciales(nombre: string): string;\nexport = iniciales;', 'tsconfig.json': '{ "compilerOptions": { "noEmit": true } }' }} espera={[2349]} dice="`* as` da un objeto con todo dentro, y un objeto no se llama. Escribe `import iniciales from 'iniciales'`." />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="module, donde iba namespace" seis oculta={['tsconfig.json']} archivos={{ 'app.ts': "module Precios {\n  export const IVA = 0.21;\n}\n\nexport const iva = Precios.IVA;", 'tsconfig.json': '{ "compilerOptions": { "noEmit": true } }' }} espera={[1540]} dice="`module` va a ser otra cosa en JavaScript. Es un cambio de una palabra: `namespace`. `declare module 'algo'`, con comillas, sigue igual." />
+
+## Ahora lo entiendes
+
+Dos cosas a la vez: cambiaron los valores de fábrica, y se marcaron como obsoletas las opciones de otra época. Casi todo se arregla borrando líneas.
+
+<Resumen>
+
+## En resumen
+
+- La 6 es el puente hacia la 7.
+- `strict` viene encendido y `types`, vacío.
+- `ignoreDeprecations` da tiempo, solo en la 6.
+- Escribe tus opciones y no notarás los cambios.
+
+<Esquema slot="dibujo" camino={['5.9', 'Escribir las opciones', '6.0', 'Quitar lo obsoleto', '7']} />
+
+</Resumen>

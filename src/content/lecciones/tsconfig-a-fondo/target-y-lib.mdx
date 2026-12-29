@@ -1,0 +1,121 @@
+---
+minutos: 9
+pregunta: 'Compila sin errores y en el navegador sale «toSorted is not a function». ¿Quién mintió?'
+resumen: Qué cambia target, qué cambia lib, por qué TypeScript no añade funciones que faltan y qué valores elegir.
+ejercicios:
+  - id: quien
+    tipo: opciones
+    enunciado: '¿Cuál de los dos cambia el JavaScript que se crea?'
+    opciones: ['`target`', '`lib`', 'Los dos']
+    correcta: 0
+    bien: '`lib` solo cambia lo que el compilador **cree** que existe.'
+    mal: 'Uno traduce, el otro describe.'
+  - id: polyfill
+    tipo: opciones
+    enunciado: 'Pones `"target": "es2015"` y usas `toSorted`, que es de 2023. ¿Qué hace TypeScript?'
+    opciones: ['La reescribe', 'Te avisa de que no existe', 'Añade el código que falta']
+    correcta: 1
+    bien: 'Traduce sintaxis, nunca funciones.'
+    mal: '`toSorted` no es sintaxis: es una función de las listas.'
+  - id: dom
+    tipo: opciones
+    enunciado: 'Un programa de Node no debería conocer `document`. ¿Qué pones?'
+    opciones: ['`"lib": ["esnext"]`', '`"target": "node"`', '`"types": []`']
+    correcta: 0
+    bien: 'Al escribir `lib`, solo entra lo que nombras: el DOM se queda fuera.'
+    mal: '`document` lo trae la biblioteca `dom`.'
+---
+
+export const FUENTE = `export function ciudad(u?: { ciudad?: string }) {
+  return u?.ciudad ?? 'Sin ciudad';
+}
+
+export class Contador {
+  #n = 0;
+  sumar() { this.#n ||= 1; }
+}`;
+export const T = (t, l) => `{\n  "compilerOptions": {\n    "target": "${t}"${l ? `,\n    "lib": ${l}` : ''}\n  }\n}`;
+export const EDITOR = `const notas = [7, 10, 9];
+
+const ordenadas = notas.toSorted((a, b) => b - a);
+const mejor = ordenadas.at(0) ?? 0;
+const porAprobado = Object.groupBy(notas, (n) => (n >= 9 ? 'alta' : 'baja'));
+
+console.log(ordenadas, mejor, porAprobado.alta);`;
+
+## Míralo
+
+El mismo archivo, para un entorno de 2015 y para uno de hoy:
+
+<Proyecto titulo="Lo que hace target" archivos={{ 'app.ts': FUENTE }} sale={['app.js']} casos={[
+  { v: 'es2015', archivos: { 'tsconfig.json': T('es2015') }, abre: 'app.js', dice: 'Ni `?.`, ni `??`, ni `#` existían en 2015. Los traduce, y el resultado cuesta de leer.' },
+  { v: 'es2022', archivos: { 'tsconfig.json': T('es2022') }, abre: 'app.js', dice: 'Casi igual que lo que escribiste.' },
+]} />
+
+## Pruébalo
+
+Ahora con una **función**, y no con sintaxis:
+
+<Proyecto titulo="Lo que hace lib" archivos={{ 'app.ts': "const notas = [7, 10, 9];\n\nexport const ordenadas = notas.toSorted();\ndocument.title = 'Notas';" }} casos={[
+  { v: 'target es2022', archivos: { 'tsconfig.json': T('es2022') }, espera: [2550], dice: '`toSorted` llegó en 2023. Al bajar `target`, también baja la biblioteca, y avisa.' },
+  { v: 'lib esnext', archivos: { 'tsconfig.json': T('es2022', '["esnext", "dom"]') }, abre: 'tsconfig.json', dice: 'Le has dicho «yo me ocupo de que exista». Calla, y el JavaScript es el mismo: si el navegador no la tiene, falla.' },
+  { v: 'Sin dom', archivos: { 'tsconfig.json': T('esnext', '["esnext"]') }, espera: [2584], dice: 'Sin `dom` no hay `document`. Es lo que quieres en un programa de Node.' },
+]} />
+
+## La idea
+
+Dos opciones que se confunden mucho:
+
+- **`target`**: a qué JavaScript se traduce la **sintaxis**. Cambia lo que sale.
+- **`lib`**: qué **funciones y objetos** dice el compilador que existen. No cambia nada de lo que sale.
+
+Si no escribes `lib`, se elige sola según `target`, más el DOM.
+
+### TypeScript no rellena huecos
+
+Traduce `a?.b`, porque se puede escribir de otra forma. Pero `lista.toSorted()` es una función que tiene que estar en el motor. Si no está, hace falta un *polyfill*: código que la añade. TypeScript no pone ninguno.
+
+Por eso `lib` es una **promesa tuya**. Si prometes de más, el error llega al ejecutar.
+
+### Qué poner
+
+| Dónde se ejecuta | `target` | `lib` |
+|---|---|---|
+| Un empaquetador se encarga | `esnext` | `["esnext", "dom"]` |
+| Node reciente | `esnext` | `["esnext"]` |
+| Librería publicada | El año más viejo que soportes | El mismo |
+
+Desde la versión 6, si no pones `target`, vale el último JavaScript aprobado. En la 7.1, `es2026`. El mínimo es `es2015`: `es5` ya no existe.
+
+### `esnext` se mueve
+
+Quiere decir «lo último que conoce esta versión de TypeScript». Al actualizar, puede cambiar. Para una librería, elige un año concreto.
+
+## El código
+
+Toca `porAprobado`. Todas estas funciones vienen de `lib`.
+
+<Editor archivo="notas.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Un tsconfig de hace años" archivos={{ 'tsconfig.json': T('es5'), 'app.ts': 'export const x = 1;' }} espera={[5108]} dice="La 7 ya no traduce a `es5`. Si de verdad lo necesitas, otra herramienta tiene que hacer ese último paso." />
+
+## Ahora lo entiendes
+
+`lib`. Alguien puso `esnext` con un navegador que aún no tenía `toSorted`. El compilador se fió de la promesa.
+
+O eliges un `target` y un `lib` del mismo año que tu público, o añades el *polyfill*.
+
+<Resumen>
+
+## En resumen
+
+- `target` traduce la sintaxis.
+- `lib` dice qué funciones existen.
+- TypeScript no añade funciones que falten.
+- Prometer de más en `lib` falla al ejecutar.
+
+<Esquema slot="dibujo" dos={[['`target`', 'Cambia el JavaScript'], ['`lib`', 'Cambia lo que crees que hay']]} />
+
+</Resumen>

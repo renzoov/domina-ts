@@ -1,0 +1,122 @@
+---
+minutos: 7
+cabecera: 'Depurar con *source maps*'
+pregunta: 'El error dice `app.js:2:18`, y tu archivo es `app.ts`. ¿Dónde está el fallo?'
+resumen: Qué es un source map, cómo activarlo y cómo hacer que los errores y el depurador señalen tu TypeScript.
+ejercicios:
+  - id: que
+    tipo: opciones
+    enunciado: '¿Qué guarda un archivo `.js.map`?'
+    opciones: ['Una copia del programa', 'Qué trozo del `.js` viene de qué trozo del `.ts`', 'Los tipos']
+    correcta: 1
+    bien: 'Es un índice entre los dos archivos.'
+    mal: 'Es un mapa: une dos sitios.'
+  - id: detective
+    tipo: detective
+    enunciado: 'El programa se cae. ¿Qué línea saldrá la primera en la pila de llamadas?'
+    codigo: |-
+      interface Libro { titulo: string }
+
+      const mayusculas = (l: Libro) => {
+        return l.titulo.toUpperCase();
+      };
+      const libros: Libro[] = JSON.parse('[{ "nombre": "Aura" }]');
+      console.log(mayusculas(libros[0]!));
+    linea: 4
+    salida: "TypeError: Cannot read properties of undefined (reading 'toUpperCase')"
+    bien: 'La primera línea de la lista es donde se rompió. La causa está más arriba, en el `JSON.parse`.'
+    mal: 'La pila de llamadas se lee de arriba abajo: la primera es la última en ejecutarse.'
+  - id: node
+    tipo: opciones
+    enunciado: 'Ejecutas `node app.ts` directamente. ¿Necesitas un mapa?'
+    opciones: ['Sí', 'No: las posiciones no cambian']
+    correcta: 1
+    bien: 'Los tipos se cambian por espacios. Cada cosa sigue en su sitio.'
+    mal: 'Recuerda cómo borra Node.'
+---
+
+export const SRC = "interface Libro {\n  titulo: string;\n}\n\nfunction abrir(libro?: Libro) {\n  return libro!.titulo;\n}\n\nabrir();";
+export const TC = (m) => `{\n  "compilerOptions": {\n    "module": "nodenext",\n    "rootDir": "src",\n    "outDir": "dist"${m ? ',\n    "sourceMap": true' : ''}\n  }\n}`;
+
+## Míralo
+
+El mismo fallo, contado de dos formas:
+
+<Proyecto titulo="¿En qué línea?" oculta={['package.json']} archivos={{ 'package.json': '{ "type": "module" }', 'src/app.ts': SRC }} casos={[
+  { v: 'Sin mapa', archivos: { 'tsconfig.json': TC(false) }, sale: ['dist/app.js'], corre: 'dist/app.js', abre: 'src/app.ts', dice: 'Habla de `app.js`, línea 2. En tu archivo, la línea 2 es una propiedad de la interfaz.' },
+  { v: 'Con mapa', archivos: { 'tsconfig.json': TC(true) }, sale: ['dist/app.js', 'dist/app.js.map'], corre: '--enable-source-maps dist/app.js', abre: 'src/app.ts', dice: '`app.ts`, línea 6. Y además te enseña el trozo.' },
+]} />
+
+## Pruébalo
+
+<Recorre texto titulo="Leer una pila de llamadas" codigo={"TypeError: Cannot read properties of undefined (reading 'titulo')\n    at abrir (src/app.ts:6:17)\n    at pintar (src/pagina.ts:14:9)\n    at src/main.ts:3:1"} pasos={[
+  { l: 1, dice: 'Qué pasó: se leyó `titulo` de algo que no estaba.' },
+  { l: 2, dice: '**Dónde.** Función, archivo, línea y columna. Empieza aquí.' },
+  { l: 3, dice: 'Quién la llamó. Si `abrir` está bien, el culpable es quien le dio un `undefined`.' },
+  { l: 4, dice: 'Y así hasta el principio.' },
+]} />
+
+## La idea
+
+El navegador ejecuta un JavaScript que no escribiste: sin tipos, a veces todo en una línea y con los nombres cambiados. Un **source map** es un índice: «este trozo de aquí viene de aquel de allí».
+
+Ábrelo arriba, en `app.js.map`. Lo importante son `sources`, de qué archivos sale, y `mappings`, las parejas de posiciones, muy comprimidas.
+
+### Activarlo
+
+| Dónde | Cómo |
+|---|---|
+| `tsc` | `"sourceMap": true` |
+| Vite, mientras trabajas | Ya está |
+| Vite, al publicar | `build: { sourcemap: true }` |
+| Node con `dist` | `node --enable-source-maps dist/app.js` |
+| Node con `.ts` | No hace falta |
+
+### En el navegador
+
+Con el mapa, la pestaña de fuentes enseña tus `.ts`. Puedes poner un punto de parada en ellos, o escribir `debugger;` en el código.
+
+### En VS Code
+
+Abre un archivo `.ts` y pulsa F5, o usa la terminal «JavaScript Debug Terminal». Cualquier `node` que ejecutes ahí se para en tus puntos.
+
+### ¿Publicarlos?
+
+El mapa permite reconstruir tu código. Hay tres opciones:
+
+- **Publicarlos.** Si tu código no es un secreto, es lo más cómodo.
+- **`sourcemap: 'hidden'`.** Se crean, pero el navegador no sabe que existen. Los subes solo a tu servicio de errores.
+- **No crearlos.** Y entonces los errores de tus usuarios dirán `a.js:1:48213`.
+
+### `declarationMap` es otro
+
+Une un `.d.ts` con su `.ts`. Sirve para que Ctrl y clic llegue al código. Es de la sección 16.
+
+## El código
+
+Un mapa de juguete: saber de qué línea viene cada una, después de quitar algunas.
+
+<Editor archivo="mapa.ts" codigo={`const fuente = [\n  'interface Libro {',\n  '  titulo: string;',\n  '}',\n  'const aura = { titulo: null };',\n  'aura.titulo.trim();',\n];\n\n// Quitamos la interfaz y apuntamos de dónde viene cada línea\nconst mapa: number[] = [];\nconst salida = fuente.filter((_, i) => {\n  const queda = i > 2;\n  if (queda) mapa.push(i + 1);\n  return queda;\n});\n\nconst falla = 2; // lo que dice el navegador\nconsole.log('En el .js, línea', falla, '→', salida[falla - 1]);\nconsole.log('En el .ts, línea', mapa[falla - 1]);`} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[18048]} codigo={`interface Libro {\n  titulo: string;\n}\n\nfunction abrir(libro?: Libro) {\n  return libro.titulo;\n}`}>
+  <p>El fallo del principio, sin el <code>!</code>. El mejor depurador es el que te ahorra depurar.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+En la línea que diga el mapa. Actívalo con `"sourceMap": true` y, en Node, `--enable-source-maps`. El error hablará de tu `.ts`.
+
+<Resumen>
+
+## En resumen
+
+- Un mapa une el `.js` con tu `.ts`.
+- Con él, los errores señalan tu línea.
+- Node, con `.ts` directo, no lo necesita.
+- Decide si los publicas.
+
+<Esquema slot="dibujo" camino={['`app.js:2`', '`app.js.map`', '`app.ts:6`']} />
+
+</Resumen>

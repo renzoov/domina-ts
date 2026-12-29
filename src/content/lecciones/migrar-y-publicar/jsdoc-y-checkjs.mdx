@@ -1,0 +1,113 @@
+---
+minutos: 9
+cabecera: 'JSDoc y `checkJs`'
+pregunta: 'El equipo no quiere cambiar de lenguaje. ¿Se puede tener la ayuda de TypeScript en archivos `.js`?'
+resumen: Cómo comprobar tipos en JavaScript con comentarios JSDoc, qué se puede escribir y qué cambió en TypeScript 7.
+ejercicios:
+  - id: uno
+    tipo: opciones
+    enunciado: 'Quieres revisar **un solo** archivo `.js`, sin tocar el `tsconfig`. ¿Qué escribes arriba?'
+    opciones: ['`// @ts-check`', '`"use strict";`', '`// @ts-nocheck`']
+    correcta: 0
+    bien: 'Funciona hasta sin `tsconfig`, en VS Code.'
+    mal: 'Una enciende, otra apaga y otra no tiene que ver.'
+  - id: corchetes
+    tipo: opciones
+    enunciado: '`@param {string} [apodo]`. ¿Qué quieren decir los corchetes?'
+    opciones: ['Que es una lista', 'Que puede faltar', 'Que es privado']
+    correcta: 1
+    bien: 'Es el `?` de JSDoc.'
+    mal: 'Una lista sería `{string[]}`.'
+  - id: viejo
+    tipo: opciones
+    enunciado: '¿Cuál ya **no** vale en TypeScript 7?'
+    opciones: ['`@type {(t: string) => void}`', '`@type {function(string): void}`', '`@type {string | null}`']
+    correcta: 1
+    bien: 'Era la escritura de otra herramienta, Closure.'
+    mal: 'Dentro de las llaves se escribe TypeScript normal.'
+---
+
+export const TC = '{\n  "compilerOptions": {\n    "module": "esnext",\n    "allowJs": true,\n    "checkJs": true,\n    "noEmit": true\n  }\n}';
+
+## Míralo
+
+Un archivo `.js`, sin una sola letra de TypeScript fuera de los comentarios:
+
+<Proyecto titulo="JavaScript con ayuda" archivos={{ 'saludo.js': "/**\n * @param {string} nombre\n * @param {number} [veces]\n */\nexport function saludar(nombre, veces = 1) {\n  return ('Hola, ' + nombre + '. ').repeat(veces);\n}\n\nsaludar('Ana', 'dos');", 'tsconfig.json': TC }} espera={[2345]} dice="El archivo se ejecuta tal cual, sin compilar nada. Y los errores se ven igual." />
+
+## Pruébalo
+
+<Proyecto titulo="Todo lo que cabe en un comentario" oculta={['tsconfig.json']} archivos={{ 'tsconfig.json': TC }} casos={[
+  { v: '@typedef', espera: [2322], archivos: { 'app.js': "/**\n * @typedef {object} Libro\n * @property {string} titulo\n * @property {number} [paginas]\n */\n\n/** @type {Libro} */\nconst aura = { titulo: 80 };\n\nexport { aura };" }, dice: 'Un `@typedef` es una interfaz. También vale en una línea: `@typedef {{ titulo: string }} Libro`.' },
+  { v: '@import', espera: [2741], archivos: { 'app.js': "/** @import { Libro } from './tipos.ts' */\n\n/** @type {Libro} */\nconst aura = { titulo: 'Aura' };\n\nexport { aura };", 'tipos.ts': 'export interface Libro {\n  titulo: string;\n  paginas: number;\n}' }, dice: 'Los tipos, en un `.ts`; el código, en `.js`. Una mezcla muy cómoda.' },
+  { v: '@template', espera: [2345], archivos: { 'app.js': "/**\n * @template T\n * @param {readonly T[]} lista\n * @returns {T | undefined}\n */\nexport const primero = (lista) => lista[0];\n\nMath.round(primero(['uno']) ?? 'cero');" }, dice: 'Genéricos. La sección 8, en un comentario.' },
+  { v: 'Convertir', espera: [2322], archivos: { 'app.js': "const texto = /** @type {string} */ (JSON.parse('\"sol\"'));\n\n/** @type {number} */\nexport const largo = texto;" }, dice: 'Es el `as`. Los paréntesis son obligatorios.' },
+]} />
+
+## La idea
+
+El comprobador es el mismo. Solo cambia dónde escribes el tipo: en un comentario `/** … */` encima.
+
+| TypeScript | JSDoc |
+|---|---|
+| `x: string` | `@type {string}` |
+| `(n: number)` | `@param {number} n` |
+| `n?: number` | `@param {number} [n]` |
+| `): string` | `@returns {string}` |
+| `interface Libro` | `@typedef {object} Libro` |
+| `<T>` | `@template T` |
+| `import type` | `@import` |
+| `x as T` | `/** @type {T} */ (x)` |
+| `satisfies T` | `/** @satisfies {T} */ (x)` |
+
+Dentro de las llaves va **TypeScript normal**: uniones, `Pick`, lo que quieras.
+
+### Encenderlo
+
+- `// @ts-check` arriba: un archivo.
+- `"allowJs": true`: el proyecto también lee `.js`.
+- `"checkJs": true`: además, los revisa todos. Con `// @ts-nocheck` excluyes uno.
+
+### En la 7 es más estricto
+
+TypeScript 7 trata el JavaScript casi como el TypeScript. Algunas escrituras antiguas dejaron de valer:
+
+<Proyecto titulo="Un archivo con años" oculta={['tsconfig.json']} archivos={{ 'tsconfig.json': TC, 'app.js': "/** @enum {string} */\nconst Dia = { lunes: 'L', martes: 'M' };\n\n/** @param {Dia} d */\nexport const ver = (d) => d;" }} casos={[
+  { v: 'Con la 6', seis: true, abre: 'app.js', dice: '`@enum` convertía el objeto también en un tipo.' },
+  { v: 'Con la 7', espera: [2749], dice: '`Dia` es un valor. Escribe un `@typedef` con `(typeof Dia)[keyof typeof Dia]`, como en la sección 11.' },
+]} />
+
+Tampoco valen `function(string): void`, un `?` suelto como tipo, ni `@class` para que una función haga de clase.
+
+### ¿Quedarse aquí?
+
+Es una buena primera parada, y para algunos, la última. Hay librerías conocidas escritas así: se ejecutan sin compilar y publican sus `.d.ts`, que `declaration` también crea a partir de JSDoc.
+
+Cuando los comentarios ocupan más que el código, suele ser el momento de pasar a `.ts`.
+
+## El código
+
+Lo mismo de las dos formas. Compara cuánto se lee cada una:
+
+<Proyecto titulo="Un comentario o una anotación" oculta={['tsconfig.json']} archivos={{ 'tsconfig.json': TC, 'media.js': "/**\n * La media, o null si no hay notas.\n * @param {readonly number[]} notas\n * @returns {number | null}\n */\nexport function media(notas) {\n  if (notas.length === 0) return null;\n  return notas.reduce((a, b) => a + b, 0) / notas.length;\n}", 'media2.ts': "/** La media, o null si no hay notas. */\nexport function media(notas: readonly number[]): number | null {\n  if (notas.length === 0) return null;\n  return notas.reduce((a, b) => a + b, 0) / notas.length;\n}" }} abre="media.js" />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="TypeScript en un .js" oculta={['tsconfig.json']} archivos={{ 'tsconfig.json': TC, 'app.js': "export const doble = (n: number) => n * 2;" }} espera={[8010]} dice="En un `.js` solo puede haber JavaScript. El tipo va en el comentario, o el archivo se llama `.ts`." />
+
+## Ahora lo entiendes
+
+Sí. `// @ts-check` arriba de un archivo, y a los cinco minutos ya ha encontrado algo. Los tipos, en comentarios. El archivo sigue siendo JavaScript.
+
+<Resumen>
+
+## En resumen
+
+- `// @ts-check` revisa un `.js`.
+- Los tipos van en comentarios `/** … */`.
+- Dentro de las llaves, TypeScript normal.
+- La 7 retiró algunas escrituras antiguas.
+
+<Esquema slot="dibujo" camino={['`.js`', '`@ts-check`', 'JSDoc', '`.ts`']} />
+
+</Resumen>

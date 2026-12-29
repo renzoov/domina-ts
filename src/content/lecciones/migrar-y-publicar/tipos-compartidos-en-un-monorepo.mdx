@@ -1,0 +1,131 @@
+---
+minutos: 9
+cabecera: 'Tipos compartidos en un *monorepo*'
+pregunta: 'La web y el servidor tienen cada uno su `interface Pedido`. Ayer dejaron de coincidir. ¿Cómo se comparte de verdad?'
+resumen: Cómo compartir tipos y esquemas entre paquetes de un mismo repositorio, y tres maneras de conectarlos.
+ejercicios:
+  - id: que
+    tipo: opciones
+    enunciado: '¿Qué conviene poner en el paquete compartido?'
+    opciones: ['Todas las utilidades', 'Lo que cruza de un lado a otro: el contrato', 'Los componentes']
+    correcta: 1
+    bien: 'Pequeño y estable. Lo demás, en su sitio.'
+    mal: '¿Qué necesitan los dos, exactamente?'
+  - id: dep
+    tipo: opciones
+    enunciado: '¿Cómo dice `web` que usa `contrato`, dentro del mismo repositorio?'
+    opciones: ['Con `../contrato/src`', 'En sus dependencias, por el nombre', 'No hace falta decirlo']
+    correcta: 1
+    bien: 'Igual que un paquete de npm, pero enlazado.'
+    mal: '¿Y si mañana se mueve la carpeta?'
+  - id: esquema
+    tipo: opciones
+    enunciado: 'Compartes solo la `interface`. El servidor recibe un pedido. ¿Está comprobado?'
+    opciones: ['Sí: comparten el tipo', 'No: hace falta compartir también el esquema']
+    correcta: 1
+    bien: 'El tipo no viaja por la red.'
+    mal: 'Sección 17: lo que llega de fuera…'
+---
+
+export const RAIZ = '{ "private": true, "type": "module", "workspaces": ["paquetes/*"] }';
+export const TB = '{\n  "compilerOptions": {\n    "module": "nodenext",\n    "strict": true,\n    "noEmit": true,\n    "allowImportingTsExtensions": true\n  }\n}';
+export const PC = '{\n  "name": "@tienda/contrato",\n  "version": "0.0.0",\n  "private": true,\n  "type": "module",\n  "exports": { ".": "./src/index.ts" }\n}';
+
+## Míralo
+
+Dos copias del mismo tipo:
+
+<Proyecto titulo="Cada uno con la suya" oculta={['package.json']} archivos={{ 'package.json': '{ "type": "module" }', 'servidor.ts': "interface Pedido {\n  id: number;\n  total: number; // antes se llamaba importe\n}\n\nexport const responder = (p: Pedido) => JSON.stringify(p);", 'web.ts': "interface Pedido {\n  id: number;\n  importe: number;\n}\n\nexport const pintar = (texto: string) => {\n  const p: Pedido = JSON.parse(texto);\n  return p.importe.toFixed(2);\n};\n\nimport { responder } from './servidor.ts';\nconsole.log(pintar(responder({ id: 1, total: 12 })));", 'tsconfig.json': TB }} corre="web.ts" abre="web.ts" dice="Los dos compilan. Entre ellos hay un texto, y ahí se pierde todo lo que el compilador sabía." />
+
+## Pruébalo
+
+Un paquete pequeño con el **contrato**, y los dos lo importan:
+
+<Proyecto titulo="Una sola fuente" enlaza={['zod']} args={['-p', 'tsconfig.json']} oculta={['package.json', 'tsconfig.json', 'node_modules/@tienda/contrato/package.json', 'node_modules/@tienda/contrato/index.d.ts', 'node_modules/@tienda/contrato/index.js']} archivos={{ 'package.json': '{ "type": "module", "imports": { "#contrato": "./paquetes/contrato/src/index.ts" } }', 'tsconfig.json': TB, 'paquetes/contrato/src/index.ts': "import * as z from 'zod';\n\nexport const Pedido = z.object({\n  id: z.number(),\n  total: z.number(),\n});\nexport type Pedido = z.infer<typeof Pedido>;" }} casos={[
+  { v: 'Al día', corre: 'paquetes/web/app.ts', abre: 'paquetes/contrato/src/index.ts', archivos: { 'paquetes/web/app.ts': "import { Pedido } from '#contrato';\n\nconst llega: unknown = JSON.parse('{ \"id\": 1, \"total\": 12 }');\nconst p = Pedido.parse(llega);\n\nconsole.log(p.total.toFixed(2));" }, dice: 'El esquema se comparte, y el tipo sale de él. La web comprueba lo que llega con las reglas del servidor.' },
+  { v: 'Alguien no se enteró', espera: [2339], archivos: { 'paquetes/web/app.ts': "import { Pedido } from '#contrato';\n\nconst p = Pedido.parse(JSON.parse('{ \"id\": 1, \"total\": 12 }'));\n\nconsole.log(p.importe.toFixed(2));" }, dice: 'Ahora el cambio se nota **al compilar**, y en el sitio exacto.' },
+]} />
+
+## La idea
+
+Un *monorepo* es un repositorio con varios paquetes. Lo mejor que tiene es esto: un cambio en el contrato y el arreglo de todos los que lo usan van **en el mismo cambio**.
+
+```txt
+paquetes/
+  contrato/     lo que cruza de un lado a otro
+  servidor/     depende de contrato
+  web/          depende de contrato
+package.json    "workspaces": ["paquetes/*"]
+```
+
+### Se importa por su nombre
+
+Cada paquete tiene su `package.json`, y quien lo usa lo pone en sus dependencias. npm, pnpm o Bun lo **enlazan** en `node_modules`:
+
+```json
+{
+  "name": "@tienda/web",
+  "dependencies": { "@tienda/contrato": "*" }
+}
+```
+
+En pnpm se escribe `"workspace:*"`. No importes `'../../contrato/src'`: te saltas su puerta, y las rutas se rompen al mover algo.
+
+### Tres maneras de conectarlos
+
+| | `exports` apunta a | Va bien si |
+|---|---|---|
+| **Al código** | `./src/index.ts` | Todo pasa por un empaquetador. Lo más simple |
+| **A lo creado** | `./dist/index.js` | También lo publicas en npm |
+| **Referencias** | `./dist`, con `tsc -b` | Es grande, y la revisión tarda |
+
+Con la primera no hay que construir nada: cambias el contrato y la web lo nota al instante. Empieza por ahí.
+
+<Proyecto titulo="paquetes/contrato" oculta={['package.json']} archivos={{ 'package.json': RAIZ, 'paquetes/contrato/package.json': PC, 'paquetes/contrato/src/index.ts': "export interface Pedido {\n  id: number;\n  total: number;\n}", 'tsconfig.json': TB }} abre="paquetes/contrato/package.json" dice="`private` evita publicarlo por error. `exports` va directo al `.ts`." />
+
+Un detalle: Node no borra los tipos de los archivos que están en `node_modules`. Con el enlace de un espacio de trabajo suele funcionar, porque mira la carpeta de verdad. Si el servidor se instala en otra máquina copiando `node_modules`, ese paquete necesita compilarse.
+
+### Qué se comparte
+
+- **Sí:** esquemas, tipos de lo que viaja, códigos de error, constantes comunes.
+- **No:** el tipo de una fila de la base de datos. Es cosa del servidor, y a menudo lleva lo que no debe salir.
+- **Cuidado** con el paquete `comun`, donde acaba todo. En un año depende de React y de la base de datos a la vez.
+
+### Una versión de cada cosa
+
+Si `web` usa una versión de `zod` y `contrato` otra, sus tipos pueden no encajar, con errores que parecen imposibles: «`Pedido` no se puede asignar a `Pedido`». Los *catálogos* de pnpm, o declararlo como `peerDependencies`, lo evitan.
+
+### Sin contrato escrito
+
+Hay marcos en los que el cliente **deduce** los tipos de las rutas del servidor: tRPC, Hono. Es el mismo reparto con menos piezas, si los dos lados son TypeScript y van a la par.
+
+## El código
+
+Que un contrato cambie sin romper a quien va un poco por detrás:
+
+<Editor archivo="contrato.ts" codigo={`// La 2 cambia el nombre. Durante un tiempo se aceptan las dos.\ntype PedidoV1 = { version: 1; importe: number };\ntype PedidoV2 = { version: 2; total: number };\n\nfunction alDia(p: PedidoV1 | PedidoV2): PedidoV2 {\n  switch (p.version) {\n    case 1: return { version: 2, total: p.importe };\n    case 2: return p;\n  }\n}\n\nconsole.log(alDia({ version: 1, importe: 12 }).total);\nconsole.log(alDia({ version: 2, total: 15 }).total);`} />
+
+El servidor y la web nunca se actualizan en el mismo segundo.
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={`namespace Web {\n  export class Pedido {\n    private total = 0;\n  }\n}\nnamespace Contrato {\n  export class Pedido {\n    private total = 0;\n  }\n}\n\nconst p: Web.Pedido = new Contrato.Pedido();`}>
+  <p>Dos clases idénticas con algo privado no son compatibles. Es lo que ocurre cuando un paquete está instalado dos veces, en dos versiones: el mismo nombre, y no encajan.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Con un paquete `contrato` que los dos importan por su nombre. Dentro, un **esquema**, para que el tipo salga de él y además se compruebe lo que llega.
+
+<Resumen>
+
+## En resumen
+
+- Comparte el contrato, no todo.
+- Un esquema da el tipo y la comprobación.
+- Se importa por su nombre, no por su ruta.
+- Empieza apuntando al `.ts`; compila si hace falta.
+
+<Esquema slot="dibujo" camino={['Servidor', '`contrato`', 'Web']} />
+
+</Resumen>

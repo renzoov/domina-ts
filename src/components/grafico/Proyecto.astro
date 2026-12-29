@@ -1,0 +1,38 @@
+---
+// Un proyecto de varios archivos y lo que responde la terminal. Lo compila el tsc de verdad al construir la web.
+import { enLinea, escapar, pinta, pintaJson } from '../../util/pinta';
+import { proyecto, subraya } from '../../util/proyecto';
+interface Caso { v?: string; archivos?: Record<string, string>; args?: string[]; /** Con TypeScript 6 */ seis?: boolean; enlaza?: string[]; corre?: string; sale?: string[]; espera?: number[]; /** Archivo que se ve primero */ abre?: string; dice?: string }
+interface Props extends Caso { titulo: string; /** Comunes a todos los casos */ archivos?: Record<string, string>; /** Se usan, pero no se enseñan */ oculta?: string[]; casos?: Caso[]; /** No enseñar lo que escribe tsc */ calla?: boolean }
+const { titulo, archivos = {}, oculta = [], casos = [{}], calla, ...comun } = Astro.props;
+const color = (f: string, t: string, e: any[] = []) => (/\.json$/.test(f) ? pintaJson(t) : /\.[cm]?[jt]sx?$/.test(f) ? pinta(t, { errores: e }) : escapar(t));
+const vs = await Promise.all(casos.map(async (k) => {
+  const c = { ...comun, ...k }, fs = { ...archivos, ...k.archivos };
+  const r = await proyecto({ archivos: fs, args: c.args, seis: c.seis, enlaza: c.enlaza, corre: c.corre, sale: c.sale }, c.espera ?? [], `Proyecto «${titulo}» ${c.v ?? ''}`);
+  const hojas = [...Object.entries(fs).filter(([f]) => !oculta.includes(f)).map(([f, t]) => { const e = subraya(r.salida, f, t); return { f, mal: e.length > 0, sale: false, h: color(f, t, e) }; }), ...Object.entries(r.sale).map(([f, t]) => ({ f, mal: false, sale: true, h: color(f, t) }))];
+  const abre = Math.max(0, hojas.findIndex((x) => (c.abre ? x.f === c.abre : x.mal)));
+  return { ...c, r, hojas, abre, orden: `npx tsc${c.args?.length ? ' ' + c.args.join(' ') : ''}` };
+}));
+---
+<div class="panel" data-proyecto>
+  <div class="cab"><b set:html={enLinea(titulo)} /></div>
+  {casos.length > 1 && <div class="seg pad" role="group" aria-label="Elige una versión">{vs.map((c, i) => <button type="button" aria-pressed={i === 0 ? 'true' : 'false'}>{c.v}</button>)}</div>}
+  {vs.map((c, i) => <div data-caso hidden={i > 0}>
+    <div class="pro-a" role="group" aria-label="Archivos">{c.hojas.map((x, k) => <button type="button" class:list={{ sale: x.sale, mal: x.mal }} aria-pressed={k === c.abre ? 'true' : 'false'}>{x.f}{x.sale && <small> creado</small>}</button>)}</div>
+    {c.hojas.map((x, k) => <pre class="cod" tabindex="0" data-hoja hidden={k !== c.abre}><code set:html={x.h} /></pre>)}
+    {!(calla && !c.corre) && <pre class="ter" tabindex="0">{!calla && <><b>$</b> <i>{c.orden}</i>{'\n'}{c.r.salida || '(sin errores: tsc no escribe nada)'}</>}{c.corre && <>{calla ? '' : '\n\n'}<b>$</b> <i>node {c.corre}</i>{'\n'}{c.r.corre}</>}</pre>}
+    {c.dice && <p class="di" set:html={enLinea(c.dice)} />}
+  </div>)}
+</div>
+<script>
+  import { marca, todos } from '../../guiones/comun';
+  todos('[data-proyecto]').forEach((c) => {
+    const bs = todos('.seg button', c), hs = todos('[data-caso]', c);
+    bs.forEach((b, i) => { b.onclick = () => { marca(bs, i); hs.forEach((h, k) => { h.hidden = k !== i; }); }; });
+    hs.forEach((h) => { const fs = todos('.pro-a button', h), ps = todos('[data-hoja]', h); fs.forEach((b, i) => { b.onclick = () => { marca(fs, i); ps.forEach((p, k) => { p.hidden = k !== i; }); }; }); });
+  });
+</script>
+<style is:global>
+  .pro-a{display:flex;flex-wrap:wrap;gap:6px;padding:12px 14px 0;background:var(--codf);border-top:1px solid var(--borde)}.pro-a button{min-height:44px;padding:0 14px;border:2px solid var(--borde);border-radius:12px 12px 0 0;border-bottom:0;background:none;color:var(--texto2);font:600 14.5px var(--fm);cursor:pointer;overflow-wrap:anywhere}.pro-a button[aria-pressed=true]{color:var(--texto);border-color:var(--a2);background:#ffffff12}.pro-a .sale{border-style:dashed}.pro-a small{color:var(--ok);font:600 13px var(--ft,inherit)}.pro-a .mal::after{content:" ●";color:var(--no)}
+  [data-proyecto] [data-hoja]{border-top:2px solid var(--a2);margin:0}[data-proyecto] .ter{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+</style>

@@ -1,0 +1,126 @@
+---
+minutos: 9
+cabecera: 'Alias sin `baseUrl`'
+pregunta: '`''../../../util/fechas''`. Mueves el archivo y se rompen doce imports. ¿No hay un atajo?'
+resumen: Cómo acortar rutas con paths o con los imports que empiezan por almohadilla, y por qué los segundos funcionan también al ejecutar.
+ejercicios:
+  - id: quien
+    tipo: opciones
+    enunciado: 'Pones `paths` en el `tsconfig` y Node dice que no encuentra `@/util`. ¿Por qué?'
+    opciones: ['Falta `baseUrl`', '`paths` solo lo lee TypeScript', 'Hay que reiniciar']
+    correcta: 1
+    bien: 'Es información para el compilador. No cambia los imports ni enseña nada a Node.'
+    mal: '¿Lee Node el `tsconfig.json`?'
+  - id: donde
+    tipo: opciones
+    enunciado: '¿Dónde se escriben los alias con `#`?'
+    opciones: ['En `tsconfig.json`', 'En `package.json`, en `imports`', 'En los dos']
+    correcta: 1
+    bien: 'Ahí los lee Node, y también TypeScript y los empaquetadores.'
+    mal: 'En un archivo que Node sí lee.'
+  - id: base
+    tipo: opciones
+    enunciado: 'Tenías `"baseUrl": "./src"` y `"@/*": ["*"]`. En la 7, ¿cómo queda?'
+    opciones: ['`"@/*": ["./src/*"]`, sin `baseUrl`', 'Igual', '`"@/*": ["src"]`']
+    correcta: 0
+    bien: 'Lo que decía `baseUrl` se pone delante de cada ruta.'
+    mal: '`baseUrl` ya no existe: hay que escribir la ruta completa.'
+---
+
+export const FECHA = "export const hoy = () => 'lunes';";
+export const NX = (o = '') => `{\n  "compilerOptions": {\n    "module": "nodenext",\n    "noEmit": true,\n    "allowImportingTsExtensions": true${o}\n  }\n}`;
+export const P = ',\n    "paths": {\n      "@/*": ["./src/*"]\n    }';
+
+## Míralo
+
+TypeScript está contento con el atajo. Node, no:
+
+<Proyecto titulo="Un alias con paths" archivos={{ 'package.json': '{ "type": "module" }', 'tsconfig.json': NX(P), 'src/paginas/inicio.ts': "import { hoy } from '@/util/fechas.ts';\n\nconsole.log(hoy());", 'src/util/fechas.ts': FECHA }} corre="src/paginas/inicio.ts" abre="src/paginas/inicio.ts" dice="`paths` le dijo a TypeScript dónde mirar. A Node no se lo dijo nadie." />
+
+## Pruébalo
+
+<Proyecto titulo="Dos clases de atajo" casos={[
+  { v: 'Con #', corre: 'src/paginas/inicio.ts', abre: 'package.json', archivos: { 'package.json': '{\n  "type": "module",\n  "imports": {\n    "#/*": "./src/*"\n  }\n}', 'tsconfig.json': NX(), 'src/paginas/inicio.ts': "import { hoy } from '#/util/fechas.ts';\n\nconsole.log(hoy());", 'src/util/fechas.ts': FECHA }, dice: 'Escrito en `package.json`, que Node sí lee. Funciona en los dos sitios sin más configuración.' },
+  { v: 'paths, con Vite', abre: 'tsconfig.json', archivos: { 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "noEmit": true,\n    "paths": {\n      "@/*": ["./src/*"]\n    }\n  }\n}', 'src/paginas/inicio.ts': "import { hoy } from '@/util/fechas';\n\nconsole.log(hoy());", 'src/util/fechas.ts': FECHA }, dice: 'Con un empaquetador también vale, **si le repites el alias** en su configuración. Astro y Next ya leen `paths` solos.' },
+]} />
+
+## La idea
+
+Hay dos formas de acortar rutas, y la diferencia es **quién se entera**.
+
+| | `paths` | `imports` con `#` |
+|---|---|---|
+| Se escribe en | `tsconfig.json` | `package.json` |
+| Lo entiende TypeScript | Sí | Sí |
+| Lo entiende Node | **No** | Sí |
+| Lo entiende el empaquetador | Si se lo repites | Sí |
+| Empieza por | Lo que quieras | `#` |
+
+Para algo nuevo, **`#`**. Es estándar, se escribe una vez y no miente.
+
+### Cómo se escribe
+
+```json
+{
+  "imports": {
+    "#/*": "./src/*",
+    "#config": "./src/config.ts"
+  }
+}
+```
+
+El asterisco es lo que varía. `#/util/fechas.ts` se convierte en `./src/util/fechas.ts`.
+
+La forma `#/` a secas vale desde TypeScript 6 y en versiones recientes de Node. Antes había que escribir algo detrás, como `#src/`.
+
+Solo funcionan **dentro** de tu paquete. Nadie de fuera puede usarlos.
+
+### `paths` sigue teniendo sitio
+
+Si el proyecto ya lo usa y el empaquetador lo entiende, no hay prisa. Y `baseUrl` ya no hace falta, ni existe: se escribe la ruta entera, con su punto.
+
+### Quizá no lo necesitas
+
+El editor escribe los imports, y los corrige cuando mueves un archivo. Un alias ayuda en rutas muy largas. Para el vecino de al lado, `./fechas` se lee mejor.
+
+## El código
+
+El viaje de los dos atajos:
+
+<Resuelve titulo="¿Cómo llega?" casos={[
+  { v: '#/util/fechas.ts', busca: '#/util/fechas.ts', archivos: { 'package.json': '{ "type": "module", "imports": { "#/*": "./src/*" } }', 'tsconfig.json': NX(), 'src/app.ts': "import { hoy } from '#/util/fechas.ts';\nhoy();", 'src/util/fechas.ts': FECHA }, dice: 'Lee el `package.json` y aplica `imports`.' },
+  { v: '@/util/fechas', busca: '@/util/fechas', archivos: { 'tsconfig.json': '{ "compilerOptions": { "module": "esnext", "noEmit": true, "paths": { "@/*": ["./src/*"] } } }', 'src/app.ts': "import { hoy } from '@/util/fechas';\nhoy();", 'src/util/fechas.ts': FECHA }, dice: 'Mira `paths`, en el `tsconfig.json`.' },
+]} />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="baseUrl, en la 7" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "noEmit": true,\n    "baseUrl": "./src",\n    "paths": {\n      "@/*": ["*"]\n    }\n  }\n}', 'src/app.ts': 'export {};' }} espera={[5102, 5090]} dice="`baseUrl` se retiró porque también servía de carpeta donde buscar, y daba por buenos imports que luego fallaban. Bórralo y escribe `./src/*`." />
+
+## Ahora lo entiendes
+
+Lo hay, y no miente:
+
+```json
+{
+  "imports": {
+    "#/*": "./src/*"
+  }
+}
+```
+
+```txt
+import { hoy } from '#/util/fechas.ts';
+```
+
+<Resumen>
+
+## En resumen
+
+- `paths` solo lo lee TypeScript.
+- `imports`, con `#`, lo leen todos.
+- `baseUrl` ya no existe: ruta completa.
+- Para un vecino, `./` se lee mejor.
+
+<Esquema slot="dibujo" dos={[['`paths`', 'Solo TypeScript'], ['`#/…`', 'TypeScript y Node']]} />
+
+</Resumen>

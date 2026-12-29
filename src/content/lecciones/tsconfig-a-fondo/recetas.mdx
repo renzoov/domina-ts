@@ -1,0 +1,180 @@
+---
+minutos: 9
+cabecera: 'Recetas de `tsconfig`'
+pregunta: 'Proyecto nuevo. ¿Qué escribes en el `tsconfig.json`?'
+resumen: Cuatro tsconfig listos para copiar en TypeScript 7, para una web, para Node, para una librería y para un monorepo.
+ejercicios:
+  - id: web
+    tipo: opciones
+    enunciado: 'Web con Vite. ¿Qué par de opciones le va?'
+    opciones: ['`"module": "nodenext"` y `"outDir": "dist"`', '`"module": "esnext"` y `"noEmit": true`', '`"module": "commonjs"` y `"noEmit": true`']
+    correcta: 1
+    bien: 'Vite resuelve los módulos y crea los archivos.'
+    mal: 'El JavaScript lo crea Vite.'
+  - id: lib
+    tipo: opciones
+    enunciado: 'Publicas una librería. ¿Qué no puede faltar?'
+    opciones: ['`"noEmit": true`', '`"declaration": true`', '`"lib": ["dom"]`']
+    correcta: 1
+    bien: 'Sin los `.d.ts`, quien la instale se queda sin tipos.'
+    mal: '¿Qué necesita quien la use desde TypeScript?'
+  - id: raro
+    tipo: opciones
+    enunciado: '¿Qué sobra en este `tsconfig` de Node?'
+    texto: |-
+      {
+        "compilerOptions": {
+          "module": "nodenext",
+          "types": ["node"],
+          "lib": ["esnext", "dom"],
+          "noEmit": true
+        }
+      }
+    opciones: ['`types`', '`dom`', '`noEmit`']
+    correcta: 1
+    bien: 'Con `dom`, `document` parecería existir en el servidor.'
+    mal: '¿Hay una página en un servidor?'
+---
+
+export const WEB = `{
+  "include": ["src"],
+  "compilerOptions": {
+    // Dónde se ejecuta: un navegador, con empaquetador
+    "module": "esnext",
+    "lib": ["esnext", "dom"],
+    "types": [],
+
+    // tsc solo revisa
+    "noEmit": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+
+    // Cuánto exige
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+
+    // No revisar los .d.ts de otros
+    "skipLibCheck": true
+  }
+}`;
+export const NODO = `{
+  "include": ["src"],
+  "compilerOptions": {
+    // Dónde se ejecuta: Node, sin DOM
+    "module": "nodenext",
+    "lib": ["esnext"],
+    "types": ["node"],
+
+    // Node ejecuta los .ts: tsc solo revisa
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true
+  }
+}`;
+export const LIBRERIA = `{
+  "include": ["src"],
+  "compilerOptions": {
+    // Un año concreto: el que prometes a quien la use
+    "target": "es2022",
+    "module": "nodenext",
+    "lib": ["es2022"],
+    "types": [],
+
+    // Lo que se publica
+    "rootDir": "src",
+    "outDir": "dist",
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "noEmitOnError": true,
+
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "verbatimModuleSyntax": true,
+    "isolatedDeclarations": true
+  }
+}`;
+
+## Míralo
+
+El archivo de un compañero, copiado de una guía de 2020:
+
+<Proyecto titulo="Copiado de internet" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "target": "es5",\n    "module": "commonjs",\n    "moduleResolution": "node",\n    "esModuleInterop": true,\n    "strict": true\n  }\n}', 'app.ts': 'export const listo = true;' }} espera={[5108, 5108]} dice="Funcionó durante años. Hoy dos de sus líneas ya no existen. Una receta tiene fecha de caducidad: estas son para TypeScript 7." />
+
+## Pruébalo
+
+Cuatro proyectos, cuatro archivos. Los tres primeros están comprobados con el compilador.
+
+<Proyecto titulo="Elige tu proyecto" casos={[
+  { v: 'Web', archivos: { 'tsconfig.json': WEB, 'src/main.ts': "const titulo = document.querySelector('h1');\n\nif (titulo) titulo.textContent = 'Hola';\n\nexport {};" }, dice: 'Vale para Vite y parecidos. Next y Astro traen el suyo: parte de ese.' },
+  { v: 'Node', enlaza: ['@types/node', 'undici-types'], archivos: { 'package.json': '{ "type": "module" }', 'tsconfig.json': NODO, 'src/main.ts': "import { saludo } from './saludo.ts';\n\nconsole.log(saludo(process.argv[2] ?? 'Ana'));", 'src/saludo.ts': "export const saludo = (nombre: string) => 'Hola, ' + nombre;" }, corre: 'src/main.ts', abre: 'tsconfig.json', dice: 'Node ejecuta el `.ts` tal cual. Por eso los imports llevan `.ts`, y la sintaxis tiene que ser borrable.' },
+  { v: 'Librería', archivos: { 'package.json': '{ "type": "module" }', 'tsconfig.json': LIBRERIA, 'src/index.ts': "export function mitad(n: number): number {\n  return n / 2;\n}" }, sale: ['dist/index.js', 'dist/index.d.ts'], abre: 'tsconfig.json', dice: 'Crea el JavaScript y los tipos. Los mapas permiten llegar al código original desde el editor.' },
+]} />
+
+## La idea
+
+Un `tsconfig` se decide con tres preguntas:
+
+1. **¿Dónde se ejecuta?** `module`, `lib`, `types` y, si hace falta, `target`.
+2. **¿Quién crea el JavaScript?** `noEmit`, o `outDir` y `declaration`.
+3. **¿Cuánto exiges?** `strict` y sus compañeras.
+
+### Lo que comparten
+
+- `verbatimModuleSyntax`: los imports de tipos se marcan. Lo explica la sección 15.
+- `erasableSyntaxOnly`: nada de `enum`. Los que solo borran tipos lo agradecen.
+- `skipLibCheck`: no revisa los `.d.ts` de las librerías. Si están mal, no los vas a arreglar tú, y se gana tiempo.
+
+### El *monorepo*
+
+Una base común, y encima lo de cada paquete:
+
+```txt
+tsconfig.base.json        lo que exigen todos
+tsconfig.json             "files": [] y "references"
+paquetes/nucleo/          hereda, con composite
+paquetes/web/             hereda, con dom
+paquetes/servidor/        hereda, con node
+```
+
+La base lleva solo **la pregunta 3**. Las otras dos cambian en cada paquete.
+
+### Escríbelo todo, aunque venga de fábrica
+
+`"strict": true` ya es el valor por defecto. Déjalo escrito: el archivo se explica solo y no cambia si cambia el valor de fábrica.
+
+## El código
+
+Prueba a quitar `strict`. En la 7 no pasa nada, porque ya viene encendido.
+
+<Archivos archivo="main.ts" espera={[18047]} config={`{\n  "compilerOptions": {\n    "strict": true,\n    "noEmit": true\n  }\n}`} codigo={`const titulo = document.querySelector('h1');\ntitulo.textContent = 'Hola';`} />
+
+## ¿Por qué no compila?
+
+La receta de librería es más exigente con lo que exportas:
+
+<Proyecto titulo="Una función sin tipo de retorno" archivos={{ 'package.json': '{ "type": "module" }', 'tsconfig.json': LIBRERIA, 'src/index.ts': "export function mitad(n: number) {\n  return n / 2;\n}" }} espera={[9013]} dice="Con `isolatedDeclarations`, lo que sale de la librería lleva su tipo escrito: `: number`. Lo verás en la sección 16." />
+
+## Ahora lo entiendes
+
+Responde a las tres preguntas y copia la receta que toque. Después, quita lo que no entiendas y ve añadiéndolo cuando sepas para qué sirve.
+
+<Resumen>
+
+## En resumen
+
+- Tres preguntas: dónde, quién crea y cuánto exige.
+- Web y Node reciente: `noEmit`.
+- Librería: `declaration` y un año concreto.
+- En un *monorepo*, una base con lo que exigen todos.
+
+<Esquema slot="dibujo" pares={[['Web', '`dom`, `noEmit`'], ['Node', '`nodenext`, `node`'], ['Librería', '`declaration`']]} />
+
+</Resumen>

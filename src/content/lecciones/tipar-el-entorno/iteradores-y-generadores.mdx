@@ -1,0 +1,148 @@
+---
+minutos: 9
+cabecera: 'Iteradores y generadores'
+pregunta: '¿Cómo recorres una lista que no cabe en memoria, o que no se acaba nunca?'
+resumen: Qué hace que algo se pueda recorrer, cómo se tipan los generadores y para qué sirven los métodos nuevos de los iteradores.
+ejercicios:
+  - id: tipo
+    tipo: opciones
+    enunciado: '¿Qué tipo pide un parámetro que solo vas a recorrer con `for…of`?'
+    opciones: ['`string[]`', '`Iterable<string>`', '`Generator<string>`']
+    correcta: 1
+    bien: 'Acepta listas, conjuntos, generadores… cualquier cosa que se recorra.'
+    mal: 'Pide lo mínimo que necesitas.'
+  - id: perezoso
+    tipo: opciones
+    enunciado: '`naturales().map((n) => n * 2)`, con infinitos números. ¿Qué pasa?'
+    opciones: ['Se cuelga', 'Nada todavía: nadie ha pedido ninguno', 'Da un error']
+    correcta: 1
+    bien: 'Es perezoso. Trabaja cuando le piden el siguiente.'
+    mal: 'No es el `map` de las listas.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Escribe el generador `trozos`: reparte una lista en grupos de `tamano`.'
+    inicio: |-
+      function* trozos(lista, tamano) {
+        yield lista;
+      }
+    solucion: |-
+      function* trozos<T>(lista: readonly T[], tamano: number): Generator<T[]> {
+        for (let i = 0; i < lista.length; i += tamano) yield lista.slice(i, i + tamano);
+      }
+    prueba: |-
+      const primero: number[] | undefined = trozos([1, 2, 3, 4, 5], 2).next().value;
+      console.log(primero, [...trozos(['a', 'b', 'c'], 2)].length, [...trozos([], 3)].length);
+    salida: '[ 1, 2 ] 2 0'
+    pistas:
+      - 'Genérica: `<T>(lista: readonly T[], tamano: number)`.'
+      - 'Un bucle que avanza de `tamano` en `tamano`, con un `yield` en cada vuelta.'
+      - '`slice(i, i + tamano)` no se queja si se pasa del final.'
+    bien: 'Sirve para una lista de mil elementos y solo hace el trabajo que le pidan.'
+    mal: '¿Qué sale con la lista vacía?'
+---
+
+export const NAT = `function* naturales() {
+  let n = 1;
+  while (true) yield n++;
+}
+
+const pares = naturales()
+  .filter((n) => n % 2 === 0)
+  .map((n) => n * n)
+  .take(4);
+
+console.log(pares.toArray());`;
+
+## Míralo
+
+Un bucle infinito que termina:
+
+<Editor archivo="naturales.ts" codigo={NAT} />
+
+## Pruébalo
+
+<Recorre titulo="Un número cada vez" codigo={"function* contar() {\n  yield 'uno';\n  yield 'dos';\n}\n\nconst c = contar();\nconsole.log(c.next().value);\nconsole.log(c.next().value);\nconsole.log(c.next().done);"} pasos={[
+  { l: 6, dice: 'Llamarla no ejecuta nada. Solo prepara el recorrido.' },
+  { l: 2, dice: 'Con el primer `next` avanza hasta el primer `yield`, y se queda parada ahí.' },
+  { l: 7, dice: 'Sale `uno`.' },
+  { l: 3, dice: 'El segundo `next` la despierta donde estaba.' },
+  { l: 9, dice: 'Ya no hay más: `done` es `true`.' },
+]} />
+
+## La idea
+
+Tres palabras que se parecen:
+
+| | Es |
+|---|---|
+| `Iterable<T>` | Algo que se puede recorrer con `for…of` |
+| `Iterator<T>` | Quien lleva la cuenta: tiene `next()` |
+| `Generator<T>` | Las dos cosas, y lo crea una función con `function*` |
+
+Una lista, un `Map`, un `Set` y un texto son `Iterable`.
+
+### Pide `Iterable`, no una lista
+
+Si tu función solo recorre, acepta cualquier cosa que se recorra:
+
+```ts
+function suma(numeros: Iterable<number>): number {
+  let total = 0;
+  for (const n of numeros) total += n;
+  return total;
+}
+
+suma([1, 2]);
+suma(new Set([1, 2]));
+```
+
+### Tipar un generador
+
+Normalmente no hace falta: el tipo sale de los `yield`. Si lo escribes, `Generator<string>` basta.
+
+Tiene tres huecos, `Generator<Da, Devuelve, Recibe>`. Los dos últimos casi nunca se usan: lo que da el `return`, y lo que se le manda con `next(…)`.
+
+### Métodos nuevos
+
+Desde 2025, los iteradores tienen `map`, `filter`, `take`, `drop`, `reduce`, `toArray`… Se llaman igual que los de las listas, con una diferencia: son **perezosos**. No crean listas intermedias.
+
+`new Map(…).values()` y `lista.values()` también dan un iterador. Así que esto funciona sin pasar por una lista:
+
+<Codigo codigo={`const precios = new Map([['taza', 8], ['libro', 15], ['lápiz', 1]]);\n\nconst caros = precios.values().filter((p) => p > 5).toArray();\nconsole.log(caros);`} />
+
+Un iterador **se gasta**: recorrerlo otra vez no da nada.
+
+### Los que esperan
+
+`async function*` da un `AsyncGenerator`, y se recorre con `for await`. Es perfecto para páginas de resultados: pides la siguiente solo si hace falta.
+
+## El código
+
+Una API por páginas. Cambia `break` de sitio y cuenta las peticiones:
+
+<Editor archivo="paginas.ts" codigo={`const datos = [['Ana', 'Luis'], ['Eva', 'Teo'], ['Sol']];\n\nasync function* personas() {\n  for (const [i, pagina] of datos.entries()) {\n    console.log('(pido la página ' + (i + 1) + ')');\n    yield* pagina;\n  }\n}\n\nfor await (const p of personas()) {\n  console.log(p);\n  if (p === 'Eva') break;\n}`} />
+
+La tercera página no se pide nunca.
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2488]} codigo={`const ajustes = { tema: 'oscuro', letra: 16 };\n\nfor (const x of ajustes) {\n  console.log(x);\n}`}>
+  <p>Un objeto corriente no es <code>Iterable</code>. Usa <code>Object.entries(ajustes)</code>, que da una lista de parejas.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+De uno en uno. Un generador da el siguiente cuando se lo piden, y no guarda los demás. Con `take`, hasta una lista infinita termina.
+
+<Resumen>
+
+## En resumen
+
+- `Iterable<T>` es lo que acepta `for…of`.
+- `function*` crea un generador, que se para en cada `yield`.
+- Los métodos de los iteradores son perezosos.
+- Un iterador se gasta al recorrerlo.
+
+<Esquema slot="dibujo" camino={['`next()`', '`yield`', 'Se para', '`next()`']} />
+
+</Resumen>

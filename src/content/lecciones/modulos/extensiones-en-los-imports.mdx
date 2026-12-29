@@ -1,0 +1,103 @@
+---
+minutos: 8
+cabecera: 'Extensiones en los imports'
+pregunta: 'El archivo se llama `cuentas.ts` y tienes que escribir `./cuentas.js`. ¿En serio?'
+resumen: Por qué se importa .js desde un archivo .ts, cuándo se puede escribir .ts y cuándo no hace falta extensión.
+ejercicios:
+  - id: porque
+    tipo: opciones
+    enunciado: '¿Por qué `tsc` no cambia `./cuentas` por `./cuentas.js` él solo?'
+    opciones: ['Porque no reescribe las rutas de tus imports', 'Porque no sabe cuál es', 'Sí lo hace']
+    correcta: 0
+    bien: 'Lo que escribes es lo que sale. Solo hay una excepción, y hay que pedirla.'
+    mal: 'Encuentra el archivo perfectamente.'
+  - id: vite
+    tipo: opciones
+    enunciado: 'En un proyecto con Vite y `"module": "esnext"`, ¿cuál **no** vale sin más opciones?'
+    opciones: ['`''./cuentas''`', '`''./cuentas.js''`', '`''./cuentas.ts''`']
+    correcta: 2
+    bien: 'Para `.ts` hace falta `allowImportingTsExtensions`.'
+    mal: 'Las otras dos funcionan de fábrica.'
+  - id: reescribe
+    tipo: opciones
+    enunciado: 'Quieres escribir `.ts` y además publicar el `.js` compilado. ¿Qué opción?'
+    opciones: ['`allowImportingTsExtensions`', '`rewriteRelativeImportExtensions`', '`noEmit`']
+    correcta: 1
+    bien: 'Cambia `.ts` por `.js` al crear los archivos.'
+    mal: 'Una permite escribirlo, pero solo si no se crea nada.'
+---
+
+export const PKG = '{ "type": "module" }';
+export const CUENTAS = 'export const doble = (n: number) => n * 2;';
+export const app = (r) => `import { doble } from '${r}';\n\nconsole.log(doble(2));`;
+
+## Míralo
+
+<Proyecto titulo="Node, al ejecutar" archivos={{ 'package.json': PKG, 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "outDir": "dist"\n  },\n  "files": ["app.ts"]\n}', 'app.ts': app('./cuentas'), 'cuentas.ts': CUENTAS }} sale={['dist/app.js']} corre="dist/app.js" abre="dist/app.js" dice="Con `esnext`, TypeScript dio por hecho que había un empaquetador. No lo había. La ruta salió tal como se escribió, y Node no adivina." />
+
+## Pruébalo
+
+<Proyecto titulo="Tres maneras de escribirlo" archivos={{ 'package.json': PKG, 'src/cuentas.ts': CUENTAS }} casos={[
+  { v: '.js', archivos: { 'src/app.ts': app('./cuentas.js'), 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "nodenext",\n    "rootDir": "src",\n    "outDir": "dist"\n  }\n}' }, sale: ['dist/app.js'], corre: 'dist/app.js', abre: 'src/app.ts', dice: 'Escribes el nombre que tendrá **después**. TypeScript sabe que `cuentas.js` saldrá de `cuentas.ts`.' },
+  { v: '.ts, sin crear', archivos: { 'src/app.ts': app('./cuentas.ts'), 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "nodenext",\n    "noEmit": true,\n    "allowImportingTsExtensions": true\n  }\n}' }, corre: 'src/app.ts', abre: 'src/app.ts', dice: 'Si Node ejecuta el `.ts`, el nombre de verdad es `.ts`.' },
+  { v: '.ts, creando .js', archivos: { 'src/app.ts': app('./cuentas.ts'), 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "nodenext",\n    "rootDir": "src",\n    "outDir": "dist",\n    "rewriteRelativeImportExtensions": true\n  }\n}' }, sale: ['dist/app.js'], corre: 'dist/app.js', abre: 'dist/app.js', dice: 'Lo mejor de las dos: escribes `.ts`, y en el `.js` sale `.js`. Desde la versión 5.7.' },
+]} />
+
+## La idea
+
+La regla es una: **el import tiene que ser cierto cuando se ejecute**. TypeScript no toca las rutas. Así que se escribe pensando en quién las va a leer.
+
+| Quién las lee | Escribe |
+|---|---|
+| Un empaquetador | `'./cuentas'` |
+| Node, el `.js` compilado | `'./cuentas.js'` |
+| Node, Deno o Bun, el `.ts` tal cual | `'./cuentas.ts'` |
+
+### Por qué se ve tan raro `.js`
+
+Porque miras el archivo de hoy, y el import habla del de mañana. Cuando se ejecute, no habrá ningún `.ts`.
+
+El camino que sigue el compilador:
+
+<Resuelve titulo="De .js a .ts" casos={[
+  { v: './cuentas.js', busca: './cuentas.js', archivos: { 'package.json': PKG, 'tsconfig.json': '{ "compilerOptions": { "module": "nodenext", "noEmit": true } }', 'src/app.ts': app('./cuentas.js'), 'src/cuentas.ts': CUENTAS }, dice: 'Quita `.js`, busca el `.ts` del que saldría, y lo encuentra.' },
+  { v: './cuentas.json', busca: './cuentas.json', archivos: { 'package.json': PKG, 'tsconfig.json': '{ "compilerOptions": { "module": "nodenext", "noEmit": true } }', 'src/app.ts': "import c from './cuentas.json' with { type: 'json' };\nconsole.log(c);", 'src/cuentas.json': '{}' }, dice: 'Un JSON no se compila: el nombre es el mismo.' },
+]} />
+
+### Las dos opciones de `.ts`
+
+- **`allowImportingTsExtensions`**: deja escribir `.ts`. Exige `noEmit`, porque en el `.js` la ruta sería falsa.
+- **`rewriteRelativeImportExtensions`**: deja escribirlo **y** lo cambia al crear. Solo en rutas que empiezan por punto.
+
+Para algo nuevo en Node, `.ts` con la segunda es lo más cómodo: funciona igual compilando y sin compilar.
+
+### Que lo escriba el editor
+
+VS Code sigue lo que ya haya en el archivo. Si no, `importModuleSpecifierEnding` en sus ajustes.
+
+## El código
+
+Mira el import del `.ts` y el del `.js` creado:
+
+<Proyecto titulo="Escrito y creado" archivos={{ 'package.json': PKG, 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "nodenext",\n    "rootDir": "src",\n    "outDir": "dist",\n    "rewriteRelativeImportExtensions": true\n  }\n}', 'src/app.ts': "import { doble } from './cuentas.ts';\nimport { saludo } from './textos/saludo.ts';\n\nconsole.log(saludo('Ana'), doble(4));", 'src/cuentas.ts': CUENTAS, 'src/textos/saludo.ts': "export const saludo = (nombre: string) => 'Hola, ' + nombre;" }} sale={['dist/app.js']} corre="dist/app.js" abre="src/app.ts" />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Sin pedir permiso" archivos={{ 'package.json': PKG, 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "nodenext",\n    "outDir": "dist"\n  }\n}', 'app.ts': app('./cuentas.ts'), 'cuentas.ts': CUENTAS }} espera={[5097]} dice="Si lo dejara pasar, `dist/app.js` buscaría un `cuentas.ts` que no está en `dist`. Hay que elegir una de las dos opciones." />
+
+## Ahora lo entiendes
+
+En serio, si lo que se ejecuta es el `.js`. Pero ya no es la única salida: con `rewriteRelativeImportExtensions` escribes `.ts` y sale `.js`.
+
+<Resumen>
+
+## En resumen
+
+- La ruta tiene que ser cierta al ejecutar.
+- TypeScript no la cambia, salvo que se lo pidas.
+- Empaquetador: sin extensión.
+- Node: `.js`, o `.ts` con la opción que toca.
+
+<Esquema slot="dibujo" pares={[['Vite', "`'./cuentas'`"], ['`dist`', "`'./cuentas.js'`"], ['Node con `.ts`', "`'./cuentas.ts'`"]]} />
+
+</Resumen>

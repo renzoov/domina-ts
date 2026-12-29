@@ -1,0 +1,138 @@
+---
+minutos: 8
+cabecera: 'Aumentar un módulo'
+pregunta: 'Tu servidor guarda el usuario en la petición, y el tipo `Peticion` de la librería no tiene `usuario`. ¿Editas `node_modules`?'
+resumen: Cómo añadir propiedades a los tipos de una librería con declare module, y el import que lo cambia todo.
+ejercicios:
+  - id: import
+    tipo: opciones
+    enunciado: 'Olvidas el `import ''servidor'';` y todos los tipos de `servidor` desaparecen. ¿Por qué?'
+    opciones: ['Porque no describiste, reemplazaste: tu `declare module` es ahora el paquete entero', 'Porque falta `declare global`', 'Porque está mal instalado']
+    correcta: 0
+    bien: 'Sin `import` ni `export`, el archivo **declara**. Con uno, **añade**.'
+    mal: 'El mismo `declare module` hace dos cosas distintas.'
+  - id: que
+    tipo: opciones
+    enunciado: '¿Qué se puede ampliar?'
+    opciones: ['Cualquier tipo', 'Las interfaces', 'Las uniones']
+    correcta: 1
+    bien: 'Las interfaces se suman. Un `type` está cerrado.'
+    mal: '¿Cuáles se pueden escribir dos veces?'
+  - id: opcional
+    tipo: opciones
+    enunciado: 'Un programa intermedio pone `usuario`, pero no en todas las rutas. ¿Cómo lo declaras?'
+    opciones: ['`usuario: Usuario`', '`usuario?: Usuario`', '`usuario: any`']
+    correcta: 1
+    bien: 'Así cada ruta tiene que comprobarlo.'
+    mal: '¿Está siempre?'
+---
+
+export const LIB = { 'node_modules/servidor/package.json': '{ "name": "servidor", "version": "1.0.0", "types": "index.d.ts" }', 'node_modules/servidor/index.d.ts': 'export interface Peticion {\n  ruta: string;\n}\n\nexport declare function atender(f: (p: Peticion) => string): void;' };
+export const TC = '{\n  "compilerOptions": { "noEmit": true }\n}';
+export const APP = "import { atender } from 'servidor';\n\natender((p) => p.ruta + ' ' + (p.usuario?.nombre ?? 'Anónimo'));";
+export const OC = ['node_modules/servidor/package.json', 'tsconfig.json'];
+
+## Míralo
+
+<Proyecto titulo="Falta una propiedad" oculta={OC} archivos={{ 'app.ts': APP, ...LIB, 'tsconfig.json': TC }} casos={[
+  { v: 'Sin ampliar', espera: [2339], dice: 'La librería no sabe nada de tus usuarios. Tiene razón.' },
+  { v: 'Ampliado', archivos: { 'tipos/servidor.d.ts': "import 'servidor';\n\ndeclare module 'servidor' {\n  interface Peticion {\n    usuario?: { nombre: string };\n  }\n}" }, abre: 'tipos/servidor.d.ts', dice: 'Tu trozo se suma al de la librería. En todo el proyecto, `Peticion` tiene ahora las dos propiedades.' },
+]} />
+
+## Pruébalo
+
+Quita la primera línea, que parece no hacer nada:
+
+<Proyecto titulo="Un import que sí importa" oculta={OC} archivos={{ 'app.ts': APP, ...LIB, 'tsconfig.json': TC, 'tipos/servidor.d.ts': "declare module 'servidor' {\n  interface Peticion {\n    usuario?: { nombre: string };\n  }\n}" }} espera={[2305, 7006]} dice="Ahora `atender` no existe. Sin el `import`, no estás ampliando el paquete: lo estás **describiendo entero**, y tu descripción tapa la suya." />
+
+## La idea
+
+Es la misma escritura para dos cosas. Lo decide el archivo:
+
+| El `.d.ts`… | `declare module 'x' { … }` |
+|---|---|
+| Es un módulo (tiene `import` o `export`) | **Añade** a lo que ya hay |
+| Es un script | **Declara** el paquete entero |
+
+Por eso el `import 'servidor';`. También vale un `export {}` al final.
+
+### Reglas
+
+- Solo se amplían **interfaces** (y espacios de nombres). Un `type` no se puede.
+- Puedes añadir propiedades. No cambiar el tipo de las que hay.
+- El nombre del módulo tiene que ser **el que la declara**. A veces la interfaz viene de otro paquete: Ctrl y clic para saber de cuál.
+
+### Muchas librerías cuentan con ello
+
+Dejan una interfaz vacía para que la rellenes:
+
+```txt
+declare module 'rutas' {
+  interface Registro {
+    rutas: '/inicio' | '/perfil';
+  }
+}
+```
+
+Y a partir de ahí todos sus tipos conocen tus rutas. Lo hacen los enrutadores, las librerías de estilos y las de traducciones.
+
+### Es para todo el proyecto
+
+No se puede ampliar «solo en este archivo». Si la propiedad no está siempre, ponle `?`.
+
+### ¿Seguro que lo necesitas?
+
+Ampliar es una promesa: alguien tiene que poner ese `usuario`. A menudo es más claro pasarlo como parámetro, o crear un tipo tuyo: `Peticion & { usuario: Usuario }`.
+
+## El código
+
+El registro que se rellena, por dentro. Añade otra ruta:
+
+<Editor archivo="rutas.ts" codigo={`// Lo que trae la librería
+interface Registro {}
+type Ruta = Registro extends { rutas: infer R } ? R : string;
+
+function ir(ruta: Ruta) {
+  console.log('Vas a', ruta);
+}
+
+// Lo que añades tú
+interface Registro {
+  rutas: '/inicio' | '/perfil';
+}
+
+ir('/inicio');
+ir('/perfil');`} />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Un type está cerrado" oculta={['tsconfig.json', 'node_modules/tema/package.json']} archivos={{ 'node_modules/tema/index.d.ts': "export type Colores = {\n  fondo: string;\n};", 'node_modules/tema/package.json': '{ "name": "tema", "version": "1.0.0", "types": "index.d.ts" }', 'app.ts': "import 'tema';\n\ndeclare module 'tema' {\n  interface Colores {\n    texto: string;\n  }\n}", 'tsconfig.json': TC }} espera={[2300, 2300]} dice="`Colores` es un `type`: no admite añadidos. Haz el tuyo con `Colores & { texto: string }`." />
+
+## Ahora lo entiendes
+
+Nunca: se perdería al reinstalar. Amplía la interfaz desde un archivo tuyo:
+
+```txt
+import 'servidor';
+
+declare module 'servidor' {
+  interface Peticion {
+    usuario?: { nombre: string };
+  }
+}
+```
+
+Y no olvides el `import`.
+
+<Resumen>
+
+## En resumen
+
+- `declare module` en un módulo **añade**.
+- Sin `import` ni `export`, **reemplaza**.
+- Solo crecen las interfaces.
+- Si puede no estar, `?`.
+
+<Esquema slot="dibujo" dos={[['Con `import`', 'Añade'], ['Sin `import`', 'Tapa']]} />
+
+</Resumen>

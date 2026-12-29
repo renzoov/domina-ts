@@ -1,0 +1,122 @@
+---
+minutos: 9
+cabecera: 'Importar JSON, CSS y texto'
+pregunta: '`import datos from ''./datos.json''` funciona en Vite y falla en Node. ¿Qué le falta?'
+resumen: Cómo importar archivos que no son código en TypeScript, qué hace with y cómo declarar el tipo de cada clase de archivo.
+ejercicios:
+  - id: with
+    tipo: opciones
+    enunciado: '¿Para quién es `with { type: ''json'' }`?'
+    opciones: ['Solo para TypeScript', 'Para quien ejecuta: le dice cómo leer el archivo', 'Es un comentario']
+    correcta: 1
+    bien: 'Es JavaScript. TypeScript también lo comprueba.'
+    mal: 'Se queda en el JavaScript que sale.'
+  - id: assert
+    tipo: opciones
+    enunciado: 'Una guía escribe `assert { type: ''json'' }`. ¿Vale?'
+    opciones: ['Sí', 'No: la forma final es con `with`']
+    correcta: 1
+    bien: '`assert` fue una versión anterior de la propuesta.'
+    mal: 'Cambió antes de aprobarse.'
+  - id: declara
+    tipo: opciones
+    enunciado: 'Escribes `declare module ''*.svg''` con un `string`. El archivo `logo.svg` no existe. ¿Qué dice `tsc`?'
+    opciones: ['Nada', 'Que no encuentra el archivo', 'Que no es un texto']
+    correcta: 0
+    bien: 'Has prometido que todo lo que acabe en `.svg` existe. No lo comprueba.'
+    mal: 'Una declaración con `*` no mira el disco.'
+---
+
+export const PKG = '{ "type": "module" }';
+export const NX = '{\n  "compilerOptions": {\n    "module": "nodenext",\n    "rootDir": "src",\n    "outDir": "dist"\n  }\n}';
+export const EN = '{\n  "compilerOptions": {\n    "module": "esnext",\n    "noEmit": true\n  }\n}';
+export const JSONN = '{\n  "titulo": "Aura",\n  "paginas": 80\n}';
+
+## Míralo
+
+<Proyecto titulo="Un JSON, en Node" archivos={{ 'package.json': PKG, 'tsconfig.json': NX, 'src/libro.json': JSONN }} casos={[
+  { v: 'Sin with', archivos: { 'src/app.ts': "import libro from './libro.json';\n\nconsole.log(libro.titulo, libro.paginas + 1);" }, espera: [1543], dice: 'Node exige decir qué es. TypeScript lo sabe, y avisa antes.' },
+  { v: 'Con with', archivos: { 'src/app.ts': "import libro from './libro.json' with { type: 'json' };\n\nconsole.log(libro.titulo, libro.paginas + 1);" }, sale: ['dist/app.js'], corre: 'dist/app.js', abre: 'src/app.ts', dice: 'Un **atributo de importación**. Y los tipos salen del propio archivo: `paginas` es un `number`.' },
+]} />
+
+## Pruébalo
+
+Lo que no es código ni JSON hay que explicárselo a TypeScript:
+
+<Proyecto titulo="Un texto y una hoja de estilos" archivos={{ 'tsconfig.json': EN, 'app.ts': "import ayuda from './ayuda.md' with { type: 'text' };\nimport hoja from './tema.css' with { type: 'css' };\n\ndocument.adoptedStyleSheets.push(hoja);\nconsole.log(ayuda.length);", 'ayuda.md': '# Ayuda', 'tema.css': 'body { color: navy }' }} oculta={['ayuda.md', 'tema.css']} casos={[
+  { v: 'Sin declarar', espera: [2307, 2307], dice: 'No conoce ninguno de los dos.' },
+  { v: 'Declarado', archivos: { 'archivos.d.ts': "declare module '*' with { type: 'text' } {\n  const contenido: string;\n  export default contenido;\n}\n\ndeclare module '*' with { type: 'css' } {\n  const hoja: CSSStyleSheet;\n  export default hoja;\n}" }, abre: 'archivos.d.ts', dice: 'Desde la 7.1 se puede declarar **por atributo**: cualquier archivo con `type: \'text\'` es un `string`, se llame como se llame.' },
+  { v: 'Se olvidó el with', archivos: { 'app.ts': "import ayuda from './ayuda.md';\n\nconsole.log(ayuda.length);", 'archivos.d.ts': "declare module '*' with { type: 'text' } {\n  const contenido: string;\n  export default contenido;\n}" }, espera: [2307], dice: 'Sin el atributo ya no encaja, y avisa. Con la forma antigua, `*.md`, se habría colado.' },
+]} />
+
+## La idea
+
+Un `import` puede traer algo que no es JavaScript. El navegador y Node no se fían de la extensión: hay que **decir qué es**, con `with`.
+
+```txt
+import libro from './libro.json' with { type: 'json' };
+```
+
+| `type` | Da | Estado |
+|---|---|---|
+| `json` | El objeto | Estándar |
+| `css` | Una `CSSStyleSheet` | En navegadores |
+| `text` | Un `string` | Propuesta |
+| `bytes` | Un `Uint8Array` | Propuesta |
+
+Los empaquetadores tienen sus propias reglas, y muchos no piden `with` para el JSON.
+
+### JSON: los tipos vienen solos
+
+Con `nodenext` o con empaquetador, TypeScript lee el archivo y saca su forma. Dos detalles:
+
+- Los textos son `string`, no literales. Si necesitas `'S' | 'M'`, compruébalo.
+- En Node solo hay `default`. Nada de `import { titulo }`.
+
+Y es el archivo **de hoy**. Si mañana cambia, hay que volver a compilar.
+
+### Los demás: se declaran
+
+Con un `.d.ts`. Hay dos formas:
+
+- **Por nombre:** `declare module '*.svg'`. La de siempre. Para lo que el empaquetador reconoce por la extensión.
+- **Por atributo:** `declare module '*' with { type: 'text' }`. Desde la 7.1.
+
+Vite, Astro y Next ya traen las suyas. Mira si las tienes antes de escribirlas.
+
+Ojo: declarar es prometer. TypeScript no comprueba que el archivo exista.
+
+### El CSS que solo se carga
+
+`import './tema.css'` no trae ningún nombre. Desde la 6 también se comprueba, así que hace falta una declaración: `declare module '*.css';`.
+
+## El código
+
+<Proyecto titulo="Datos y código" archivos={{ 'package.json': PKG, 'tsconfig.json': NX, 'src/tienda.json': '{\n  "nombre": "La Taza",\n  "productos": [\n    { "nombre": "Taza", "precio": 8 },\n    { "nombre": "Libro", "precio": 15 }\n  ]\n}', 'src/app.ts': "import tienda from './tienda.json' with { type: 'json' };\n\ntype Producto = (typeof tienda)['productos'][number];\n\nconst caro = (p: Producto) => p.precio > 10;\n\nconsole.log(tienda.nombre, tienda.productos.filter(caro).length);" }} corre="dist/app.js" abre="src/app.ts" dice="El tipo `Producto` sale del JSON, con lo que aprendiste en la sección 11." />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Un nombre suelto" archivos={{ 'package.json': PKG, 'tsconfig.json': NX, 'src/libro.json': JSONN, 'src/app.ts': "import { titulo } from './libro.json' with { type: 'json' };\n\nconsole.log(titulo);" }} espera={[1544]} dice="Un JSON se entrega entero, como `default`. Impórtalo y desestructura en otra línea." />
+
+## Ahora lo entiendes
+
+Le falta decir qué es:
+
+```txt
+import datos from './datos.json' with { type: 'json' };
+```
+
+Vite lo adivina por la extensión. Node, no. Con `with` funciona en los dos.
+
+<Resumen>
+
+## En resumen
+
+- `with` dice qué clase de archivo es.
+- El JSON trae sus tipos solo.
+- Lo demás se declara en un `.d.ts`.
+- Desde la 7.1 se declara por atributo.
+
+<Esquema slot="dibujo" pares={[["`'json'`", 'Un objeto'], ["`'css'`", '`CSSStyleSheet`'], ["`'text'`", '`string`']]} />
+
+</Resumen>

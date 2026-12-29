@@ -1,0 +1,118 @@
+---
+minutos: 17
+cabecera: 'Reto: migrar y publicar'
+pregunta: 'Un archivo de 2019, sin tipos y con tres fallos escondidos. ¿Lo dejas listo para publicar?'
+resumen: Reto de la sección 20 y cierre de la ruta 2. Migra un archivo de JavaScript, decide versiones y deja la librería lista.
+ejercicios:
+  - { id: orden, tipo: opciones, enunciado: 'Primer día de la migración. ¿Qué va antes?', opciones: ['Renombrar todos los archivos', 'Poner `tsc --noEmit` en la integración continua', 'Encender `strict`'], correcta: 1, bien: 'Desde ese día no se puede ir hacia atrás.', mal: 'Primero, la red.' }
+  - { id: base, tipo: opciones, enunciado: 'Con la 6 y `ignoreDeprecations` no hay avisos. ¿Estás listo para la 7?', opciones: ['Sí', 'No: están callados'], correcta: 1, bien: 'Quítalo y mira qué sale.', mal: '¿Qué hace esa opción, exactamente?' }
+  - { id: semver, tipo: opciones, enunciado: 'Tu función devolvía `Libro` y ahora `Libro | null`. ¿Qué versión publicas?', opciones: ['Un parche', 'Una menor', 'Una mayor'], correcta: 2, bien: 'Quien no miraba el `null` deja de compilar.', mal: '¿Compila `leer().titulo` después?' }
+  - id: exportan
+    tipo: opciones
+    enunciado: 'Publicas esto y quien lo instala no tiene tipos. ¿Por qué?'
+    texto: |-
+      {
+        "name": "slugito",
+        "type": "module",
+        "types": "./tipos/index.d.ts",
+        "exports": {
+          ".": "./dist/index.js"
+        },
+        "files": ["dist", "tipos"]
+      }
+    opciones: ['`files` no los sube', 'Con `exports`, el `types` suelto no cuenta', 'Falta `main`']
+    correcta: 1
+    bien: 'O van dentro de `exports`, o al lado del `.js`.'
+    mal: 'Repasa quién manda cuando hay `exports`.'
+  - id: detective
+    tipo: detective
+    enunciado: 'Es el mismo archivo antes de migrar. ¿En qué línea se rompe?'
+    codigo: |-
+      const inventario: any = { taza: { precio: 8, stock: 2 }, libro: { precio: 15 } };
+      const valor = (nombre: any) => {
+        const p = inventario[nombre];
+        return (p.precio * p.stock).toFixed(2);
+      };
+      console.log(valor('taza'));
+      console.log(valor('libro'));
+      console.log(valor('lapiz'));
+    linea: 4
+    salida: "16.00\nNaN\nTypeError: Cannot read properties of undefined (reading 'precio')"
+    bien: 'Y antes hubo otro fallo más callado: el libro no tiene `stock`, y salió `NaN`.'
+    mal: '`lapiz` no está en el inventario. ¿Dónde se nota?'
+  - id: migra
+    tipo: compila
+    enunciado: 'Migra el archivo. `valor` devuelve el total con dos decimales; sin `stock`, cuenta como 0; si el producto no existe, `null`. `masCaro` devuelve el nombre del más caro, o `null` si no hay ninguno, y **no cambia** el inventario.'
+    inicio: |-
+      function valor(inventario, nombre) {
+        const p = inventario[nombre];
+        return (p.precio * p.stock).toFixed(2);
+      }
+
+      function masCaro(inventario) {
+        const nombres = Object.keys(inventario);
+        nombres.sort((a, b) => inventario[b].precio - inventario[a].precio);
+        return nombres[0];
+      }
+    solucion: |-
+      interface Producto {
+        precio: number;
+        stock?: number;
+      }
+      type Inventario = Readonly<Partial<Record<string, Readonly<Producto>>>>;
+
+      function valor(inventario: Inventario, nombre: string): string | null {
+        const p = inventario[nombre];
+        if (!p) return null;
+        return (p.precio * (p.stock ?? 0)).toFixed(2);
+      }
+
+      function masCaro(inventario: Inventario): string | null {
+        let mejor: string | null = null;
+        let precio = -Infinity;
+        for (const [nombre, p] of Object.entries(inventario)) {
+          if (p && p.precio > precio) {
+            mejor = nombre;
+            precio = p.precio;
+          }
+        }
+        return mejor;
+      }
+    prueba: |-
+      const fijo = { taza: { precio: 8, stock: 2 }, libro: { precio: 15 } } as const;
+      const a: string | null = valor(fijo, 'taza');
+      const b: string | null = masCaro(fijo);
+      console.log(a, valor(fijo, 'libro'), valor(fijo, 'lapiz'));
+      console.log(b, masCaro({}));
+    salida: "16.00 0.00 null\nlibro null"
+    pistas:
+      - 'Empieza por describir los datos: un `Producto` con `precio` y, quizá, `stock`.'
+      - 'El inventario se consulta con cualquier texto, así que puede no haber nada: `Partial<Record<string, Producto>>`. No lo cambias: `Readonly`.'
+      - 'En `valor`, trata primero el producto que no existe, y usa `?? 0` para el `stock`.'
+      - 'En `masCaro`, recorre `Object.entries` y guarda el mejor hasta ahora. Empieza en `null`.'
+    bien: 'Un archivo de 2019, con sus tres fallos resueltos. Y ahora nadie puede volver a ponerlos.'
+    mal: 'Hay tres casos raros: sin `stock`, sin producto y sin inventario.'
+---
+
+## Cómo va este Reto
+
+Decisiones de las que se toman una vez, y se pagan durante años. Y al final, un archivo de verdad para migrar de principio a fin.
+
+## Lo que ya sabes
+
+- Revisar JavaScript sin cambiarle el nombre.
+- Mover un proyecto poco a poco, con red.
+- Pasar de la 5 a la 6, y de la 6 a la 7.
+- Publicar una librería que no rompa a nadie.
+
+<Resumen>
+
+## Lo que viene
+
+**Has terminado la ruta 2.** Ya puedes montar, tipar, probar, migrar y publicar un proyecto entero.
+
+La ruta 3 abre el compilador: qué hace con tu código, por qué unos tipos van lentos y cómo escribir herramientas con él.
+
+<Esquema slot="dibujo" camino={['Configurar', 'Tipar', 'Comprobar', 'Migrar', 'Publicar']} />
+
+</Resumen>

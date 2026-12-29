@@ -1,0 +1,140 @@
+---
+minutos: 10
+cabecera: 'Promesas y `async`'
+pregunta: 'Pides tres cosas a la vez, una falla y pierdes las tres. ¿Era obligatorio?'
+resumen: Qué tipos dan las promesas, cómo combinar varias, qué pasa con los errores y los await olvidados.
+ejercicios:
+  - id: tipos
+    tipo: compilador
+    enunciado: '¿Qué tipo tiene cada uno?'
+    codigo: |-
+      const pide = async (n: number) => n * 2;
+
+      const sin = pide(2);
+      const con = await pide(2);
+      const varias = await Promise.all([pide(1), 'sol']);
+    preguntas:
+      - { nombre: sin, vez: 1, opciones: ['number', 'Promise<number>', 'any'] }
+      - { nombre: con, vez: 1, opciones: ['number', 'Promise<number>', 'unknown'] }
+      - { nombre: varias, vez: 1, opciones: ['(string | number)[]', '[number, string]', 'any[]'] }
+    bien: '`Promise.all` recuerda qué hay en cada sitio.'
+    mal: '¿Lleva `await`?'
+  - id: rechazo
+    tipo: opciones
+    enunciado: '¿Dónde dice `Promise<Usuario>` con qué error puede fallar?'
+    opciones: ['En un segundo parámetro', 'En ningún sitio', 'En `catch`']
+    correcta: 1
+    bien: 'El tipo solo habla de cuando sale bien. En `catch` es `unknown`.'
+    mal: '`Promise` tiene un solo parámetro de tipo.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Escribe `todas`: espera a todas y devuelve solo los valores de las que salieron bien, sin fallar nunca.'
+    inicio: |-
+      async function todas(promesas) {
+        return Promise.all(promesas);
+      }
+    solucion: |-
+      async function todas<T>(promesas: Promise<T>[]): Promise<T[]> {
+        const rs = await Promise.allSettled(promesas);
+        return rs.filter((r) => r.status === 'fulfilled').map((r) => r.value);
+      }
+    prueba: |-
+      const rs: number[] = await todas([Promise.resolve(1), Promise.reject<number>(new Error('no')), Promise.resolve(3)]);
+      console.log(rs);
+    salida: '[ 1, 3 ]'
+    pistas:
+      - 'Hazla genérica: `<T>(promesas: Promise<T>[]): Promise<T[]>`.'
+      - '`Promise.allSettled` no falla: da un resultado por cada una.'
+      - 'Filtra por `status === ''fulfilled''` y quédate con `value`.'
+    bien: 'TypeScript entendió el `filter` él solo: el tipo se estrecha.'
+    mal: 'Una promesa falla, y las demás tienen que salir igual.'
+---
+
+## Míralo
+
+Un `await` que falta. Lo ve el compilador:
+
+<Codigo espera={[2801]} codigo={`async function haySitio() {\n  return false;\n}\n\nif (haySitio()) {\n  console.log('Adelante'); // siempre\n}`} />
+
+Una promesa es un objeto, y un objeto siempre es verdadero.
+
+## Pruébalo
+
+<Editor archivo="varias.ts" codigo={`const pedir = async (nombre: string, falla = false) => {\n  if (falla) throw new Error('No llega ' + nombre);\n  return { nombre };\n};\n\nconst rs = await Promise.allSettled([\n  pedir('fotos'),\n  pedir('notas', true),\n  pedir('avisos'),\n]);\n\nfor (const r of rs) {\n  if (r.status === 'fulfilled') console.log('✓', r.value.nombre);\n  else console.log('✗', r.reason instanceof Error ? r.reason.message : r.reason);\n}`} />
+
+Cambia `allSettled` por `all` y mira qué error da el compilador en el bucle.
+
+## La idea
+
+### Los tipos
+
+- Una función `async` que devuelve un `T` es de tipo `Promise<T>`. Siempre.
+- `await` quita la promesa. Si hay varias, una dentro de otra, las quita todas.
+- `Awaited<T>` es lo mismo, para tipos.
+
+### Varias a la vez
+
+| | Termina | Da |
+|---|---|---|
+| `Promise.all` | Con todas, o con el primer fallo | Una tupla con los valores |
+| `Promise.allSettled` | Con todas. **Nunca falla** | Un resultado por cada una |
+| `Promise.race` | Con la primera, bien o mal | Una unión |
+| `Promise.any` | Con la primera **que salga bien** | Una unión |
+
+El resultado de `allSettled` es una unión con etiqueta, de las de la sección 6: mira `status` antes de leer.
+
+### Una detrás de otra, sin querer
+
+<Prueba titulo="¿Cuánto tarda?" opciones={[
+  { v: 'En fila', codigo: `const pide = async (n: number) => n;\n\nconst a = await pide(1);\nconst b = await pide(2);\nconsole.log(a + b);`, dice: 'La segunda no empieza hasta que acaba la primera. Si no dependen una de otra, es tiempo perdido.' },
+  { v: 'A la vez', codigo: `const pide = async (n: number) => n;\n\nconst [a, b] = await Promise.all([pide(1), pide(2)]);\nconsole.log(a + b);`, dice: 'Las dos salen juntas. Y los tipos de `a` y `b` se conservan.' },
+]} />
+
+### Los errores no están en el tipo
+
+`Promise<Usuario>` no dice que puede fallar. En `catch`, el error es `unknown`: compruébalo con `instanceof`. Si quieres que se vea en el tipo, devuelve un resultado, como en la sección 12.
+
+### El `await` que nadie espera
+
+`guardar();`, sin `await`, compila. Si falla, el error se pierde. TypeScript solo avisa cuando usas la promesa en una condición. Del resto se encarga un linter, con la regla `no-floating-promises`.
+
+Y cuidado con `forEach`: no espera a nadie.
+
+<Codigo codigo={`const guardar = async (n: number) => console.log('Guardado', n);\n\n// Compila, y sigue sin esperar\n[1, 2].forEach(async (n) => {\n  await guardar(n);\n});\n\n// Este sí espera\nfor (const n of [1, 2]) await guardar(n);`} />
+
+### Cancelar
+
+Casi todo lo que tarda acepta una señal. `AbortSignal.timeout(5000)` corta a los cinco segundos:
+
+```ts
+const r = await fetch('/libros', { signal: AbortSignal.timeout(5000) });
+```
+
+## El código
+
+Un tiempo límite para cualquier promesa. El tipo de lo que esperas no se pierde:
+
+<Editor archivo="limite.ts" codigo={`function conLimite<T>(promesa: Promise<T>, ms: number): Promise<T> {\n  const { promise, reject } = Promise.withResolvers<never>();\n  const reloj = setTimeout(() => reject(new Error('Tardó demasiado')), ms);\n  return Promise.race([promesa, promise]).finally(() => clearTimeout(reloj));\n}\n\nconst lento = new Promise<string>((listo) => setTimeout(() => listo('Hola'), 60));\n\ntry {\n  console.log((await conLimite(lento, 10)).toUpperCase());\n} catch (error) {\n  console.log(error instanceof Error ? error.message : error);\n}\nconsole.log((await conLimite(lento, 500)).toUpperCase());`} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[1064]} codigo={`async function edad(): number {\n  return 30;\n}`}>
+  <p>Aunque escribas <code>return 30</code>, una función <code>async</code> da una promesa. El tipo es <code>Promise&lt;number&gt;</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+No. `Promise.all` se rinde con el primer fallo. `Promise.allSettled` espera a las tres y te dice cómo fue cada una. El tipo te obliga a mirar `status`.
+
+<Resumen>
+
+## En resumen
+
+- `async` da siempre una `Promise`.
+- `Promise.all` guarda el tipo de cada una.
+- `allSettled` no falla nunca.
+- El error no aparece en el tipo.
+
+<Esquema slot="dibujo" pares={[['`all`', 'Todas o ninguna'], ['`allSettled`', 'Cada una con su final'], ['`any`', 'La primera buena']]} />
+
+</Resumen>

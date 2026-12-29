@@ -1,0 +1,152 @@
+---
+minutos: 11
+cabecera: 'Más allá de `strict`'
+pregunta: '`strict` está encendido y `lista[0]` sigue rompiendo el programa. ¿Qué más se puede pedir?'
+resumen: Las opciones que strict no enciende, qué fallo evita cada una y cuáles merece la pena activar.
+ejercicios:
+  - id: indice
+    tipo: opciones
+    enunciado: 'Con `noUncheckedIndexedAccess`, ¿qué tipo tiene `precios[0]` si `precios` es `number[]`?'
+    opciones: ['`number`', '`number | undefined`', '`unknown`']
+    correcta: 1
+    bien: 'Puede que la lista esté vacía.'
+    mal: '¿Y si no hay nada en esa posición?'
+  - id: compila
+    tipo: compila
+    enunciado: 'La lista puede estar vacía. Escríbelo como si `noUncheckedIndexedAccess` estuviera encendido: sin nota, devuelve `Sin notas`.'
+    inicio: |-
+      function ultima(notas: number[]): string {
+        const n: number | undefined = notas[notas.length - 1];
+        return n.toFixed(1);
+      }
+    solucion: |-
+      function ultima(notas: number[]): string {
+        const n: number | undefined = notas[notas.length - 1];
+        return n === undefined ? 'Sin notas' : n.toFixed(1);
+      }
+    prueba: 'console.log(ultima([7, 9]), ultima([0]), ultima([]));'
+    salida: '9.0 0.0 Sin notas'
+    pistas:
+      - 'Hay que comprobar `n` antes de usarla.'
+      - 'Cuidado: un `0` es una nota. Compara con `undefined`.'
+    bien: 'Y el cero no se perdió por el camino.'
+    mal: '¿Qué sale con la lista `[0]`?'
+  - id: linter
+    tipo: opciones
+    enunciado: '`noUnusedLocals` está encendido y estás a medio escribir. ¿Qué molesta?'
+    opciones: ['Que no compila por una variable que aún no usas', 'Que va más lento', 'Nada']
+    correcta: 0
+    bien: 'Por eso muchos equipos dejan ese aviso para el linter, que no detiene nada.'
+    mal: 'Es un **error**, no un aviso.'
+---
+
+export const JSON1 = (o) => `{\n  "compilerOptions": {\n    "noEmit": true,\n    "${o}": true\n  }\n}`;
+export const EDITOR = `const precios: Record<string, number> = { taza: 8, libro: 15 };
+
+function total(cesta: string[]): number {
+  let suma = 0;
+  for (const nombre of cesta) {
+    const precio: number | undefined = precios[nombre];
+    if (precio === undefined) throw new Error('No vendemos ' + nombre);
+    suma += precio;
+  }
+  return suma;
+}
+
+console.log(total(['taza', 'libro']));
+try {
+  total(['tasa']);
+} catch (error) {
+  console.log(error instanceof Error ? error.message : error);
+}`;
+
+## Míralo
+
+`strict` está encendido. No hay errores:
+
+<Codigo codigo={`const precios: Record<string, number> = { taza: 8 };\n\nconst total = precios['tasa'] * 2;\nconsole.log(total.toFixed(2)); // NaN`} />
+
+«tasa» no existe. TypeScript cree que cualquier clave tiene un número.
+
+## Pruébalo
+
+Cada una de estas opciones está **apagada** aunque pongas `strict`. Enciéndela y mira qué atrapa.
+
+<Proyecto titulo="Lo que strict no mira" casos={[
+  { v: 'Índices', archivos: { 'app.ts': "const precios: Record<string, number> = { taza: 8 };\nconst lista = ['a'];\n\nprecios['tasa'].toFixed(2);\nlista[3].trim();\n\nexport {};", 'tsconfig.json': JSON1('noUncheckedIndexedAccess') }, espera: [2532, 2532], dice: '`noUncheckedIndexedAccess`: leer con corchetes puede dar `undefined`. **La más valiosa de la lista.**' },
+  { v: 'Opcionales', archivos: { 'app.ts': "interface Ajustes { tema?: string }\n\nexport const a: Ajustes = { tema: undefined };", 'tsconfig.json': JSON1('exactOptionalPropertyTypes') }, espera: [2375], dice: '`exactOptionalPropertyTypes`: «puede faltar» no es «puede ser `undefined`».' },
+  { v: 'Retornos', archivos: { 'app.ts': "export function signo(n: number) {\n  if (n > 0) return '+';\n  if (n < 0) return '-';\n}", 'tsconfig.json': JSON1('noImplicitReturns') }, espera: [7030], dice: '`noImplicitReturns`: con el cero no devuelve nada. ¿Era eso lo que querías?' },
+  { v: 'switch', archivos: { 'app.ts': "export function paso(estado: string) {\n  switch (estado) {\n    case 'nuevo':\n      console.log('Cobrar');\n    case 'pagado':\n      console.log('Enviar');\n  }\n}", 'tsconfig.json': JSON1('noFallthroughCasesInSwitch') }, espera: [7029], dice: '`noFallthroughCasesInSwitch`: falta un `break`, y un pedido nuevo se cobra y se envía.' },
+  { v: 'override', archivos: { 'app.ts': "class Base {\n  guardar() {}\n}\nexport class Ficha extends Base {\n  guardar() {}\n}", 'tsconfig.json': JSON1('noImplicitOverride') }, espera: [4114], dice: '`noImplicitOverride`: obliga a escribir `override`. Si la base cambia el nombre, te enteras.' },
+]} />
+
+## La idea
+
+`strict` se queda en lo que casi nadie discute. Lo demás está suelto, porque pide más trabajo o es cuestión de gustos.
+
+### Las que conviene encender
+
+| Opción | Evita |
+|---|---|
+| `noUncheckedIndexedAccess` | Leer lo que no está |
+| `noImplicitOverride` | Sobrescribir sin querer |
+| `noFallthroughCasesInSwitch` | Un `break` olvidado |
+| `noImplicitReturns` | Un camino sin `return` |
+
+En un proyecto nuevo, ponlas desde el primer día. Las tres últimas apenas molestan.
+
+### `noUncheckedIndexedAccess` se nota
+
+Aparece en cada `lista[i]`. A cambio, atrapa el fallo más común que `strict` deja pasar. Y muchas veces te empuja a algo mejor: `for…of` en lugar de un índice, `.at(-1)` o desestructurar.
+
+Un bucle con `for…of` no se ve afectado: ahí el elemento existe seguro.
+
+### `exactOptionalPropertyTypes`
+
+Muy precisa, y con algunas librerías da guerra. Pruébala en un proyecto nuevo y decide.
+
+### Las que quizá no van aquí
+
+- `noUnusedLocals` y `noUnusedParameters` son **errores**. Mientras escribes, estorban. Un linter avisa de lo mismo sin detenerte.
+- `noPropertyAccessFromIndexSignature` te obliga a escribir `precios['taza']`. Es cuestión de estilo.
+
+## El código
+
+Esta función ya trata el caso que falta. Es lo que `noUncheckedIndexedAccess` te habría pedido.
+
+<Editor archivo="total.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo opciones={{ noUncheckedIndexedAccess: true }} espera={[18048]} codigo={`const nombres = ['Ana', 'Luis'];\n\nfor (let i = 0; i < nombres.length; i++) {\n  const nombre = nombres[i];\n  console.log(nombre.toUpperCase());\n}`}>
+  <p>Tú sabes que <code>i</code> nunca se sale. El compilador no hace esa cuenta. Escribe <code>for (const nombre of nombres)</code>: más corto, y sin dudas.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+`noUncheckedIndexedAccess`, para empezar. Después, tres baratas:
+
+```json
+{
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitReturns": true
+  }
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- `strict` no lo enciende todo.
+- `noUncheckedIndexedAccess` es la que más fallos evita.
+- Lo que no se usa, mejor en el linter.
+- En un proyecto nuevo, enciéndelas el primer día.
+
+<Esquema slot="dibujo" cajas={['Todo lo que se puede exigir', '`strict`', 'Sin `strict`']} />
+
+</Resumen>

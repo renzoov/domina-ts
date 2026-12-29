@@ -1,0 +1,81 @@
+---
+minutos: 15
+cabecera: 'Reto: archivos `.d.ts`'
+pregunta: 'Te dan una librería sin tipos y un minuto de documentación. ¿Dibujas el plano?'
+resumen: Reto de la sección 16. Lee, corrige y escribe archivos de declaraciones.
+ejercicios:
+  - { id: nada, tipo: opciones, enunciado: 'Una librería funciona, y sale «Could not find a declaration file». ¿Qué pruebas primero?', opciones: ['`declare module` con `any`', 'Instalar `@types/…`', 'Cambiar de librería'], correcta: 1, bien: 'Y si no existe, los escribes tú.', mal: 'Puede que ya estén hechos.' }
+  - id: donde
+    tipo: opciones
+    enunciado: 'Este `globales.d.ts` no hace efecto. ¿Qué le falta?'
+    texto: |-
+      import type { Tema } from './tema';
+
+      interface Window {
+        tema: Tema;
+      }
+    opciones: ['Un `export`', '`declare global { … }` alrededor', 'Llamarse `window.d.ts`']
+    correcta: 1
+    bien: 'El `import` lo hizo módulo.'
+    mal: '¿Es un script o un módulo?'
+  - { id: tapa, tipo: opciones, enunciado: 'Amplías `servidor` y desaparece todo lo que exportaba. ¿Qué olvidaste?', opciones: ['`import ''servidor'';`', '`declare`', '`export default`'], correcta: 0, bien: 'Sin él, reemplazas en vez de añadir.', mal: 'El archivo tiene que ser un módulo.' }
+  - { id: cual, tipo: opciones, enunciado: 'El `.d.ts` dice que devuelve un `string` y devuelve un número. ¿Qué dice `tsc`?', opciones: ['Que el plano está mal', 'Nada: le cree'], correcta: 1, bien: 'Por eso conviene una prueba que ejecute la librería.', mal: 'TypeScript no abre el edificio.' }
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Lee el plano. ¿Qué tipo tiene cada resultado?'
+    codigo: |-
+      declare function leer(clave: string): string | null;
+      declare function leer(clave: string, siFalta: string): string;
+      declare const cache: { readonly tamano: number; vaciar(): void };
+
+      const a = leer('tema');
+      const b = leer('tema', 'oscuro');
+      const c = cache.vaciar();
+    preguntas:
+      - { nombre: a, vez: 1, opciones: ['string', 'string | null', 'any'] }
+      - { nombre: b, vez: 1, opciones: ['string', 'string | null', 'undefined'] }
+      - { nombre: c, vez: 1, opciones: ['number', 'void', 'undefined'] }
+    bien: 'Dos formas de llamarla, dos resultados.'
+    mal: '¿Cuántos argumentos lleva cada llamada?'
+  - id: plano
+    tipo: tipos
+    enunciado: 'La documentación dice: «`crear(nombre, opciones)`. `opciones` puede faltar y lleva `color`, que es `rojo` o `azul`. Devuelve un objeto con `id`, un número que no se puede cambiar, y `borrar()`, que no devuelve nada». Escribe `Crear`.'
+    inicio: 'type Crear = (...datos: any) => any;'
+    solucion: |-
+      type Crear = (
+        nombre: string,
+        opciones?: { color: 'rojo' | 'azul' },
+      ) => { readonly id: number; borrar: () => void };
+    pruebas:
+      - { si: 'Parameters<Crear>[0]', da: 'string' }
+      - { si: 'NonNullable<Parameters<Crear>[1]>[''color'']', da: '''rojo'' | ''azul''' }
+      - { si: '[] extends Parameters<Crear> ? 1 : [string] extends Parameters<Crear> ? 2 : 3', da: '2' }
+      - { si: 'ReturnType<Crear>', da: '{ readonly id: number; borrar: () => void }' }
+    pistas:
+      - 'Empieza por la forma: `(nombre: string, opciones?: …) => …`.'
+      - '`color` es una unión de dos textos.'
+      - 'Lo que no se puede cambiar lleva `readonly`. Escribe `borrar` como propiedad: `borrar: () => void`.'
+    bien: 'De una frase a un plano. Eso es escribir tipos para otros.'
+    mal: 'Vuelve a leer la frase, trozo a trozo.'
+---
+
+## Cómo va este Reto
+
+Cuatro situaciones que te vas a encontrar, un plano para leer y otro para escribir, a partir de una frase de documentación.
+
+## Lo que ya sabes
+
+- Leer un `.d.ts` y saber cómo se usa lo que describe.
+- Encontrar los tipos de una librería, o escribirlos.
+- Ampliar lo que no es tuyo sin romperlo.
+- Crear los de tu propio código.
+
+<Resumen>
+
+## Lo que viene
+
+Un plano puede mentir. Y nada miente más que los datos que vienen de fuera: una respuesta de un servidor, un formulario, un archivo. La sección 17 los para en la puerta.
+
+<Esquema slot="dibujo" camino={['Leer', 'Buscar', 'Escribir', 'Ampliar', 'Generar']} />
+
+</Resumen>

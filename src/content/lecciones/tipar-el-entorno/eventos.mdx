@@ -1,0 +1,132 @@
+---
+minutos: 9
+pregunta: '`e.target.value` funciona en JavaScript desde siempre. ¿Por qué TypeScript no te deja?'
+resumen: Qué tipo tiene cada evento, en qué se diferencian target y currentTarget, y cómo crear eventos propios.
+ejercicios:
+  - id: cual
+    tipo: opciones
+    enunciado: 'Un botón contiene un icono. Pulsas el icono. ¿Qué es `e.target`?'
+    opciones: ['El botón', 'El icono', 'La página']
+    correcta: 1
+    bien: 'Es donde empezó. El botón es `currentTarget`.'
+    mal: '¿Dónde cayó el clic exactamente?'
+  - id: detective
+    tipo: detective
+    enunciado: 'Se pulsa el icono de un botón. ¿Qué línea falla?'
+    codigo: |-
+      class Pieza { constructor(readonly padre?: Pieza, readonly datos?: { id: string }) {} }
+      const boton = new Pieza(undefined, { id: 'borrar' });
+      const icono = new Pieza(boton);
+      const pulsado = icono;
+      const id = pulsado.datos!.id;
+      console.log(id);
+    linea: 5
+    salida: "TypeError: Cannot read properties of undefined (reading 'id')"
+    bien: 'El `!` tapó la pregunta. En la página, lo mismo pasa con `e.target` y un icono.'
+    mal: '¿Quién tiene los datos, el icono o el botón?'
+  - id: propio
+    tipo: opciones
+    enunciado: '¿Dónde va el dato en un `CustomEvent`?'
+    opciones: ['En `data`', 'En `detail`', 'En `value`']
+    correcta: 1
+    bien: '`CustomEvent<T>`: el tipo de `detail` es `T`.'
+    mal: 'Lo dice su tipo: `CustomEvent<T>` tiene una propiedad con ese `T`.'
+---
+
+## Míralo
+
+<Codigo espera={[18047, 2339]} codigo={`const campo = document.querySelector('input');\n\ncampo?.addEventListener('input', (e) => {\n  console.log(e.target.value);\n});`} />
+
+`e` está bien tipado, y no has escrito nada: el nombre `'input'` basta. Lo que no se sabe es **quién** es `target`.
+
+## Pruébalo
+
+<Prueba titulo="Cuatro formas de leer el campo" opciones={[
+  { v: 'as', codigo: `const campo = document.querySelector('input')!;\n\ncampo.addEventListener('input', (e) => {\n  console.log((e.target as HTMLInputElement).value);\n});`, dice: 'Lo que verás en casi todas partes. Funciona, y no comprueba nada.' },
+  { v: 'La variable', codigo: `const campo = document.querySelector('input')!;\n\ncampo.addEventListener('input', () => {\n  console.log(campo.value);\n});`, dice: '**La más simple.** Ya tienes el elemento: no hace falta preguntárselo al evento.' },
+  { v: 'instanceof', codigo: `document.addEventListener('input', (e) => {\n  if (e.target instanceof HTMLInputElement) {\n    console.log(e.target.name, e.target.value);\n  }\n});`, dice: 'Un solo oyente para todos los campos. Aquí sí hay que mirar quién es.' },
+  { v: 'closest', codigo: `document.addEventListener('click', (e) => {\n  if (!(e.target instanceof Element)) return;\n  const boton = e.target.closest('button');\n  if (boton) console.log(boton.dataset.id);\n});`, dice: 'El clic puede caer en un icono de dentro. `closest` sube hasta el botón.' },
+]} />
+
+## La idea
+
+### `target` y `currentTarget`
+
+- **`target`**: donde **empezó** el evento. Puede ser cualquier cosa de dentro.
+- **`currentTarget`**: donde **escuchas**.
+
+Un evento sube por el árbol, así que `target` puede ser de cualquier clase. De ahí `EventTarget | null`.
+
+Con `addEventListener`, TypeScript tampoco concreta `currentTarget`. Por eso lo mejor es usar tu variable.
+
+### El nombre decide el tipo
+
+| Nombre | `e` es |
+|---|---|
+| `'click'` | `PointerEvent` |
+| `'keydown'` | `KeyboardEvent` |
+| `'input'` | `InputEvent` |
+| `'submit'` | `SubmitEvent` |
+| Uno que no conoce | `Event` |
+
+Sale de una tabla, `HTMLElementEventMap`: una interfaz con un nombre y un tipo por línea. Es el truco del `keyof` de la sección 8.
+
+### Funciones sueltas
+
+Si sacas la función fuera, pierde el contexto y hay que escribir el tipo:
+
+```ts
+function alPulsar(e: KeyboardEvent) {
+  if (e.key === 'Enter') console.log('Enviar');
+}
+document.addEventListener('keydown', alPulsar);
+```
+
+### Eventos tuyos
+
+`CustomEvent<T>` lleva un dato en `detail`. Para que `addEventListener` lo conozca, amplía la tabla:
+
+<Codigo codigo={`declare global {\n  interface DocumentEventMap {\n    compra: CustomEvent<{ total: number }>;\n  }\n}\n\ndocument.addEventListener('compra', (e) => {\n  console.log(e.detail.total.toFixed(2));\n});\n\ndocument.dispatchEvent(new CustomEvent('compra', { detail: { total: 12 } }));\n\nexport {};`} />
+
+La fusión de interfaces de la sección 16, en acción. Ojo: `dispatchEvent` no comprueba que `detail` sea lo que dice la tabla.
+
+### Dejar de escuchar
+
+Con una señal te ahorras guardar cada función:
+
+```ts
+const control = new AbortController();
+addEventListener('resize', () => console.log(innerWidth), { signal: control.signal });
+control.abort();
+```
+
+## El código
+
+Un emisor propio con la misma idea: una tabla de nombres y tipos.
+
+<Editor archivo="emisor.ts" codigo={`interface Eventos {\n  compra: { total: number };\n  salida: { motivo: string };\n}\n\nconst oyentes: { [K in keyof Eventos]: ((dato: Eventos[K]) => void)[] } = {\n  compra: [],\n  salida: [],\n};\n\nfunction escuchar<K extends keyof Eventos>(nombre: K, f: (dato: Eventos[K]) => void) {\n  oyentes[nombre].push(f);\n}\nfunction emitir<K extends keyof Eventos>(nombre: K, dato: Eventos[K]) {\n  oyentes[nombre].forEach((f) => f(dato));\n}\n\nescuchar('compra', (d) => console.log('Total:', d.total.toFixed(2)));\nemitir('compra', { total: 12 });`} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2339]} codigo={`document.addEventListener('compra', (e) => {\n  console.log(e.detail);\n});`}>
+  <p><code>'compra'</code> no está en la tabla, así que <code>e</code> es un <code>Event</code> corriente. Añádelo a <code>DocumentEventMap</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Porque `target` puede no ser el campo: es donde empezó el evento. En un `<input>` siempre coincide, pero el compilador no puede suponerlo.
+
+Usa la variable que ya tienes. Si no la tienes, `instanceof`.
+
+<Resumen>
+
+## En resumen
+
+- El nombre del evento decide el tipo de `e`.
+- `target` es donde empezó; `currentTarget`, donde escuchas.
+- Si tienes el elemento en una variable, úsala.
+- Los tuyos se añaden a la tabla de eventos.
+
+<Esquema slot="dibujo" dos={[['`target`', 'Donde empezó'], ['`currentTarget`', 'Donde escuchas']]} />
+
+</Resumen>

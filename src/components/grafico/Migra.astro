@@ -1,0 +1,40 @@
+---
+// Un proyecto que pasa de JavaScript a TypeScript archivo por archivo. En cada etapa se compila de verdad y se cuentan los errores de cada archivo.
+import { enLinea, escapar, pinta, pintaJson } from '../../util/pinta';
+import { proyecto, subraya } from '../../util/proyecto';
+interface Props { titulo: string; etapas: { v: string; config: string; archivos: Record<string, string>; espera?: number[]; /** Archivo que se abre */ abre: string; dice: string }[] }
+const { titulo, etapas } = Astro.props;
+const color = (f: string, t: string, e: any[]) => (/\.json$/.test(f) ? pintaJson(t) : /\.[jt]s$/.test(f) ? pinta(t, { errores: e }) : escapar(t));
+const vs = await Promise.all(etapas.map(async (e) => {
+  const fs: Record<string, string> = { ...e.archivos, 'tsconfig.json': e.config }, { salida } = await proyecto({ archivos: fs }, e.espera ?? [], `Migra «${e.v}»`);
+  const hojas = Object.entries(fs).map(([f, t]) => { const mal = subraya(salida, f, t); return { f, ts: /\.ts$/.test(f), js: /\.js$/.test(f), n: mal.length, h: color(f, t, mal) }; });
+  const codigo = hojas.filter((h) => h.ts || h.js), hechos = codigo.filter((h) => h.ts).length;
+  if (!hojas.some((h) => h.f === e.abre)) throw new Error(`Migra «${e.v}»: no hay ${e.abre}`);
+  return { ...e, hojas, hechos, total: codigo.length, errores: hojas.reduce((a, h) => a + h.n, 0) };
+}));
+---
+<div class="panel" data-migra>
+  <div class="cab"><b set:html={enLinea(titulo)} /><span data-cual></span></div>
+  {vs.map((e, i) => <div data-caso hidden={i > 0}>
+    <div class="mig-b" role="img" aria-label={`${e.hechos} de ${e.total} archivos en TypeScript`}><i style={`width:${(e.hechos / e.total) * 100}%`}></i></div>
+    <p class="mig-r"><b>{e.v}</b><span>{e.hechos} de {e.total} en TypeScript</span><span class={e.errores ? 'no' : 'ok'}>{e.errores === 0 ? 'Sin errores' : e.errores === 1 ? '1 error' : `${e.errores} errores`}</span></p>
+    <div class="mig-f" role="group" aria-label="Archivos">{e.hojas.map((h) => <button type="button" class:list={{ ts: h.ts, js: h.js, mal: h.n > 0 }} aria-pressed={h.f === e.abre ? 'true' : 'false'}><b aria-hidden="true">{h.ts ? 'TS' : h.js ? 'JS' : '{}'}</b>{h.f}{h.n > 0 && <small>{h.n}</small>}</button>)}</div>
+    {e.hojas.map((h) => <pre class="cod" tabindex="0" data-hoja hidden={h.f !== e.abre}><code set:html={h.h} /></pre>)}
+    <p class="di" set:html={enLinea(e.dice)} />
+  </div>)}
+  <div class="bts"><button type="button" class="bt d" data-m>Anterior</button><button type="button" class="bt" data-m>Siguiente</button><button type="button" class="bt d" data-m>Reproducir</button></div>
+</div>
+<script>
+  import { marca, pasos, todos } from '../../guiones/comun';
+  todos('[data-migra]').forEach((c) => {
+    const hs = todos('[data-caso]', c);
+    pasos(c, hs.length, (n) => hs.forEach((h, k) => { h.hidden = k !== n; }), { cada: 5000 });
+    hs.forEach((h) => { const fs = todos('.mig-f button', h), ps = todos('[data-hoja]', h); fs.forEach((b, i) => { b.onclick = () => { marca(fs, i); ps.forEach((p, k) => { p.hidden = k !== i; }); }; }); });
+  });
+</script>
+<style is:global>
+  .mig-b{height:14px;background:#f7df1e;border-top:1px solid var(--borde)}.mig-b i{display:block;height:100%;background:#3178c6;border-right:4px solid #0a0b1e}.mig-b i[style="width:0%"]{border:0}
+  .mig-r{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0;padding:12px 18px;align-items:baseline}.mig-r span{font-size:15px;color:var(--texto2)}.mig-r .ok{color:var(--ok)}.mig-r .no{color:var(--no)}
+  .mig-f{display:flex;flex-wrap:wrap;gap:8px;padding:0 18px 14px}.mig-f button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 6px;border:2px solid var(--borde);border-radius:12px;background:none;color:var(--texto2);font:600 14.5px var(--fm);cursor:pointer}.mig-f button[aria-pressed=true]{border-color:var(--a2);color:var(--texto)}.mig-f b{display:grid;place-items:center;min-width:32px;height:30px;border-radius:7px;background:var(--borde);color:var(--texto);font-size:13.5px}.mig-f .js b{background:#f7df1e;color:#0a0b1e}.mig-f .ts b{background:#3178c6;color:#fff}.mig-f small{display:grid;place-items:center;min-width:22px;height:22px;border-radius:11px;background:var(--no);color:#0a0b1e;font:800 13px var(--ft,inherit)}
+  [data-migra] [data-hoja]{margin:0;border-top:1px solid var(--borde)}
+</style>

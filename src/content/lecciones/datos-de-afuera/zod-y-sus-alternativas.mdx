@@ -1,0 +1,135 @@
+---
+minutos: 11
+cabecera: 'Zod, y sus alternativas'
+pregunta: 'Todo el mundo usa Zod. ¿Qué te da que no tengas ya, y qué te cuesta?'
+resumen: Cómo describir datos con Zod 4, leer sus errores, convertir por el camino y cuándo elegir otra librería.
+ejercicios:
+  - id: safe
+    tipo: opciones
+    enunciado: '¿Qué hace `safeParse` si el dato está mal?'
+    opciones: ['Lanza un error', 'Devuelve `{ success: false, error }`', 'Devuelve `null`']
+    correcta: 1
+    bien: 'Y es una unión con etiqueta: hay que mirar `success` antes de leer.'
+    mal: '`parse` lanza. Este es el otro.'
+  - id: sobra
+    tipo: opciones
+    enunciado: '`z.object({ a: z.string() })` recibe `{ a: ''x'', b: 1 }`. ¿Qué sale?'
+    opciones: ['Un error', '`{ a: ''x'' }`', '`{ a: ''x'', b: 1 }`']
+    correcta: 1
+    bien: 'Quita lo que no conoce. Para que sea un error, `z.strictObject`.'
+    mal: 'No protesta, pero tampoco lo deja pasar.'
+  - id: opcional
+    tipo: opciones
+    enunciado: '`apodo: z.string().optional()`. ¿Qué tipo tiene `apodo`?'
+    opciones: ['`string | null`', '`string | undefined`, y puede faltar', '`string`']
+    correcta: 1
+    bien: 'Para aceptar `null` está `.nullable()`. Los servidores suelen mandar `null`.'
+    mal: '`null` y «no está» son cosas distintas.'
+---
+
+export const CTL = `import * as z from 'zod';
+
+const Usuario = z.object({
+  nombre: z.string().min(1),
+  edad: z.number().int().optional(),
+  rol: z.enum(['admin', 'lector']),
+});
+type Usuario = z.infer<typeof Usuario>;
+
+export function control(dato: unknown): { ok: true; valor: Usuario } | { ok: false; error: string } {
+  const r = Usuario.safeParse(dato);
+  return r.success ? { ok: true, valor: r.data } : { ok: false, error: z.prettifyError(r.error) };
+}`;
+export const BASE = { 'package.json': '{ "type": "module" }', 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "nodenext",\n    "noEmit": true\n  }\n}' };
+
+## Míralo
+
+Un control hecho con Zod. Ábrelo, y manda paquetes:
+
+<Frontera titulo="La puerta, con Zod" tipo="Usuario" enlaza={['zod']} control={CTL} paquetes={[
+  { v: 'Correcto', json: '{\n  "nombre": "Ana",\n  "rol": "admin"\n}', entra: true, dice: '`edad` puede faltar, y falta.' },
+  { v: 'Tres fallos', json: '{\n  "nombre": "",\n  "edad": "30",\n  "rol": "jefe"\n}', entra: false, dice: 'Los encuentra todos, y dice dónde está cada uno. Estos mensajes son los suyos, sin tocar.' },
+  { v: 'Sobra algo', json: '{\n  "nombre": "Ana",\n  "rol": "lector",\n  "esAdmin": true\n}', entra: true, dice: '`esAdmin` no estaba en el esquema. No entra.' },
+]} />
+
+## Pruébalo
+
+<Proyecto titulo="Leer sin sustos" oculta={['package.json', 'tsconfig.json']} enlaza={['zod']} archivos={BASE} casos={[
+  { v: 'parse', corre: 'app.ts', archivos: { 'app.ts': "import * as z from 'zod';\n\nconst Precio = z.number().positive();\n\ntry {\n  Precio.parse(-3);\n} catch (error) {\n  console.log(error instanceof z.ZodError);\n}" }, abre: 'app.ts', dice: 'Devuelve el dato, o lanza un error. Va bien donde no tiene sentido seguir.' },
+  { v: 'safeParse', corre: 'app.ts', archivos: { 'app.ts': "import * as z from 'zod';\n\nconst Precio = z.number().positive();\nconst r = Precio.safeParse(-3);\n\nif (r.success) {\n  console.log(r.data.toFixed(2));\n} else {\n  console.log(z.prettifyError(r.error));\n}" }, abre: 'app.ts', dice: 'Devuelve un resultado. Va bien cuando fallar es normal: un formulario, por ejemplo.' },
+  { v: 'Sin mirar', espera: [18048], archivos: { 'app.ts': "import * as z from 'zod';\n\nconst r = z.number().safeParse(-3);\n\nconsole.log(r.data.toFixed(2));" }, dice: 'Si no miras `success`, TypeScript no te deja leer `data`.' },
+]} />
+
+## La idea
+
+Zod hace lo que has escrito en las dos lecciones anteriores, con todos los casos ya pensados:
+
+| Quieres | Escribes |
+|---|---|
+| Un texto, un número | `z.string()`, `z.number()` |
+| Un correo, una dirección | `z.email()`, `z.url()` |
+| Uno de varios | `z.enum(['a', 'b'])` |
+| Una lista | `z.array(…)` |
+| Que pueda faltar | `.optional()` |
+| Que pueda ser `null` | `.nullable()` |
+| Una unión con etiqueta | `z.discriminatedUnion('tipo', […])` |
+| Una regla tuya | `.refine((x) => …)` |
+
+Son de Zod 4. En guías antiguas verás `z.string().email()`: sigue funcionando, pero ya no es la forma recomendada.
+
+### El tipo sale solo
+
+`z.infer<typeof Usuario>`. Es costumbre llamarlos igual, el esquema y el tipo: uno es un valor y el otro no, así que conviven.
+
+### Convertir por el camino
+
+<Proyecto titulo="Entra una cosa, sale otra" oculta={['package.json', 'tsconfig.json']} enlaza={['zod']} archivos={{ ...BASE, 'app.ts': "import * as z from 'zod';\n\nconst Reserva = z.object({\n  personas: z.coerce.number().int(),\n  dia: z.iso.date().transform((d) => new Date(d)),\n});\n\ntype Entra = z.input<typeof Reserva>;\ntype Sale = z.output<typeof Reserva>;\n\nconst r: Sale = Reserva.parse({ personas: '4', dia: '2026-05-01' });\nconsole.log(r.personas + 1, r.dia.getUTCFullYear());" }} corre="app.ts" abre="app.ts" dice="`z.input` y `z.output` son los dos tipos de la lección anterior. `z.infer` es el de salida." />
+
+### Lo que cuesta
+
+- **Peso.** En una página, cada kilobyte cuenta. `zod/mini` es una versión con funciones sueltas que ocupa bastante menos.
+- **Una dependencia** en el centro de tu programa. Déjala en la frontera, y dentro usa tus tipos.
+
+### Las alternativas
+
+| | Se distingue por |
+|---|---|
+| **Zod** | La más usada: casi todo se entiende con ella |
+| **Valibot** | Funciones sueltas: solo carga lo que usas |
+| **ArkType** | Los esquemas se escriben como tipos |
+| **TypeBox** | Crea JSON Schema, el formato estándar |
+
+Las tres primeras siguen un acuerdo común, **Standard Schema**. Una librería de formularios o un servidor pueden aceptar cualquiera de ellas sin saber cuál es.
+
+### ¿Cuál?
+
+Si ya hay una en el proyecto, esa. Si no, Zod: encontrarás más ejemplos. Si es una página muy ligera, mira Valibot o `zod/mini`.
+
+## El código
+
+Una respuesta con dos formas:
+
+<Proyecto titulo="Bien o mal, pero descrito" oculta={['package.json', 'tsconfig.json']} enlaza={['zod']} archivos={{ ...BASE, 'app.ts': "import * as z from 'zod';\n\nconst Respuesta = z.discriminatedUnion('estado', [\n  z.object({ estado: z.literal('ok'), libros: z.array(z.string()) }),\n  z.object({ estado: z.literal('error'), motivo: z.string() }),\n]);\n\nfunction contar(dato: unknown): string {\n  const r = Respuesta.parse(dato);\n  return r.estado === 'ok' ? `Hay ${r.libros.length}` : r.motivo;\n}\n\nconsole.log(contar({ estado: 'ok', libros: ['Aura', 'Pedro Páramo'] }));\nconsole.log(contar({ estado: 'error', motivo: 'Sin permiso' }));" }} corre="app.ts" abre="app.ts" />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="El valor no es el tipo" oculta={['package.json', 'tsconfig.json']} enlaza={['zod']} archivos={{ ...BASE, 'app.ts': "import * as z from 'zod';\n\nconst usuario = z.object({ nombre: z.string() });\n\nfunction saludar(u: typeof usuario) {\n  return 'Hola, ' + u.nombre;\n}" }} espera={[2339]} dice="`typeof usuario` es el tipo **del esquema**, con su `parse` y todo lo demás. El de los datos es `z.infer<typeof usuario>`." />
+
+## Ahora lo entiendes
+
+Te da lo mismo que tu validador, con mensajes, conversiones y todos los casos raros resueltos. Te cuesta unos kilobytes y una dependencia.
+
+Úsala en la puerta. Dentro, solo tus tipos.
+
+<Resumen>
+
+## En resumen
+
+- El esquema describe, y `z.infer` da el tipo.
+- `parse` lanza; `safeParse` devuelve un resultado.
+- Lo que no está en el esquema no entra.
+- Standard Schema permite cambiar de librería.
+
+<Esquema slot="dibujo" camino={['`unknown`', '`safeParse`', '`success`', '`data`']} />
+
+</Resumen>

@@ -1,0 +1,127 @@
+---
+minutos: 9
+pregunta: 'Escribes `lista.` y el editor te enseña cuarenta funciones con su explicación. ¿De dónde las saca?'
+resumen: Qué es un archivo .d.ts, en qué se diferencia de un .ts y cómo leer los tipos de una librería.
+ejercicios:
+  - id: dentro
+    tipo: opciones
+    enunciado: '¿Qué puede haber en un `.d.ts`?'
+    opciones: ['Tipos y también código', 'Solo descripciones: nada que se ejecute', 'Solo interfaces']
+    correcta: 1
+    bien: 'Dice qué hay. No lo hace.'
+    mal: 'Un plano no tiene ladrillos.'
+  - id: leer
+    tipo: opciones
+    enunciado: 'Lees esto en un `.d.ts`. ¿Cómo la llamas?'
+    codigo: |-
+      declare function buscar(texto: string, limite?: number): Promise<string[]>;
+    opciones: ['`buscar()`', '`const r = await buscar(''sol'')`', '`buscar(10, ''sol'')`']
+    correcta: 1
+    bien: 'Un texto, un límite que puede faltar, y una promesa que hay que esperar.'
+    mal: '¿Qué parámetro lleva `?`, y qué devuelve?'
+  - id: private
+    tipo: opciones
+    enunciado: 'Una clase tiene `private notas: string[]`. ¿Cómo sale en su `.d.ts`?'
+    opciones: ['No sale', '`private notas;`, sin el tipo', 'Igual']
+    correcta: 1
+    bien: 'El nombre sale, para que nadie lo repita al heredar. El tipo es asunto interno.'
+    mal: 'Quien herede necesita saber que ese nombre está ocupado.'
+---
+
+export const TIENDA = `const IVA = 0.21;
+
+export interface Opciones {
+  moneda?: string;
+}
+
+/** Precio final, con impuestos. */
+export function conIva(base: number, opciones: Opciones = {}) {
+  const total = base * (1 + IVA);
+  return total.toFixed(2) + (opciones.moneda ?? '€');
+}
+
+export class Caja {
+  private notas: string[] = [];
+  sumar(nota: string) {
+    this.notas.push(nota);
+    return this.notas.length;
+  }
+}`;
+
+## Míralo
+
+De un solo `.ts` salen dos archivos. Uno **hace** el trabajo. El otro dice **qué hay**:
+
+<Plano titulo="El edificio y su plano" codigo={TIENDA} piezas={[
+  { v: 'conIva', dice: 'En el edificio, las cuentas. En el plano, solo qué recibe y qué devuelve. El comentario `/** */` está en los dos: es lo que enseña el editor.' },
+  { v: 'Opciones', dice: 'Una interfaz solo existe en el plano. Al ejecutar no queda nada de ella.' },
+  { v: 'IVA', dice: 'No se exporta, así que no aparece. El plano enseña lo que puedes usar.' },
+  { v: 'Caja', dice: 'La clase entera, sin el cuerpo de sus funciones. De `notas` se sabe que existe, y nada más.' },
+]} />
+
+## Pruébalo
+
+Borra el edificio y quédate con el plano. El compilador no lo nota:
+
+<Proyecto titulo="Solo con el plano" casos={[
+  { v: 'Bien usado', archivos: { 'app.ts': "import { conIva } from './tienda.js';\n\nexport const taza = conIva(10);", 'tienda.d.ts': 'export declare function conIva(base: number): string;', 'tsconfig.json': '{\n  "compilerOptions": { "noEmit": true }\n}' }, abre: 'tienda.d.ts', dice: 'No hay ningún `tienda.js`. A TypeScript le basta con la descripción.' },
+  { v: 'Mal usado', archivos: { 'app.ts': "import { conIva } from './tienda.js';\n\nexport const taza = conIva('10');", 'tienda.d.ts': 'export declare function conIva(base: number): string;', 'tsconfig.json': '{\n  "compilerOptions": { "noEmit": true }\n}' }, espera: [2345], dice: 'Y con ella encuentra los errores.' },
+]} />
+
+## La idea
+
+Un `.d.ts` es un **archivo de declaraciones**. Describe lo que hay en un JavaScript que está en otra parte.
+
+Existe porque las librerías se publican en JavaScript, ya sin tipos. El `.d.ts` va al lado y los devuelve.
+
+| Archivo | Tiene | Se ejecuta |
+|---|---|---|
+| `tienda.ts` | Código y tipos | Hay que quitar los tipos |
+| `tienda.js` | Código | Sí |
+| `tienda.d.ts` | Tipos | Nunca |
+
+### Cómo leerlo
+
+Es más fácil de lo que parece. No leas de arriba abajo:
+
+1. Busca `export`. Eso es lo que puedes usar.
+2. Mira lo que recibe. `?` quiere decir que puede faltar.
+3. Mira lo que devuelve, detrás de los últimos dos puntos.
+4. Si hay varias líneas con el mismo nombre, son **sobrecargas**: formas distintas de llamarla.
+
+`declare` quiere decir «esto existe en otra parte».
+
+### Ir hasta allí
+
+En el editor, Ctrl y clic sobre cualquier nombre (Cmd en Mac) te lleva a su declaración. Pruébalo con `map` o con `fetch`: acabarás en `lib.es5.d.ts` o en `lib.dom.d.ts`, los planos del propio JavaScript. Vienen con TypeScript.
+
+### Puede mentir
+
+Un plano escrito a mano puede no parecerse al edificio. TypeScript **no lo comprueba**: le cree. Si un tipo y la realidad no coinciden, mira la versión de los dos.
+
+## El código
+
+Lee estas declaraciones y úsalas. Las formas de llamar a `partir` están en el plano:
+
+<Proyecto titulo="Un plano con dos formas" archivos={{ 'texto.d.ts': "/** Parte un texto en trozos. */\nexport declare function partir(texto: string, cada: number): string[];\nexport declare function partir(texto: string, separador: string): string[];\n\nexport declare const VERSION: string;", 'app.ts': "import { partir, VERSION } from './texto.js';\n\nexport const letras = partir('sol', 1);\nexport const palabras = partir('sol y mar', ' ');\nexport const version = VERSION.toUpperCase();", 'tsconfig.json': '{\n  "compilerOptions": { "noEmit": true }\n}' }} abre="texto.d.ts" />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Código en un plano" archivos={{ 'tienda.d.ts': 'export function doble(n: number) {\n  return n * 2;\n}', 'tsconfig.json': '{\n  "compilerOptions": { "noEmit": true }\n}' }} espera={[1183]} dice="Un `.d.ts` no lleva cuerpo. Escribe `export declare function doble(n: number): number;` y deja el código en el `.js`." />
+
+## Ahora lo entiendes
+
+De un `.d.ts`. Los de JavaScript vienen con TypeScript; los de una librería, con ella. Ctrl y clic, y lo estás leyendo.
+
+<Resumen>
+
+## En resumen
+
+- Un `.d.ts` describe. No hace nada.
+- Va al lado de un JavaScript.
+- Busca `export`, lo que recibe y lo que devuelve.
+- TypeScript le cree, aunque mienta.
+
+<Esquema slot="dibujo" dos={[['`.js`', 'El edificio'], ['`.d.ts`', 'El plano']]} />
+
+</Resumen>

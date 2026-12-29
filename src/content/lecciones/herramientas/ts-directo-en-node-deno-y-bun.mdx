@@ -1,0 +1,140 @@
+---
+minutos: 8
+cabecera: '`.ts` directo en Node, Deno y Bun'
+pregunta: '`node app.ts` y funciona, sin compilar nada. ¿Dónde está el truco?'
+resumen: Cómo ejecutan TypeScript directamente Node, Deno y Bun, qué no admiten y cómo configurar un proyecto así.
+ejercicios:
+  - id: revisa
+    tipo: opciones
+    enunciado: '`node app.ts` con un error de tipos. ¿Qué hace?'
+    opciones: ['Se niega', 'Lo ejecuta igual', 'Avisa y sigue']
+    correcta: 1
+    bien: 'Borra los tipos. No los lee.'
+    mal: 'Node no lleva dentro el comprobador.'
+  - id: cual
+    tipo: opciones
+    enunciado: '¿Cuál de estos **no** puede ejecutar Node tal cual?'
+    opciones: ['`type Id = string;`', '`enum Color { Rojo }`', '`const n = x as number;`']
+    correcta: 1
+    bien: 'Un `enum` crea código. No basta con borrarlo.'
+    mal: '¿Cuál de los tres deja algo en el JavaScript?'
+  - id: compila
+    tipo: compila
+    enunciado: 'Quita lo que no se puede borrar: ni `enum` ni atajos en el constructor. Que siga funcionando igual.'
+    inicio: |-
+      enum Nivel { Bajo = 'bajo', Alto = 'alto' }
+
+      class Aviso {
+        constructor(public texto: string, public nivel: Nivel) {}
+      }
+
+      const aviso = (texto: string, nivel: 'bajo' | 'alto') => new Aviso(texto, nivel);
+    solucion: |-
+      const Nivel = { Bajo: 'bajo', Alto: 'alto' } as const;
+      type Nivel = (typeof Nivel)[keyof typeof Nivel];
+
+      class Aviso {
+        texto: string;
+        nivel: Nivel;
+        constructor(texto: string, nivel: Nivel) {
+          this.texto = texto;
+          this.nivel = nivel;
+        }
+      }
+
+      const aviso = (texto: string, nivel: 'bajo' | 'alto') => new Aviso(texto, nivel);
+    prueba: |-
+      const a = new Aviso('Hola', Nivel.Alto);
+      const n: 'bajo' | 'alto' = a.nivel;
+      console.log(a.texto, n, aviso('Adiós', 'bajo').nivel);
+    salida: 'Hola alto bajo'
+    veto: '\benum\b|\bpublic\b|\bany\b|@ts-'
+    pistas:
+      - 'El `enum` se cambia por un objeto `as const` y un tipo con el mismo nombre.'
+      - 'En la clase, declara las propiedades arriba y asígnalas en el constructor.'
+    bien: 'Todo lo que queda se puede borrar. Y además ahora acepta los textos sueltos.'
+    mal: 'Busca lo que crearía JavaScript por su cuenta.'
+---
+
+export const TC = '{\n  "compilerOptions": {\n    "module": "nodenext",\n    "noEmit": true,\n    "allowImportingTsExtensions": true,\n    "erasableSyntaxOnly": true,\n    "verbatimModuleSyntax": true\n  }\n}';
+export const B = { 'package.json': '{ "type": "module" }', 'tsconfig.json': TC };
+
+## Míralo
+
+<Proyecto titulo="node app.ts" oculta={['package.json']} archivos={{ ...B, 'app.ts': "interface Libro {\n  titulo: string;\n  paginas: number;\n}\n\nconst aura: Libro = { titulo: 'Aura', paginas: 80 };\n\nconsole.log(`${aura.titulo}: ${aura.paginas} páginas`);" }} corre="app.ts" abre="app.ts" dice="Ni `dist`, ni pasos previos. Node 24 lo hace de fábrica." />
+
+## Pruébalo
+
+<Proyecto titulo="Lo que se puede y lo que no" oculta={['package.json', 'tsconfig.json']} archivos={B} casos={[
+  { v: 'Con error', corre: 'app.ts', espera: [2322], archivos: { 'app.ts': "const precio: number = '8';\n\nconsole.log(precio + 1);" }, dice: '`tsc` avisa. Node no se entera, y sale `81`.' },
+  { v: 'enum', corre: 'app.ts', espera: [1294], archivos: { 'app.ts': "enum Color {\n  Rojo,\n  Azul,\n}\n\nconsole.log(Color.Azul);" }, dice: 'Un `enum` no es un tipo: es código que alguien tiene que **crear**. Node solo borra.' },
+  { v: 'Atajo de clase', corre: 'app.ts', espera: [1294], archivos: { 'app.ts': "class Punto {\n  constructor(public x: number) {}\n}\n\nconsole.log(new Punto(3).x);" }, dice: 'Ese `public` también crea código: una asignación.' },
+]} />
+
+## La idea
+
+El truco es **borrar**. Node cambia cada tipo por espacios en blanco y ejecuta lo que queda. No crea archivos ni mueve líneas: un error en la línea 12 está en tu línea 12.
+
+<Lado titulo="Lo que hace Node" codigo={`function doble(n: number): number {\n  return n * 2;\n}\n\nconst r = doble(4) as number;`} />
+
+### Lo que se puede borrar
+
+| Se borra | No se puede |
+|---|---|
+| Anotaciones, interfaces, `type` | `enum` |
+| `as`, `satisfies`, `!` | `namespace` con código |
+| `import type` | `constructor(public x)` |
+
+`erasableSyntaxOnly` convierte la segunda columna en un error de compilación. Enciéndela en estos proyectos.
+
+### Las reglas de Node
+
+- Los imports llevan **extensión**, y es `.ts`.
+- Los tipos se importan con `type`. `verbatimModuleSyntax` te lo recuerda.
+- **No lee el `tsconfig.json`.** Ni `paths`, ni `target`.
+- No toca los `.ts` de `node_modules`: las librerías se publican en JavaScript.
+
+### Los tres
+
+| | Node | Deno | Bun |
+|---|---|---|---|
+| Ejecuta `.ts` | Sí | Sí | Sí |
+| Comprueba los tipos | No | Con `deno check` | No |
+| `enum` | No | Sí | Sí |
+| `.tsx` | No | Sí | Sí |
+| Lee el `tsconfig` | No | En parte | Sí |
+
+Si quieres código que funcione en los tres, sigue las reglas de Node: son las más estrictas.
+
+### ¿Y en producción?
+
+Para un servidor o un *script*, es perfectamente válido. Compilar a `dist` sigue teniendo sentido si publicas una librería, si tu Node es antiguo o si quieres instalar menos cosas en el servidor.
+
+## El código
+
+Dos archivos y una prueba, sin nada instalado:
+
+<Proyecto titulo="Un proyecto entero" oculta={['package.json']} archivos={{ ...B, 'precio.ts': "export const conIva = (base: number): number =>\n  Math.round(base * 121) / 100;", 'app.ts': "import assert from 'node:assert/strict';\nimport { conIva } from './precio.ts';\n\nassert.equal(conIva(10), 12.1);\nconsole.log('Todo bien');", 'tsconfig.json': TC.replace('"noEmit"', '"types": ["node"],\n    "noEmit"') }} enlaza={['@types/node', 'undici-types']} corre="app.ts" abre="app.ts" />
+
+## ¿Por qué no compila?
+
+<Codigo opciones={{ erasableSyntaxOnly: true }} espera={[1294]} codigo={`namespace Precios {\n  export const IVA = 0.21;\n}\n\nconsole.log(Precios.IVA);`}>
+  <p>Un <code>namespace</code> con código crea un objeto. Usa un módulo: un archivo con <code>export const IVA</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+En que no compila: borra. Cambia los tipos por espacios y sigue. Por eso arranca al instante, por eso no admite `enum` y por eso no detecta errores. De eso se sigue encargando `tsc --noEmit`.
+
+<Resumen>
+
+## En resumen
+
+- Node borra los tipos y ejecuta.
+- No los comprueba.
+- Lo que crea código, como `enum`, no vale.
+- `erasableSyntaxOnly` te avisa antes.
+
+<Esquema slot="dibujo" camino={['`app.ts`', 'Borra los tipos', 'Ejecuta']} />
+
+</Resumen>

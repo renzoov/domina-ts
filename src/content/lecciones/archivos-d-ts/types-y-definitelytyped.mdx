@@ -1,0 +1,110 @@
+---
+minutos: 8
+cabecera: '`@types` y DefinitelyTyped'
+pregunta: 'Instalas una librería y TypeScript dice que no encuentra su declaración. ¿Está rota?'
+resumen: De dónde salen los tipos de una librería, cuándo instalar @types y cómo emparejar las versiones.
+ejercicios:
+  - id: donde
+    tipo: ordena
+    enunciado: '¿Dónde busca TypeScript los tipos de `mates`?'
+    pasos: ['En el `package.json` de `mates`', 'Un `.d.ts` al lado de su `.js`', 'En `@types/mates`', 'Nada: es `any`, y da error']
+    bien: 'Primero, lo que trae el propio paquete.'
+    mal: 'Lo oficial va antes que lo de la comunidad.'
+  - id: dev
+    tipo: opciones
+    enunciado: '¿Cómo se instala `@types/node` en una aplicación?'
+    opciones: ['`npm install @types/node`', '`npm install -D @types/node`', 'Viene con Node']
+    correcta: 1
+    bien: 'Al ejecutar no hace falta: solo es para desarrollar.'
+    mal: '¿Lo necesita el programa en marcha?'
+  - id: version
+    tipo: opciones
+    enunciado: 'Usas Node 24. ¿Qué versión de `@types/node`?'
+    opciones: ['La última', 'La 24', 'Da igual']
+    correcta: 1
+    bien: 'Con la última verías funciones que tu Node no tiene.'
+    mal: 'El plano tiene que ser de tu edificio.'
+---
+
+export const JS = { 'node_modules/mates/package.json': '{ "name": "mates", "version": "2.1.0", "main": "index.js" }', 'node_modules/mates/index.js': 'exports.suma = (a, b) => a + b;' };
+export const TC = '{\n  "compilerOptions": {\n    "module": "esnext",\n    "noEmit": true\n  }\n}';
+export const APP = "import { suma } from 'mates';\n\nexport const total = suma(1, '2');";
+export const T = { 'node_modules/@types/mates/package.json': '{ "name": "@types/mates", "version": "2.1.4", "types": "index.d.ts" }', 'node_modules/@types/mates/index.d.ts': 'export declare function suma(a: number, b: number): number;' };
+
+## Míralo
+
+`mates` está escrita en JavaScript y no trae tipos:
+
+<Proyecto titulo="Un paquete sin plano" archivos={{ 'app.ts': APP, ...JS, 'tsconfig.json': TC }} espera={[7016]} dice="La librería funciona. Lo que falta es su descripción, y el mensaje propone dos soluciones." />
+
+## Pruébalo
+
+<Proyecto titulo="La primera solución" archivos={{ 'app.ts': APP, ...JS, ...T, 'tsconfig.json': TC }} espera={[2345]} dice="Con `@types/mates` instalado, sin tocar nada más, aparece el error de verdad: un `'2'` donde iba un número." />
+
+Y así llega hasta él:
+
+<Resuelve titulo="¿De quién son los tipos?" casos={[
+  { v: 'De @types', busca: 'mates', archivos: { 'src/app.ts': "import { suma } from 'mates';\nsuma(1, 2);", ...JS, ...T, 'tsconfig.json': TC }, dice: 'El paquete no los trae. Entonces mira en `@types`, con el mismo nombre.' },
+  { v: 'Del paquete', busca: 'mates', archivos: { 'src/app.ts': "import { suma } from 'mates';\nsuma(1, 2);", 'node_modules/mates/package.json': '{ "name": "mates", "version": "3.0.0", "main": "index.js", "types": "index.d.ts" }', 'node_modules/mates/index.js': 'exports.suma = (a, b) => a + b;', 'node_modules/mates/index.d.ts': 'export declare function suma(a: number, b: number): number;', ...T, 'tsconfig.json': TC }, dice: 'La versión 3 ya trae los suyos, y tienen preferencia. `@types/mates` sobra: desinstálalo.' },
+]} />
+
+## La idea
+
+Los tipos de una librería pueden venir de tres sitios:
+
+1. **De ella misma.** Hoy es lo más normal. En la página de npm sale un icono azul que pone TS.
+2. **De `@types`.** Los escribe la comunidad, en un repositorio enorme: **DefinitelyTyped**. En npm, el icono es blanco y pone DT.
+3. **De ti.** Si no los hay en ninguno, los escribes. Es la lección 4.
+
+### El nombre
+
+| Paquete | Sus tipos |
+|---|---|
+| `express` | `@types/express` |
+| `node` | `@types/node` |
+| `@org/cosa` | `@types/org__cosa` |
+
+Con dos guiones bajos, si el paquete tiene organización.
+
+### Las versiones van emparejadas
+
+`@types/mates` 2.1 describe `mates` 2.1. Los dos primeros números son los de la librería; el tercero es de los tipos.
+
+Si actualizas la librería, actualiza también sus tipos. Muchos «esa función no existe» son solo eso.
+
+### ¿`types`, en el `tsconfig`?
+
+Solo para los que traen **nombres globales**, como `node`. Si lo importas, no hace falta: el `import` ya los encuentra.
+
+### ¿Dependencia de desarrollo?
+
+En una aplicación, sí: `-D`. En una **librería**, si tus propios `.d.ts` mencionan tipos de `@types/algo`, ponlo en `dependencies`. Quien te instale los va a necesitar.
+
+## El código
+
+<Proyecto titulo="Node, con sus tipos" enlaza={['@types/node', 'undici-types']} archivos={{ 'package.json': '{ "type": "module" }', 'app.ts': "import { basename } from 'node:path';\n\nconst ruta = '/fotos/playa.jpg';\nconsole.log(basename(ruta, '.jpg'));", 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "nodenext",\n    "types": ["node"],\n    "noEmit": true\n  }\n}' }} corre="app.ts" dice="`node:path` lo describe `@types/node`. Node no trae sus tipos." />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Un nombre inventado" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "types": ["mates"],\n    "noEmit": true\n  }\n}', 'app.ts': 'export {};' }} espera={[2688]} dice="`types` exige que el paquete esté instalado. Si lo quitaste, quítalo también de aquí." />
+
+## Ahora lo entiendes
+
+No. Funciona, pero no trae tipos. Prueba en este orden:
+
+1. `npm install -D @types/loquesea`.
+2. Si no existe, busca una versión más nueva de la librería.
+3. Si tampoco, escríbelos tú.
+
+<Resumen>
+
+## En resumen
+
+- Primero, los tipos del propio paquete.
+- Después, los de `@types`.
+- La versión de los tipos sigue a la de la librería.
+- En una aplicación, con `-D`.
+
+<Esquema slot="dibujo" camino={['El paquete', '`@types`', 'Los tuyos']} />
+
+</Resumen>

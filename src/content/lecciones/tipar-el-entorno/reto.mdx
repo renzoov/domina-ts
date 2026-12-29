@@ -1,0 +1,93 @@
+---
+minutos: 16
+cabecera: 'Reto: tipar el entorno'
+pregunta: 'Página, eventos, promesas y archivos en el mismo programa. ¿Sabes qué puede faltar en cada sitio?'
+resumen: Reto de la sección 18. Predice los tipos del entorno y escribe un almacén con caducidad.
+ejercicios:
+  - { id: dom, tipo: opciones, enunciado: '¿Cuál de estos **nunca** es `null`?', opciones: ['`document.querySelector(''main'')`', '`document.createElement(''main'')`', '`document.getElementById(''main'')`'], correcta: 1, bien: 'Lo acabas de crear.', mal: 'Dos de los tres buscan.' }
+  - { id: evento, tipo: opciones, enunciado: 'Quieres leer el campo donde escuchas. ¿Qué es más seguro?', opciones: ['`(e.target as HTMLInputElement).value`', 'La variable del propio campo'], correcta: 1, bien: 'Ya la tienes, y con su tipo.', mal: 'Uno de los dos es una promesa sin comprobar.' }
+  - { id: node, tipo: opciones, enunciado: '`readFile(ruta)` da un `Buffer`. ¿Cómo consigues un texto?', opciones: ['`as string`', 'Añadiendo `''utf8''`', 'Con `JSON.parse`'], correcta: 1, bien: 'Otra sobrecarga, otro tipo.', mal: 'Un `as` no convierte los bytes.' }
+  - { id: vue, tipo: opciones, enunciado: 'Un proyecto de Svelte ejecuta solo `tsc` antes de publicar. ¿Qué falta?', opciones: ['Nada', '`svelte-check`', '`vue-tsc`'], correcta: 1, bien: '`tsc` no abre los `.svelte`.', mal: '¿Quién entiende esos archivos?' }
+  - id: compilador
+    tipo: compilador
+    enunciado: '¿Qué tipo ve el compilador?'
+    codigo: |-
+      const stock = new Map<string, number>();
+      const cuantos = stock.get('taza');
+
+      const grupos = Object.groupBy([5, 12], (n) => (n > 9 ? 'caro' : 'barato'));
+      const caros = grupos.caro;
+
+      const fin = await Promise.race([Promise.resolve(1), Promise.resolve('x')]);
+    preguntas:
+      - { nombre: cuantos, vez: 1, opciones: ['number', 'number | undefined', 'any'] }
+      - { nombre: caros, vez: 1, opciones: ['number[]', 'number[] | undefined', 'never[]'] }
+      - { nombre: fin, vez: 1, opciones: ['string | number', '[number, string]', 'number'] }
+    bien: 'Los tres dicen la verdad sobre lo que puede faltar.'
+    mal: '¿Puede no haber ninguno?'
+  - id: cache
+    tipo: compila
+    enunciado: 'Escribe `Almacen<V>`: guarda valores con caducidad. `guardar(clave, valor, ms)`, `leer(clave, ahora)`, que da `undefined` si caducó, y `vivos(ahora)`, un generador con las claves que siguen valiendo. El tiempo llega desde fuera, sin relojes.'
+    inicio: |-
+      class Almacen {
+        datos = new Map();
+        guardar(clave, valor, ms, ahora) {
+          this.datos.set(clave, valor);
+        }
+        leer(clave, ahora) {
+          return this.datos.get(clave);
+        }
+      }
+    solucion: |-
+      class Almacen<V> {
+        #datos = new Map<string, { valor: V; hasta: number }>();
+        guardar(clave: string, valor: V, ms: number, ahora: number): void {
+          this.#datos.set(clave, { valor, hasta: ahora + ms });
+        }
+        leer(clave: string, ahora: number): V | undefined {
+          const d = this.#datos.get(clave);
+          return d && d.hasta > ahora ? d.valor : undefined;
+        }
+        *vivos(ahora: number): Generator<string> {
+          for (const [clave, d] of this.#datos) if (d.hasta > ahora) yield clave;
+        }
+      }
+    prueba: |-
+      const a = new Almacen<number>();
+      a.guardar('corto', 0, 10, 100);
+      a.guardar('largo', 7, 1000, 100);
+      const n: number | undefined = a.leer('corto', 105);
+      console.log(n, a.leer('corto', 111), a.leer('largo', 111), a.leer('otro', 0));
+      console.log([...a.vivos(105)].length, [...a.vivos(111)]);
+      const claves: Generator<string> = a.vivos(0);
+      console.log(claves.next().done);
+    salida: "0 undefined 7 undefined\n2 [ 'largo' ]\nfalse"
+    pistas:
+      - 'En el `Map` guarda dos cosas: el valor y **hasta** cuándo vale.'
+      - 'Al leer, primero `get`. Si no hay nada, o `hasta` ya pasó, `undefined`.'
+      - 'Un método generador se escribe con un asterisco delante: `*vivos(ahora: number)`.'
+      - 'Cuidado con el valor `0`: es un valor bueno.'
+    bien: 'Genérico, privado y perezoso. Y como el tiempo llega de fuera, se prueba sin esperar.'
+    mal: 'Repasa el caso del `0` y el de la clave que no está.'
+---
+
+## Cómo va este Reto
+
+Cuatro preguntas del día a día, tres tipos que hay que predecir y una clase que junta `Map`, genéricos y generadores.
+
+## Lo que ya sabes
+
+- Buscar en la página y comprobar lo que encuentras.
+- Leer eventos sin adivinar quién es `target`.
+- Combinar promesas y recorrer datos poco a poco.
+- Trabajar con los tipos de Node y de tu marco.
+
+<Resumen>
+
+## Lo que viene
+
+Ya escribes los tipos. La sección 19 trata de lo que hay alrededor: quién los comprueba, quién los borra y quién te avisa a tiempo.
+
+<Esquema slot="dibujo" camino={['Página', 'Eventos', 'Promesas', 'Node', 'Tu marco']} />
+
+</Resumen>

@@ -1,0 +1,171 @@
+---
+minutos: 10
+cabecera: 'Revisar código escrito con IA'
+pregunta: 'Te da cuarenta líneas, compila a la primera y parece perfecto. ¿Por dónde empiezas a dudar?'
+resumen: Qué buscar en código generado, por qué any y as engañan al compilador y cómo usar los tipos para pedir mejor.
+ejercicios:
+  - id: detective
+    tipo: detective
+    enunciado: 'Te lo ha escrito una IA. Compila. ¿Qué línea se rompe?'
+    codigo: |-
+      interface Usuario { nombre: string; roles: string[] }
+      const leer = (texto: string): Usuario => {
+        return JSON.parse(texto) as Usuario;
+      };
+      const u = leer('{ "nombre": "Ana" }');
+      console.log('Hola,', u.nombre);
+      console.log(u.roles.includes('admin'));
+    linea: 7
+    salida: "Hola, Ana\nTypeError: Cannot read properties of undefined (reading 'includes')"
+    bien: 'La mentira está en la línea 3. Un `as` sobre un `JSON.parse` es lo primero que hay que buscar.'
+    mal: 'El nombre sí estaba.'
+  - id: cual
+    tipo: opciones
+    enunciado: 'De estos cuatro, ¿cuál es **menos** preocupante?'
+    opciones: ['`as unknown as Pedido`', '`catch {}`', '`as const`', '`// @ts-ignore`']
+    correcta: 2
+    bien: 'No miente: hace el tipo más exacto.'
+    mal: 'Solo uno no tapa nada.'
+  - id: arregla
+    tipo: compila
+    enunciado: 'Quita las mentiras. `total` recibe un dato cualquiera. Si no es una lista, 0. Lo que no tenga un `precio` numérico no cuenta.'
+    inicio: |-
+      function total(datos: any): number {
+        try {
+          return (datos as any[]).reduce((s, d) => s + d.precio, 0);
+        } catch {
+          return 0;
+        }
+      }
+    solucion: |-
+      function total(datos: unknown): number {
+        if (!Array.isArray(datos)) return 0;
+        const lista: unknown[] = datos;
+        let suma = 0;
+        for (const d of lista) {
+          if (typeof d === 'object' && d !== null && 'precio' in d && typeof d.precio === 'number') suma += d.precio;
+        }
+        return suma;
+      }
+    prueba: |-
+      console.log(total([{ precio: 3 }, { precio: 4 }]), total(null), total([{ precio: 3 }, { precio: '4' }, null]));
+      type Recibe = Parameters<typeof total>[0];
+      const sincera: unknown extends Recibe ? (0 extends 1 & Recibe ? 'any' : 'unknown') : 'otro' = 'unknown';
+      console.log(sincera);
+    salida: "7 0 3\nunknown"
+    veto: '\bas any\b|: any\b|any\[\]|\btry\b|@ts-'
+    pistas:
+      - 'Cambia el `any` del parámetro por `unknown`, y deja que el compilador te guíe.'
+      - 'Con `Array.isArray` descartas todo lo que no sea una lista.'
+      - 'De cada elemento: que sea objeto, que no sea `null`, que tenga `precio` y que sea un número.'
+    bien: 'El original daba `''34''`: sumaba un texto. Y el `catch` escondía lo demás.'
+    mal: '¿Qué pasa con un precio que es un texto, o con un `null` en la lista?'
+---
+
+export const IA = `interface Pedido {
+  id: number;
+  lineas: { precio: number; cantidad: number }[];
+}
+
+async function pedir(texto: string): Promise<Pedido> {
+  try {
+    const datos = JSON.parse(texto);
+    return datos as Pedido;
+  } catch (error: any) {
+    console.log('Error:', error.message);
+    return {} as Pedido;
+  }
+}
+
+const pedido = await pedir('<html>');
+console.log('Pedido', pedido.id);
+console.log('Líneas:', pedido.lineas?.length ?? 0);`;
+
+## Míralo
+
+Pide «una función que lea un pedido y trate los errores», y te dan algo así. Compila. Mira el resultado:
+
+<Editor archivo="pedido.ts" codigo={IA} />
+
+Trata el error… devolviendo un pedido que no existe. `{} as Pedido` promete un `id` y una lista que no están.
+
+## Pruébalo
+
+<Prueba titulo="Las frases que más se repiten" opciones={[
+  { v: 'as Tipo', codigo: `interface Pedido { id: number }\n\nconst p = {} as Pedido;\nconsole.log(p.id.toFixed()); // se rompe`, dice: 'Un objeto vacío que dice ser un pedido. Quita el `as` y el compilador te dirá qué falta.' },
+  { v: 'as unknown as', codigo: `const texto = 'tres';\nconst n = texto as unknown as number;\n\nconsole.log(n + 1); // tres1`, dice: 'El compilador ya había dicho que no. Es la manera de obligarlo a callar.' },
+  { v: 'any', codigo: `function doble(x: any): any {\n  return x.valor * 2;\n}\n\nconsole.log(doble({ valro: 4 })); // NaN`, dice: 'Con un solo `any` se apaga la comprobación de todo lo que toque.' },
+  { v: 'catch vacío', codigo: `function leer(t: string): number {\n  try {\n    return JSON.parse(t).total;\n  } catch {\n    return 0;\n  }\n}\nconsole.log(leer('roto')); // 0`, dice: '¿El total es cero, o no se pudo leer? Quien llama ya no puede saberlo.' },
+]} />
+
+## La idea
+
+El código generado tiene una propiedad curiosa: **siempre parece bueno**. Buenos nombres, comentarios, todo ordenado. Y si se le pide que compile, compila… de la manera que sea.
+
+Que no haya errores no quiere decir que los tipos sean ciertos. Quiere decir que nadie ha protestado. Hay formas de que nadie proteste:
+
+### La lista
+
+Búscalas en este orden:
+
+1. **`as`**, menos `as const`. ¿Qué sabe esa línea que el compilador no?
+2. **`any`**, escrito o heredado de `JSON.parse`.
+3. **`!`**. ¿De verdad no puede faltar?
+4. **`@ts-ignore`** y **`@ts-expect-error`** sin explicación.
+5. **`catch`** que devuelve algo normal.
+6. **Predicados** `x is T` que comprueban solo una parte.
+7. **Todo opcional.** Un tipo lleno de `?` es un tipo que no se ha decidido.
+
+Un linter encuentra casi todas: `no-explicit-any`, `no-unsafe-type-assertion`, `ban-ts-comment`. Ponlo antes de leer tú.
+
+### Lo que inventa
+
+- **Funciones que no existen**, o de otra versión de la librería. Con los tipos instalados, el compilador las caza. Es de lo mejor que tiene TypeScript aquí.
+- **Opciones de `tsconfig` retiradas**: `baseUrl`, `moduleResolution: "node"`. Aprendió de proyectos antiguos.
+- **Paquetes que no existen.** Antes de instalar, mira que sea el de verdad: hay quien publica paquetes con esos nombres para hacer daño.
+
+### Pide mejor: empieza por los tipos
+
+Escribe tú la firma y pide el cuerpo. Un tipo preciso dice más que un párrafo, y además se comprueba:
+
+```ts
+type Resultado<T> = { ok: true; valor: T } | { ok: false; error: string };
+interface Pedido { id: number; lineas: { precio: number; cantidad: number }[] }
+
+declare function leerPedido(texto: string): Resultado<Pedido>;
+```
+
+Con esa firma no se puede devolver `{}` sin que se note. Añade: «sin `any`, sin `as`, y con `unknown` para lo que venga de fuera».
+
+### Lo tuyo sigue siendo tuyo
+
+Si lo subes, lo firmas. Si no sabes explicar una línea, no está lista. Vale para lo que escribe una IA, y para lo que se copia de cualquier sitio.
+
+## El código
+
+La versión sincera. Compárala con la primera:
+
+<Editor archivo="pedido.ts" codigo={`type Resultado<T> = { ok: true; valor: T } | { ok: false; error: string };\ninterface Pedido {\n  id: number;\n}\n\nfunction leerPedido(texto: string): Resultado<Pedido> {\n  let dato: unknown;\n  try {\n    dato = JSON.parse(texto);\n  } catch {\n    return { ok: false, error: 'No es JSON' };\n  }\n  if (typeof dato !== 'object' || dato === null) return { ok: false, error: 'No es un objeto' };\n  if (!('id' in dato) || typeof dato.id !== 'number') return { ok: false, error: 'Falta el id' };\n  return { ok: true, valor: { id: dato.id } };\n}\n\nfor (const t of ['<html>', '{}', '{ "id": 7 }']) {\n  const r = leerPedido(t);\n  console.log(r.ok ? 'Pedido ' + r.valor.id : r.error);\n}`} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2551, 7006]} codigo={`const nombres = ['Ana', 'Luis', 'Eva'];\n\n// «Usa el método findLastt de los arrays»\nconst ultimo = nombres.findLastt((n) => n.length === 3);`}>
+  <p>Una función inventada, cazada en el acto. Sin tipos, sería un error en marcha. Por eso TypeScript y las IA se llevan bien: uno propone y el otro comprueba.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Por donde el código **pide que le creas**: `as`, `any`, `!` y los `catch` que callan. El resto lo comprueba el compilador. Esas líneas, solo tú.
+
+<Resumen>
+
+## En resumen
+
+- Que compile no quiere decir que sea verdad.
+- Busca `as`, `any`, `!` y `catch` que callan.
+- Escribe tú los tipos y pide el cuerpo.
+- Si no sabes explicarlo, no está listo.
+
+<Esquema slot="dibujo" camino={['Tu tipo', 'Código generado', 'Compilador', 'Tus preguntas']} />
+
+</Resumen>

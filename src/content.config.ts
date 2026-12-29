@@ -11,7 +11,7 @@ const pistas = z.array(z.string()).min(2);
 const VETO = String.raw`\bany\b|\bas\b(?!\s+const)|@ts-(ignore|expect-error|nocheck)|[\w)\]]!(?!=)`;
 // Todo lo que se puede comprobar se comprueba con el compilador al construir la web (src/util/ejercicios.ts)
 export const ejercicio = z.discriminatedUnion('tipo', [
-  z.object({ tipo: z.literal('opciones'), ...comun, codigo: z.string().optional(), /** Códigos de error que da el ejemplo */ espera: z.array(z.number()).default([]), opcionesTs, opciones: z.array(z.string()).min(2), correcta: z.number() }),
+  z.object({ tipo: z.literal('opciones'), ...comun, codigo: z.string().optional(), /** Un tsconfig, un package.json o una salida: se enseña sin comprobar */ texto: z.string().optional(), /** Códigos de error que da el ejemplo */ espera: z.array(z.number()).default([]), opcionesTs, opciones: z.array(z.string()).min(2), correcta: z.number() }),
   /** Se pregunta el tipo de una variable en un punto. La respuesta la da el compilador. */
   z.object({ tipo: z.literal('compilador'), ...comun, codigo: z.string(), preguntas: z.array(z.object({ nombre: z.string(), /** Qué aparición del nombre, contando desde 1 */ vez: z.number(), opciones: z.array(z.string()).min(3) })).min(2) }),
   z.object({ tipo: z.literal('compila'), ...comun, pistas, inicio: z.string(), solucion: z.string(), /** Código que se añade para probar, y lo que debe escribir */ prueba: z.string(), salida: z.string(), veto: z.string().default(VETO) }),

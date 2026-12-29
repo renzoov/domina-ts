@@ -1,0 +1,110 @@
+---
+minutos: 9
+cabecera: 'Referencias entre proyectos'
+pregunta: 'Cambias una línea y se revisa todo el repositorio. ¿Puede acordarse de lo que ya estaba bien?'
+resumen: Cómo partir un repositorio en proyectos que dependen unos de otros con references, composite y tsc --build.
+ejercicios:
+  - id: exige
+    tipo: opciones
+    enunciado: 'Para que otro proyecto te pueda referenciar, necesitas…'
+    opciones: ['`"composite": true`', '`"noEmit": true`', '`"strict": true`']
+    correcta: 0
+    bien: 'Garantiza que existan los `.d.ts` y la lista de archivos.'
+    mal: 'Es una opción que obliga a crear los tipos.'
+  - id: orden
+    tipo: ordena
+    enunciado: '`web` usa `ui`, y `ui` usa `nucleo`. ¿En qué orden los construye `tsc --build`?'
+    pasos: ['`nucleo`', '`ui`', '`web`']
+    bien: 'Primero, el que no depende de nadie.'
+    mal: '¿Cuál se puede construir sin los demás?'
+  - id: segunda
+    tipo: opciones
+    enunciado: 'Solo cambia `web`. ¿Qué se vuelve a revisar?'
+    opciones: ['Los tres', 'Solo `web`', '`nucleo` y `web`']
+    correcta: 1
+    bien: 'De los otros dos se usan los `.d.ts` que ya estaban.'
+    mal: 'Nadie depende de `web`.'
+---
+
+export const COMP = '{\n  "include": ["src"],\n  "compilerOptions": {\n    "composite": true,\n    "rootDir": "src",\n    "outDir": "dist"\n  }\n}';
+export const APP = '{\n  "include": ["src"],\n  "compilerOptions": {\n    "composite": true,\n    "rootDir": "src",\n    "outDir": "dist"\n  },\n  "references": [{ "path": "../nucleo" }]\n}';
+
+## Míralo
+
+Dos proyectos en el mismo repositorio. `app` usa algo de `nucleo`:
+
+<Proyecto titulo="Un proyecto que usa otro" args={['--build', 'app']} archivos={{ 'app/tsconfig.json': APP, 'nucleo/tsconfig.json': COMP, 'nucleo/src/suma.ts': 'export const suma = (a: number, b: number) => a + b;', 'app/src/main.ts': "import { suma } from '../../nucleo/src/suma';\n\nexport const total = suma(1, '2');" }} sale={['nucleo/dist/suma.d.ts']} espera={[2345]} dice="Con `--build`, primero construye `nucleo` y después `app`. De `nucleo` solo mira su `.d.ts`, que es mucho más corto que el código." />
+
+## Pruébalo
+
+<Recorre titulo="Las piezas" codigo={"// nucleo/tsconfig.json\nconst nucleo = { composite: true, outDir: 'dist' };\n\n// app/tsconfig.json\nconst app = { references: [{ path: '../nucleo' }] };\n\n// Terminal\nconst orden = 'tsc --build app';"} pasos={[
+  { l: 2, dice: '`composite` promete que el proyecto deja sus `.d.ts` y una nota con lo que ya revisó: el archivo `.tsbuildinfo`.' },
+  { l: 5, dice: '`references` dice de quién dependes. Se apunta a la carpeta de su `tsconfig.json`.' },
+  { l: 8, dice: '`--build` mira las notas, construye en orden y **se salta lo que no ha cambiado**.' },
+]} />
+
+## La idea
+
+Un repositorio grande como un solo proyecto tiene dos problemas: se revisa entero cada vez, y cualquier archivo puede importar cualquier otro.
+
+Con referencias lo partes en trozos. Cada uno se construye **una vez**, y los demás leen sus tipos.
+
+### Qué hace falta
+
+1. En cada proyecto del que dependen otros, `"composite": true`.
+2. En quien depende, `"references"`.
+3. Construir con `tsc --build` (o `tsc -b`), y no con `tsc`.
+
+### El `tsconfig` de arriba
+
+En la raíz suele haber uno que no revisa nada y solo enumera:
+
+```json
+{
+  "files": [],
+  "references": [
+    { "path": "nucleo" },
+    { "path": "ui" },
+    { "path": "web" }
+  ]
+}
+```
+
+Así, `tsc -b` en la raíz los construye todos, en su orden.
+
+### También sirve para separar
+
+Un proyecto para la web, con el DOM, y otro para las pruebas o el servidor, con Node. Vite crea justo eso al empezar: `tsconfig.app.json` y `tsconfig.node.json`. Así `document` no existe en el servidor, ni `process` en la página.
+
+### ¿Lo necesito?
+
+Con TypeScript 7, un proyecto mediano se revisa en un par de segundos. **Empieza sin referencias.** Añádelas cuando esperar moleste, o cuando quieras poner fronteras.
+
+La 7 también construye varios proyectos a la vez. Se ajusta con `--builders`.
+
+## El código
+
+El `.d.ts` creado es todo lo que `app` necesita saber de `nucleo`. Ábrelo.
+
+<Proyecto titulo="Sin errores" args={['--build', 'app']} archivos={{ 'app/tsconfig.json': APP, 'nucleo/tsconfig.json': COMP, 'nucleo/src/precio.ts': "const IVA = 0.21;\n\nexport interface Precio { base: number; total: number }\n\nexport function conIva(base: number): Precio {\n  return { base, total: base * (1 + IVA) };\n}", 'app/src/main.ts': "import { conIva } from '../../nucleo/src/precio';\n\nexport const taza = conIva(10).total;" }} sale={['nucleo/dist/precio.d.ts']} abre="app/src/main.ts" dice="`IVA` no aparece en el `.d.ts`: es asunto interno. Si cambias su valor, `app` no tiene que revisarse otra vez." />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Falta una promesa" args={['-p', 'app']} archivos={{ 'app/tsconfig.json': '{\n  "include": ["src"],\n  "compilerOptions": { "noEmit": true },\n  "references": [{ "path": "../nucleo" }]\n}', 'nucleo/tsconfig.json': '{\n  "include": ["src"],\n  "compilerOptions": {\n    "rootDir": "src",\n    "outDir": "dist"\n  }\n}', 'nucleo/src/suma.ts': 'export const suma = (a: number, b: number) => a + b;', 'app/src/main.ts': 'export {};' }} espera={[6306]} dice="`nucleo` no tiene `composite`. Sin esa promesa, nadie puede apoyarse en él." />
+
+## Ahora lo entiendes
+
+Sí. Parte el repositorio, y `tsc --build` se salta lo que no ha cambiado. Mira la nota de cada proyecto, el `.tsbuildinfo`, y decide.
+
+<Resumen>
+
+## En resumen
+
+- Un repositorio se puede partir en proyectos.
+- `composite` en quien da, `references` en quien usa.
+- `tsc --build` construye en orden y se salta lo hecho.
+- Empieza sin ellas: la 7 es muy rápida.
+
+<Esquema slot="dibujo" camino={['`nucleo`', '`.d.ts`', '`ui`', '`web`']} />
+
+</Resumen>

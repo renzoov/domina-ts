@@ -1,0 +1,103 @@
+---
+minutos: 9
+cabecera: 'Node.js'
+pregunta: 'Lees un archivo y `texto.trim` no existe. ¿Qué has leído?'
+resumen: Cómo trabajar con los tipos de Node, leer archivos y argumentos, y tratar sus errores.
+ejercicios:
+  - id: buffer
+    tipo: opciones
+    enunciado: '`await readFile(''notas.txt'')`, sin nada más. ¿Qué da?'
+    opciones: ['Un `string`', 'Un `Buffer`: los bytes', 'Una lista de líneas']
+    correcta: 1
+    bien: 'Con `''utf8''` detrás, un `string`. Son dos sobrecargas.'
+    mal: 'Node no sabe si es un texto o una foto.'
+  - id: prefijo
+    tipo: opciones
+    enunciado: '¿Qué aporta `node:` en `''node:fs/promises''`?'
+    opciones: ['Nada', 'Deja claro que es de Node, y no un paquete instalado', 'Va más rápido']
+    correcta: 1
+    bien: 'Algunos módulos nuevos, como `node:test`, solo existen con él.'
+    mal: '¿Y si alguien publicara un paquete llamado `fs`?'
+  - id: error
+    tipo: opciones
+    enunciado: 'En `catch (e)`, quieres saber si el archivo no existía. ¿Qué miras?'
+    opciones: ['`e.message`', '`e.code === ''ENOENT''`', '`e === null`']
+    correcta: 1
+    bien: 'El mensaje puede cambiar. El código, no.'
+    mal: 'Los mensajes son para personas.'
+---
+
+export const TC = '{\n  "compilerOptions": {\n    "module": "nodenext",\n    "lib": ["esnext"],\n    "types": ["node"],\n    "noEmit": true\n  }\n}';
+export const B = { 'package.json': '{ "type": "module" }', 'tsconfig.json': TC };
+export const OC = ['package.json', 'tsconfig.json'];
+export const N = ['@types/node', 'undici-types'];
+
+## Míralo
+
+<Proyecto titulo="Dos lecturas del mismo archivo" enlaza={N} oculta={OC} archivos={{ ...B, 'notas.txt': 'Comprar pan\nLlamar a Eva' }} casos={[
+  { v: 'Sin decir nada', espera: [2339], archivos: { 'app.ts': "import { readFile } from 'node:fs/promises';\n\nconst notas = await readFile('notas.txt');\nconsole.log(notas.trim());" }, dice: 'Son bytes: un `Buffer`. Podría ser una foto.' },
+  { v: "'utf8'", corre: 'app.ts', abre: 'app.ts', archivos: { 'app.ts': "import { readFile } from 'node:fs/promises';\n\nconst notas = await readFile('notas.txt', 'utf8');\nconsole.log(notas.split('\\n').length);" }, dice: 'Al decir cómo leerlos, es un `string`. El segundo parámetro cambia el tipo de lo que sale.' },
+]} />
+
+## Pruébalo
+
+<Proyecto titulo="Un programa de terminal" enlaza={N} oculta={OC} archivos={{ ...B, 'app.ts': "import { parseArgs } from 'node:util';\n\nconst { values, positionals } = parseArgs({\n  args: ['informe.txt', '--copias', '3', '-v'],\n  allowPositionals: true,\n  options: {\n    copias: { type: 'string', default: '1' },\n    detalle: { type: 'boolean', short: 'v' },\n  },\n});\n\nconst copias = Number(values.copias);\nconsole.log(positionals[0], copias + 1, values.detalle);" }} corre="app.ts" abre="app.ts" dice="`parseArgs` viene con Node. De la descripción de las opciones saca los tipos: `copias` es un `string` y `detalle`, un `boolean | undefined`." />
+
+## La idea
+
+### Lo que hace falta
+
+1. `npm install -D @types/node`, con el **mismo número** que tu Node.
+2. `"types": ["node"]` en el `tsconfig`. Sin eso, ni `process` ni `Buffer` existen.
+3. `"lib": ["esnext"]`, sin `dom`. Así `document` da error, como debe.
+
+`fetch`, `URL` o `AbortController` también están en Node, y los describe `@types/node`.
+
+### Importar
+
+- Con el prefijo `node:`.
+- La versión con promesas: `node:fs/promises`, y no los *callbacks*.
+- `import.meta.dirname` en lugar de `__dirname`, que en ESM no existe.
+
+### Todo lo que entra es texto
+
+`process.argv`, `process.env` y lo que se lee de la entrada. Vale lo de la sección 17: conviértelo y compruébalo.
+
+### Los errores de Node
+
+Llevan un `code`: `ENOENT` si no existe el archivo, `EACCES` si no hay permiso. Pero en `catch` el error es `unknown`, y `Error` no tiene `code`:
+
+<Proyecto titulo="Si no existe" enlaza={N} oculta={OC} archivos={{ ...B, 'app.ts': "import { readFile } from 'node:fs/promises';\n\nconst codigo = (e: unknown) =>\n  e instanceof Error && 'code' in e ? e.code : undefined;\n\nasync function leer(ruta: string): Promise<string | null> {\n  try {\n    return await readFile(ruta, 'utf8');\n  } catch (e) {\n    if (codigo(e) === 'ENOENT') return null;\n    throw e;\n  }\n}\n\nconsole.log(await leer('no-existe.txt'));" }} corre="app.ts" abre="app.ts" dice="Solo se trata el caso que esperas. Lo demás se vuelve a lanzar: un error que no entiendes no se tapa." />
+
+En muchos sitios verás `(e as NodeJS.ErrnoException).code`. Es más corto, y es un `as`.
+
+### `NodeJS`, el espacio de nombres
+
+Ahí están los tipos que no se importan: `NodeJS.Timeout`, `NodeJS.ProcessEnv`. Para lo que devuelve `setTimeout`, mejor `ReturnType<typeof setTimeout>`: vale en Node y en el navegador.
+
+## El código
+
+Un servidor, con lo que trae Node:
+
+<Proyecto titulo="servidor.ts" enlaza={N} oculta={OC} archivos={{ ...B, 'servidor.ts': "import { createServer } from 'node:http';\n\nconst servidor = createServer((peticion, respuesta) => {\n  const url = new URL(peticion.url ?? '/', 'http://localhost');\n  const nombre = url.searchParams.get('nombre') ?? 'quien seas';\n\n  respuesta.setHeader('Content-Type', 'text/plain; charset=utf-8');\n  respuesta.end(`Hola, ${nombre}`);\n});\n\nawait new Promise<void>((listo) => servidor.listen(0, listo));\nconst sitio = servidor.address();\n\nif (sitio && typeof sitio === 'object') {\n  const r = await fetch(`http://localhost:${sitio.port}/?nombre=Ana`);\n  console.log(r.status, await r.text());\n}\nservidor.close();" }} corre="servidor.ts" abre="servidor.ts" dice="`peticion.url` puede faltar, y `address()` puede ser un texto o `null`. Los tipos recuerdan casos en los que nadie piensa." />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Una costumbre de CommonJS" enlaza={N} oculta={['package.json']} archivos={{ ...B, 'app.ts': "import { join } from 'node:path';\n\nconst ruta = join(document.title, 'datos.json');\nconsole.log(ruta);" }} espera={[2584]} dice="En Node no hay página. Que dé error es la prueba de que `lib` está bien puesto." />
+
+## Ahora lo entiendes
+
+Bytes. `readFile` da un `Buffer` si no le dices cómo leerlos. Con `'utf8'`, un `string`.
+
+<Resumen>
+
+## En resumen
+
+- `@types/node`, con el número de tu Node.
+- Sin `'utf8'`, un archivo son bytes.
+- Los errores de Node llevan un `code`.
+- `lib` sin `dom`: en Node no hay página.
+
+<Esquema slot="dibujo" pares={[["`readFile(r)`", '`Buffer`'], ["`readFile(r, 'utf8')`", '`string`']]} />
+
+</Resumen>

@@ -1,0 +1,131 @@
+---
+minutos: 10
+version: '7.0'
+cabecera: 'De TypeScript 6 a 7'
+pregunta: 'El mismo proyecto se revisa diez veces más rápido, con el mismo lenguaje. ¿Qué has cambiado?'
+resumen: Qué es TypeScript 7, qué deja de funcionar, cómo convivir con herramientas que aún piden la 6 y cómo ajustar su velocidad.
+ejercicios:
+  - id: que
+    tipo: opciones
+    enunciado: '¿Qué cambió en TypeScript 7?'
+    opciones: ['El lenguaje', 'El programa que lo comprueba, reescrito en Go', 'La forma de escribir los tipos']
+    correcta: 1
+    bien: 'Los mismos tipos y las mismas reglas, con otro motor.'
+    mal: 'Tu código es el mismo.'
+  - id: herramienta
+    tipo: opciones
+    enunciado: 'Actualizas a la 7 y tu linter falla: no encuentra una función de TypeScript. ¿Por qué?'
+    opciones: ['Está mal instalado', 'Usaba el programa por dentro, y ese interior ya no existe', 'Falta `strict`']
+    correcta: 1
+    bien: 'Se instalan los dos, y cada uno usa el suyo.'
+    mal: 'No es tu código: es una herramienta que dependía de otra.'
+  - id: orden
+    tipo: ordena
+    enunciado: 'Ordena el paso a la 7.'
+    pasos: ['Estar en la 6 sin `ignoreDeprecations`', 'Mirar qué herramientas usan TypeScript por dentro', 'Instalar la 7 para `tsc`', 'Dejar la 6 solo para esas herramientas']
+    bien: 'Primero limpio, después rápido.'
+    mal: 'Si la 6 se queja, la 7 falla.'
+---
+
+## Míralo
+
+El `tsconfig` que con la 6 estaba callado:
+
+<Proyecto titulo="Se acabó la prórroga" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "ignoreDeprecations": "6.0",\n    "target": "es5",\n    "moduleResolution": "node",\n    "module": "esnext",\n    "noEmit": true\n  }\n}', 'app.ts': 'export const listo = true;' }} casos={[
+  { v: 'Con la 6', seis: true, abre: 'tsconfig.json', dice: 'Ni un aviso, porque se le pidió que callara.' },
+  { v: 'Con la 7', espera: [5108, 5108], dice: 'Ya no están. No hay nada que ignorar.' },
+]} />
+
+## Pruébalo
+
+Una de las pocas diferencias en los propios tipos. Separa la primera letra de un texto:
+
+<Proyecto titulo="Un emoji, partido" oculta={['tsconfig.json']} archivos={{ 'tsconfig.json': '{ "compilerOptions": { "noEmit": true } }', 'app.ts': "type Primera<T> = T extends `${infer P}${string}` ? P : never;\n\nexport const p: Primera<'🚀abc'> = '🚀';" }} casos={[
+  { v: 'Con la 6', seis: true, espera: [2322], dice: 'Un emoji ocupa dos posiciones por dentro. La 6 lo partía por la mitad.' },
+  { v: 'Con la 7', abre: 'app.ts', dice: 'La 7 lo trata como lo que es: un carácter. Igual que `for…of`.' },
+]} />
+
+## La idea
+
+TypeScript 7 es **el mismo lenguaje con otro programa**. El anterior estaba escrito en TypeScript y se ejecutaba sobre JavaScript. El nuevo está en Go: se ejecuta directamente y usa varios núcleos a la vez.
+
+Lo que publicó el equipo al presentarlo:
+
+| Proyecto | Con la 6 | Con la 7 |
+|---|---|---|
+| VS Code | 125,7 s | 10,6 s |
+| Sentry | 139,8 s | 15,7 s |
+
+### Si en la 6 no hay avisos, casi no hay cambios
+
+Lo obsoleto en la 6 es ahora un error. Además:
+
+- **JavaScript con JSDoc.** Es donde más se nota. Está en la primera lección de esta sección.
+- **Emojis** en plantillas de tipos, como acabas de ver.
+- **El orden** de algunas uniones en los mensajes y en los `.d.ts`. Si te preocupa, `--stableTypeOrdering` en la 6 da ya el orden de la 7, y puedes comparar.
+
+### Las herramientas que miran por dentro
+
+Muchas no usan `tsc`: usan sus **funciones internas**. Linters con tipos, `vue-tsc`, `astro check`, Angular. La 7.0 llegó sin ellas. La 7.1 trae una programación nueva, y distinta: cada herramienta tiene que adaptarse.
+
+Mientras tanto se instalan las dos, cada una con su nombre:
+
+```json
+{
+  "devDependencies": {
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
+  }
+}
+```
+
+- `npx tsc` es la 7.
+- `npx tsc6` es la 6.
+- Las herramientas que piden `typescript` reciben la 6, y no se enteran.
+
+Cuando todas estén al día, se quita una línea. Esta web lo hace así: los ejemplos se comprueban con la 7, y sus páginas de Astro, con la 6.
+
+### Componentes de Vue, Astro y otros
+
+La 7.1 trae `contentMappers`: un paquete explica al compilador cómo convertir un `.vue` en TypeScript, y `tsc` los revisa él mismo. Hay que permitirlo con `--runExternalCode`, porque ejecuta código de ese paquete.
+
+### Ajustar la velocidad
+
+| Opción | Hace |
+|---|---|
+| `--checkers 8` | Reparte la comprobación. De fábrica, 4 |
+| `--builders 2` | Con `--build`, proyectos a la vez |
+| `--singleThreaded` | Todo en uno, para ahorrar memoria o buscar un fallo |
+
+Casi nunca hay que tocarlas.
+
+### En el editor
+
+VS Code tiene una extensión de TypeScript 7. Si algo va raro, se apaga desde la paleta de comandos con «Disable TypeScript 7 Language Server».
+
+## El código
+
+¿Merece la pena para ti? Haz la cuenta:
+
+<Editor archivo="cuenta.ts" codigo={`const equipo = { personas: 6, revisionesAlDia: 20 };\nconst antes = 40; // segundos por revisión\nconst despues = 4;\n\nconst segundos = equipo.personas * equipo.revisionesAlDia * (antes - despues);\nconst horas = segundos / 3600;\n\nconsole.log(\`\${horas.toFixed(1)} horas de espera menos, cada día\`);`} />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Un archivo suelto" args={['app.ts']} archivos={{ 'app.ts': 'export const listo = true;', 'tsconfig.json': '{\n  "compilerOptions": { "noEmit": true }\n}' }} espera={[5112]} dice="Antes se ignoraba tu `tsconfig` sin decir nada. Ahora se niega. Escribe `npx tsc`, o añade `--ignoreConfig` si de verdad quieres eso." />
+
+## Ahora lo entiendes
+
+El programa, no el lenguaje. Tu código es el mismo. Lo que ha cambiado es quién lo lee: ahora está escrito en Go y trabaja con varios núcleos. La ruta 3 lo abre por dentro.
+
+<Resumen>
+
+## En resumen
+
+- El mismo lenguaje, reescrito en Go.
+- Si la 6 no avisa de nada, la 7 casi no cambia.
+- La 6 puede quedarse para las herramientas que la necesiten.
+- Lo más distinto es el JavaScript con JSDoc.
+
+<Esquema slot="dibujo" dos={[['`tsc`', 'La 7'], ['`tsc6`', 'Herramientas que la piden']]} />
+
+</Resumen>

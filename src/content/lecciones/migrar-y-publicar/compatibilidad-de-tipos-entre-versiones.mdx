@@ -1,0 +1,127 @@
+---
+minutos: 9
+cabecera: 'Compatibilidad de tipos entre versiones'
+pregunta: 'No has cambiado ni una línea que se ejecute. Solo un tipo. ¿Es una versión nueva de las grandes?'
+resumen: Qué cambios de tipos rompen el código de los demás, cómo numerarlos y qué versiones de TypeScript admitir.
+ejercicios:
+  - id: recibe
+    tipo: opciones
+    enunciado: 'Una función pasa de recibir `string` a recibir `string | number`. ¿Rompe a quien la llama?'
+    opciones: ['Sí', 'No']
+    correcta: 1
+    bien: 'Aceptar más no molesta a nadie que la llame.'
+    mal: 'Quien pasaba un texto, ¿puede seguir pasándolo?'
+  - id: devuelve
+    tipo: opciones
+    enunciado: 'Una función pasa de devolver `string` a devolver `string | null`. ¿Rompe?'
+    opciones: ['Sí: quien usaba el texto directamente ya no compila', 'No, es más completo']
+    correcta: 0
+    bien: 'Devolver más cosas obliga a los demás a tratarlas.'
+    mal: '¿Compila `f().trim()` después del cambio?'
+  - id: comprueba
+    tipo: tipos
+    enunciado: 'Escribe `Compatible<Antes, Ahora>`: `true` si quien esperaba `Antes` puede recibir `Ahora`.'
+    inicio: 'type Compatible<Antes, Ahora> = unknown;'
+    solucion: 'type Compatible<Antes, Ahora> = [Ahora] extends [Antes] ? true : false;'
+    pruebas:
+      - { si: 'Compatible<string, ''hola''>', da: 'true' }
+      - { si: 'Compatible<string, string | null>', da: 'false' }
+      - { si: 'Compatible<{ a: number }, { a: number; b: string }>', da: 'true' }
+      - { si: 'Compatible<{ a: number; b: string }, { a: number }>', da: 'false' }
+    pistas:
+      - 'La pregunta es: ¿`Ahora` cabe donde iba `Antes`?'
+      - 'Con corchetes, `[Ahora] extends [Antes]`, las uniones no se reparten.'
+    bien: 'Con esto puedes escribir una prueba que avise antes de publicar.'
+    mal: '¿Quién tiene que caber dentro de quién?'
+---
+
+export const USO = "\n\n// El código de otra persona\nconst p = precio('taza');\nconsole.log(p.toFixed(2));";
+
+## Míralo
+
+Tu librería, y el código de alguien que la usa:
+
+<Prueba titulo="¿Rompe algo?" opciones={[
+  { v: '1.0', codigo: `declare function precio(nombre: string): number;${USO}`, dice: 'El punto de partida.' },
+  { v: 'Recibe más', codigo: `declare function precio(nombre: string | URL): number;${USO}`, dice: 'No rompe. Sigue aceptando lo de antes.' },
+  { v: 'Pide más', codigo: `declare function precio(nombre: string, moneda: string): number;${USO}`, espera: [2554], dice: '**Rompe.** Un parámetro nuevo tiene que poder faltar.' },
+  { v: 'Devuelve más', codigo: `declare function precio(nombre: string): number | undefined;${USO}`, espera: [18048], dice: '**Rompe.** Ahora tienen que tratar un caso que no existía. Aunque fuera verdad desde siempre.' },
+]} />
+
+## Pruébalo
+
+Con los objetos pasa lo mismo, según quién los cree:
+
+<Prueba titulo="Una propiedad nueva" opciones={[
+  { v: 'Tú lo creas', codigo: `interface Libro { titulo: string; autor: string }\ndeclare function leer(): Libro;\n\n// El código de otra persona\nconsole.log(leer().titulo);`, dice: 'Añadir a lo que **devuelves** no molesta.' },
+  { v: 'Lo crean ellos', codigo: `interface Opciones { tema: string; letra: number }\ndeclare function pintar(o: Opciones): void;\n\n// El código de otra persona\npintar({ tema: 'oscuro' });`, espera: [2741], dice: 'Añadir algo obligatorio a lo que **recibes**, sí. Con `letra?:` no habría pasado.' },
+  { v: 'Una unión', codigo: `type Estado = 'nuevo' | 'pagado' | 'devuelto';\n\n// El código de otra persona\nconst textos: Record<Estado, string> = { nuevo: 'Nuevo', pagado: 'Pagado' };`, espera: [2741], dice: 'Un caso más rompe a quien los trataba todos. Es justo lo que querían al escribirlo así.' },
+]} />
+
+## La idea
+
+Los números de una versión dicen qué esperar: **mayor.menor.parche**. Lo mayor puede romper; lo demás, no. Y los tipos **son parte de lo que publicas**: si alguien deja de compilar, le has roto algo.
+
+### La regla
+
+Es la de la sección 10, la varianza, con otras palabras:
+
+| | Puedes | No puedes |
+|---|---|---|
+| Lo que **recibes** | Aceptar más | Pedir más |
+| Lo que **devuelves** | Dar más detalle | Dar menos seguridad |
+
+### ¿Y si el tipo estaba mal?
+
+Si decía `number` y a veces salía `undefined`, corregirlo rompe compilaciones… que ya estaban rotas al ejecutar. Muchos proyectos lo publican como corrección y lo cuentan en las notas. Lo importante es **decirlo**.
+
+### Las versiones de TypeScript
+
+TypeScript no sigue esa numeración: una versión menor puede traer errores nuevos. Y tus `.d.ts` pueden usar una sintaxis que un TypeScript antiguo no entiende.
+
+- Decide un mínimo y escríbelo. Muchas librerías siguen a DefinitelyTyped: las versiones de los últimos dos años.
+- **Compruébalo**: en la integración continua, compila un proyecto pequeño que use tu librería con la versión mínima y con la última.
+- Si necesitas dar tipos distintos, `typesVersions` o una condición `types@<5.5` en `exports`. Que sea el último recurso.
+
+### Retirar algo
+
+Primero avisa y después quita, en la siguiente mayor:
+
+<Codigo codigo={`/** @deprecated Usa \`precioFinal\`. Se quitará en la 3.0. */\nexport function precio(base: number): number {\n  return precioFinal(base);\n}\n\nexport function precioFinal(base: number): number {\n  return base * 1.21;\n}`} />
+
+El editor tacha el nombre en el código de quien la usa, y enseña el mensaje.
+
+### Que te avise una máquina
+
+- Guarda en el repositorio el `.d.ts` que creas. En cada cambio se ve si se ha movido lo público.
+- Herramientas como API Extractor hacen eso mismo, y piden que alguien lo apruebe.
+- Pruebas de tipos con `expectTypeOf`, de la sección 19.
+
+## El código
+
+La regla, convertida en una comprobación. Cambia `Ahora` para romperla:
+
+<Editor archivo="compatible.ts" codigo={`type Compatible<Antes, Ahora> = [Ahora] extends [Antes] ? true : false;\n\ntype Antes = (nombre: string) => number;\ntype Ahora = (nombre: string | URL, moneda?: string) => number;\n\n// Si deja de caber, esta línea no compila\nconst seguimosIgual: Compatible<Antes, Ahora> = true;\n\nconsole.log('Se puede publicar como versión menor:', seguimosIgual);`} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={`type Compatible<Antes, Ahora> = [Ahora] extends [Antes] ? true : false;\n\ntype Antes = (nombre: string) => number;\ntype Ahora = (nombre: string) => number | null;\n\nconst seguimosIgual: Compatible<Antes, Ahora> = true;`}>
+  <p>Es una versión mayor, y te enteras tú primero.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Puede serlo. Pregúntate: ¿hay código que compilaba y ahora no? Si pides más o devuelves menos seguridad, sí, y es una versión mayor. Da igual que al ejecutar no cambie nada.
+
+<Resumen>
+
+## En resumen
+
+- Los tipos son parte de lo que publicas.
+- Aceptar más no rompe; pedir más, sí.
+- Devolver más casos rompe.
+- Di qué TypeScript admites, y compruébalo.
+
+<Esquema slot="dibujo" dos={[['Recibes', 'Puedes aceptar más'], ['Devuelves', 'Puedes concretar más']]} />
+
+</Resumen>

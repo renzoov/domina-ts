@@ -1,0 +1,130 @@
+---
+minutos: 8
+version: '7.1'
+cabecera: '`import defer` e `import source`'
+pregunta: 'La página carga un módulo enorme que casi nadie usa. ¿Se puede importar sin ejecutarlo?'
+resumen: Dos formas nuevas de importar en TypeScript, una que retrasa la ejecución y otra que trae el módulo sin arrancar.
+ejercicios:
+  - id: cuando
+    tipo: opciones
+    enunciado: 'Con `import defer * as graficos`, ¿cuándo se ejecuta el módulo?'
+    opciones: ['Al empezar', 'Al leer algo de `graficos` por primera vez', 'Nunca']
+    correcta: 1
+    bien: 'Se descarga antes, pero se ejecuta al tocarlo.'
+    mal: 'La palabra es «aplazar».'
+  - id: forma
+    tipo: opciones
+    enunciado: '¿Cuál es la única forma válida?'
+    opciones: ['`import defer { pintar } from …`', '`import defer * as g from …`', '`import defer g from …`']
+    correcta: 1
+    bien: 'Hace falta un objeto del que leer: ese es el momento en que se ejecuta.'
+    mal: 'Tiene que quedar un «antes de tocarlo».'
+  - id: dinamico
+    tipo: opciones
+    enunciado: 'Quieres que ni siquiera se **descargue** hasta que haga falta. ¿Qué usas?'
+    opciones: ['`import defer`', '`await import(''./graficos.js'')`', '`import source`']
+    correcta: 1
+    bien: '`defer` aplaza la ejecución, no la descarga.'
+    mal: 'Dos de los tres descargan al empezar.'
+---
+
+export const EN = '{\n  "compilerOptions": {\n    "module": "esnext",\n    "target": "esnext",\n    "rootDir": ".",\n    "outDir": "dist"\n  }\n}';
+export const EDITOR = `// Lo que hace «defer», escrito a mano
+function aplazar<T extends object>(cargar: () => T): T {
+  let modulo: T | undefined;
+  return new Proxy({} as T, {
+    get: (_, clave) => Reflect.get((modulo ??= cargar()), clave),
+  });
+}
+
+const graficos = aplazar(() => {
+  console.log('(ahora se ejecuta)');
+  return { pintar: (datos: number[]) => '#'.repeat(datos.length) };
+});
+
+console.log('La página ya se ve');
+console.log(graficos.pintar([1, 2, 3]));
+console.log(graficos.pintar([1]));`;
+
+## Míralo
+
+Tres maneras de traer el mismo módulo:
+
+<Proyecto titulo="¿Cuándo se paga?" archivos={{ 'tsconfig.json': EN, 'graficos.ts': "console.log('Preparando los gráficos…');\n\nexport const pintar = (datos: number[]) => '#'.repeat(datos.length);" }} casos={[
+  { v: 'import', archivos: { 'app.ts': "import * as graficos from './graficos.js';\n\nexport const ver = () => graficos.pintar([1, 2, 3]);" }, sale: ['dist/app.js'], abre: 'app.ts', dice: 'Se descarga y se **ejecuta** al empezar, aunque nadie llame a `ver`.' },
+  { v: 'import defer', archivos: { 'app.ts': "import defer * as graficos from './graficos.js';\n\nexport const ver = () => graficos.pintar([1, 2, 3]);" }, sale: ['dist/app.js'], abre: 'app.ts', dice: 'Se descarga al empezar y se ejecuta al leer `graficos.pintar`. La función sigue siendo normal, sin `await`.' },
+  { v: 'import()', archivos: { 'app.ts': "export async function ver() {\n  const graficos = await import('./graficos.js');\n  return graficos.pintar([1, 2, 3]);\n}" }, sale: ['dist/app.js'], abre: 'app.ts', dice: 'Ni se descarga hasta que haga falta. A cambio, todo pasa a ser `async`.' },
+]} />
+
+## Pruébalo
+
+<Recorre titulo="defer, hecho a mano" codigo={EDITOR} pasos={[
+  { l: 9, dice: 'Se guarda **cómo** cargar el módulo. Todavía no se carga.' },
+  { l: 14, dice: 'La página aparece. El módulo sigue dormido.' },
+  { l: 15, dice: 'Primera lectura: ahora sí se ejecuta.' },
+  { l: 5, dice: '`??=` lo guarda. La segunda vez no se repite.' },
+  { l: 16, dice: 'Ya está listo: responde sin más.' },
+]} />
+
+## La idea
+
+### `import defer`
+
+Es una propuesta de JavaScript que TypeScript entiende desde la 5.9. Separa dos cosas que siempre iban juntas: **traer** un módulo y **ejecutarlo**.
+
+- Solo admite `* as nombre`. El momento de ejecutar es la primera lectura.
+- TypeScript **no la traduce**. La deja como está, así que tiene que entenderla quien ejecute o empaquete.
+- Necesita `"module": "esnext"` o `"preserve"`.
+
+Sirve para arrancar antes, cuando algo tarda en prepararse y no siempre se usa.
+
+### `import source`
+
+Desde la 7.1. Trae el módulo **sin arrancarlo**: ya leído, pero sin ejecutar ni enlazar. Su uso real, hoy, es WebAssembly:
+
+```txt
+import source Filtro from './filtro.wasm';
+
+const { exports } = await WebAssembly.instantiate(Filtro, {});
+```
+
+Antes había que pedirlo con `fetch` y compilarlo a mano. Algunas versiones recientes de Node ya lo entienden para los `.wasm`.
+
+<Proyecto titulo="Qué tipo tiene" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "target": "esnext",\n    "noEmit": true\n  }\n}', 'app.ts': "import source Filtro from './filtro.wasm';\n\nconst n: number = Filtro;\nexport { n };", 'filtro.wasm': '' }} oculta={['filtro.wasm']} espera={[2322]} dice="Siempre `AbstractModuleSource`, sea lo que sea. Y si el archivo no existe, TypeScript no avisa." />
+
+### ¿Lo uso ya?
+
+En una aplicación, `import()` funciona en todas partes desde hace años, y además ahorra la descarga. Usa `defer` cuando tu entorno lo admita y volver `async` media aplicación sea demasiado.
+
+## El código
+
+La idea de `defer`, para ejecutarla hoy:
+
+<Editor archivo="aplazar.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Con nombre" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "noEmit": true\n  }\n}', 'graficos.ts': "export const pintar = () => '#';", 'app.ts': "import defer { pintar } from './graficos.js';\n\nexport const ver = () => pintar();" }} espera={[18059]} dice="Si `pintar` llegara suelto, no habría manera de saber cuándo lo tocas por primera vez. Con `* as graficos`, sí: al leer `graficos.pintar`." />
+
+## Ahora lo entiendes
+
+Sí, con `defer`: se descarga, y no se ejecuta hasta que lo tocas.
+
+```txt
+import defer * as graficos from './graficos.js';
+```
+
+Si lo que pesa es la descarga, `await import()`.
+
+<Resumen>
+
+## En resumen
+
+- `defer` aplaza la ejecución, no la descarga.
+- Solo vale con `* as nombre`.
+- `source` trae el módulo sin arrancarlo, para WebAssembly.
+- `import()` sigue siendo la opción segura.
+
+<Esquema slot="dibujo" pares={[['`import`', 'Descarga y ejecuta'], ['`import defer`', 'Descarga'], ['`import()`', 'Nada, hasta pedirlo']]} />
+
+</Resumen>

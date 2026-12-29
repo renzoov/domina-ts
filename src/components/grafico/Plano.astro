@@ -1,0 +1,40 @@
+---
+// El edificio (.js) y su plano (.d.ts), los dos creados por el compilador. Al elegir una pieza se ve dónde está en cada uno.
+import { enLinea, pinta } from '../../util/pinta';
+import { proyecto } from '../../util/proyecto';
+interface Props { titulo: string; codigo: string; /** Nombre a buscar, y qué contar de él */ piezas: { v: string; dice: string }[]; dice?: string }
+const { titulo, codigo, piezas, dice } = Astro.props;
+const { sale } = await proyecto({ archivos: { 'tsconfig.json': '{"compilerOptions":{"module":"esnext","declaration":true,"rootDir":"src","outDir":"dist"},"include":["src"]}', 'src/a.ts': codigo }, sale: ['dist/a.js', 'dist/a.d.ts'] }, [], `Plano «${titulo}»`);
+/** Parte el archivo en sentencias: cada una empieza en una línea sin sangría que no cierra nada. */
+const trozos = (t: string) => { const r: string[] = []; let nota = false; t.split('\n').forEach((l) => { const abre = /^[^\s})\]]/.test(l); if (abre && !nota) r.push(l); else r[r.length - 1] += '\n' + l; nota = /^\/\*\*/.test(l); }); return r; };
+const js = trozos(sale['dist/a.js']), dts = trozos(sale['dist/a.d.ts']);
+const de = (t: string) => piezas.findIndex((p) => new RegExp(`^(?:/\\*\\*.*\\*/\\n)?(?:export )?(?:declare )?(?:async )?(?:const|let|function|class|interface|type) ${p.v}\\b`).test(t));
+piezas.forEach((p, i) => { if (![...js, ...dts].some((t) => de(t) === i)) throw new Error(`Plano «${titulo}»: no se encuentra ${p.v}`); });
+const lados = [{ n: 'El edificio', f: 'tienda.js', t: js, falta: 'No está en el JavaScript' }, { n: 'El plano', f: 'tienda.d.ts', t: dts, falta: 'No está en el plano' }];
+---
+<div class="panel" data-plano>
+  <div class="cab"><b set:html={enLinea(titulo)} /></div>
+  <div class="seg pad" role="group" aria-label="Elige una pieza">{piezas.map((p, i) => <button type="button" aria-pressed={i === 0 ? 'true' : 'false'}>{p.v}</button>)}</div>
+  <div class="pla">{lados.map((l) => <div>
+    <p>{l.n} <code>{l.f}</code></p>
+    <pre class="cod" tabindex="0"><code>{l.t.map((t) => <span class:list={['pz', { on: de(t) === 0 }]} data-p={de(t)} set:html={pinta(t)} />)}</code></pre>
+    <p class="no" data-hay={piezas.map((_, i) => (l.t.some((t) => de(t) === i) ? 1 : 0)).join('')} data-falta={l.falta}>{l.t.some((t) => de(t) === 0) ? '' : l.falta}</p>
+  </div>)}</div>
+  {piezas.map((p, i) => <p class="di" hidden={i > 0} set:html={enLinea(p.dice)} />)}
+  {dice && <p class="di" set:html={enLinea(dice)} />}
+</div>
+<script>
+  import { marca, todos } from '../../guiones/comun';
+  todos('[data-plano]').forEach((c) => {
+    const bs = todos('.seg button', c), ds = todos('.di', c).slice(0, bs.length);
+    bs.forEach((b, i) => { b.onclick = () => {
+      marca(bs, i); ds.forEach((d, k) => { d.hidden = k !== i; });
+      todos('.pz', c).forEach((p) => p.classList.toggle('on', p.dataset.p === String(i)));
+      todos('.no', c).forEach((n) => { n.textContent = n.dataset.hay![i] === '1' ? '' : n.dataset.falta!; });
+    }; });
+  });
+</script>
+<style is:global>
+  .pla{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));background:var(--codf);border-top:1px solid var(--borde)}.pla>div{min-width:0;display:flex;flex-direction:column}.pla>div+div{background-image:linear-gradient(#6cc5ff14 1px,transparent 1px),linear-gradient(90deg,#6cc5ff14 1px,transparent 1px);background-size:22px 22px;box-shadow:inset 0 0 0 2px #6cc5ff66}.pla p{padding:10px 18px;font-weight:700;font-size:15.5px;margin:0}.pla p code{color:var(--texto2);font-weight:500}.pla .cod{flex:1;background:none;padding-left:0;padding-right:0}.pla .no{min-height:44px;color:var(--no)}
+  .pz{display:block;padding:2px 18px;border-left:4px solid transparent;opacity:.62;width:max-content;min-width:100%;box-sizing:border-box}.pz.on{opacity:1;border-color:var(--a2);background:#ffd95a1f}
+</style>

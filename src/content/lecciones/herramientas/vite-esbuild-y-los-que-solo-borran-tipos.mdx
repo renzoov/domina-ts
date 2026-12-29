@@ -1,0 +1,120 @@
+---
+minutos: 8
+cabecera: 'Vite, esbuild y los que solo borran tipos'
+pregunta: 'Vite arranca en medio segundo un proyecto que `tsc` tarda diez en revisar. ¿Qué se está saltando?'
+resumen: Cómo tratan TypeScript los empaquetadores, qué opciones los protegen y dónde se pone la comprobación.
+ejercicios:
+  - id: por-que
+    tipo: opciones
+    enunciado: '¿Por qué puede traducir cada archivo sin mirar los demás?'
+    opciones: ['Porque es más listo', 'Porque para borrar un tipo no hace falta saber qué es', 'Porque guarda una copia']
+    correcta: 1
+    bien: 'Y así puede hacerlos todos a la vez.'
+    mal: '¿Hace falta entender algo para tacharlo?'
+  - id: export
+    tipo: opciones
+    enunciado: '¿Qué escribes para volver a exportar una interfaz?'
+    opciones: ['`export { Libro } from ''./libro'';`', '`export type { Libro } from ''./libro'';`', 'Da igual']
+    correcta: 1
+    bien: 'Sin `type`, quien solo ve este archivo no sabe si hay que borrarlo.'
+    mal: '¿Cómo sabría qué es `Libro` sin abrir el otro archivo?'
+  - id: donde
+    tipo: opciones
+    enunciado: '¿Dónde pones `tsc --noEmit` en un proyecto con Vite?'
+    opciones: ['En `dev`, antes de arrancar', 'En `build` y en la integración continua', 'En ningún sitio']
+    correcta: 1
+    bien: 'Arrancar rápido y no publicar errores: las dos cosas.'
+    mal: 'Al arrancar te haría esperar cada mañana.'
+---
+
+## Míralo
+
+<Prueba titulo="Un archivo visto de cerca" opciones={[
+  { v: 'Se ve solo', codigo: `interface Libro { titulo: string }\n\nexport const aura: Libro = { titulo: 'Aura' };`, opciones: { isolatedModules: true }, dice: 'Para borrar `: Libro` no hace falta saber qué es. Este archivo se traduce él solo.' },
+  { v: 'No se ve solo', codigo: `declare const enum Talla { S = 1 }\n\nexport const mia = Talla.S;`, opciones: { isolatedModules: true }, espera: [2748], dice: 'Para escribir el `1` hay que leer otro archivo. Un traductor rápido no lo hace.' },
+]} />
+
+## Pruébalo
+
+<Puestos titulo="El camino, otra vez" casos={[
+  { v: 'Todo bien', codigo: `const doble = (n: number) => n * 2;\n\nconsole.log(doble(4));`, avisan: [], dice: 'Cuatro puestos, y ninguna queja.' },
+  { v: 'Falta un campo', codigo: `interface Libro { titulo: string; autor: string }\n\nconst aura: Libro = { titulo: 'Aura' };\nconsole.log(aura.autor.length);`, avisan: ['editor', 'tsc', 'ejecuta'], dice: 'Si te saltas los dos primeros, el siguiente en enterarse es quien usa tu página.' },
+]} />
+
+## La idea
+
+`tsc` lee **todos** los archivos para entender cada tipo. Un empaquetador no los entiende: los **tacha**. Por eso va tan rápido, y por eso no encuentra errores de tipos.
+
+| Herramienta | Quita los tipos con |
+|---|---|
+| Vite, Rolldown | Oxc, en Rust |
+| esbuild | El suyo, en Go |
+| Next, Rspack | SWC, en Rust |
+| Bun | El suyo |
+
+Todas saben también crear lo que Node no crea, como los `enum`. Aun así, son una sintaxis que cada vez se usa menos.
+
+### Trabajar de uno en uno tiene reglas
+
+Quien ve un solo archivo no puede saber si un nombre importado es un tipo. Dos opciones lo resuelven:
+
+- **`isolatedModules`**: prohíbe lo que no se puede traducir archivo a archivo.
+- **`verbatimModuleSyntax`**: además, obliga a marcar los tipos con `type`. Con esta basta.
+
+### Leen un poco del `tsconfig`
+
+Algunas opciones cambian el JavaScript, así que las miran: `jsx`, `target` a veces, `experimentalDecorators`. El resto lo ignoran. En Vite, a qué navegadores apuntas se dice con `build.target`, y los alias, en su configuración.
+
+### Dónde va la comprobación
+
+```json
+{
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build"
+  }
+}
+```
+
+Hay extensiones que enseñan los errores de tipos en la página mientras trabajas. Suelen sobrar: el editor ya lo hace.
+
+Si tu proyecto tiene `tsconfig.app.json` y `tsconfig.node.json`, como las plantillas de Vite, la orden es `tsc -b`.
+
+### Los tipos de Vite
+
+`import.meta.env` y los imports de imágenes los describe `vite/client`. Se cargan con `"types": ["vite/client"]`. Tus variables se añaden así:
+
+```txt
+interface ImportMetaEnv {
+  readonly VITE_API: string;
+}
+```
+
+Recuerda la sección 17: eso es una promesa. Compruébala al arrancar.
+
+## El código
+
+Un borrador de tipos de juguete. Con expresiones regulares no llega muy lejos, y ese es el motivo de que existan Oxc y los demás:
+
+<Editor archivo="tachar.ts" codigo={`const tachar = (ts: string) =>\n  ts\n    .replace(/^interface \\w+ \\{[^}]*\\}\\n*/gm, '')\n    .replace(/: (string|number|boolean)(\\[\\])?/g, '');\n\nconst js = tachar(\`interface Libro { titulo: string }\nfunction doble(n: number): number {\n  return n * 2;\n}\`);\n\nconsole.log(js);\n// ¿Y con { edad: number }? ¿Y dentro de un texto?\nconsole.log(tachar("const t = 'edad: number';"));`} />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="¿Un tipo o un valor?" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "isolatedModules": true,\n    "noEmit": true\n  }\n}', 'libro.ts': 'export interface Libro {\n  titulo: string;\n}', 'index.ts': "export { Libro } from './libro';" }} espera={[1205]} dice="Quien solo ve `index.ts` dejaría la línea, y al ejecutar fallaría: `Libro` no existe. Con `export type`, sabe que hay que tacharla." />
+
+## Ahora lo entiendes
+
+La comprobación. No mira si los tipos están bien: los tacha y sigue. No es un defecto, es un reparto del trabajo. Pero la otra mitad hay que pedirla: `tsc --noEmit`.
+
+<Resumen>
+
+## En resumen
+
+- Los empaquetadores tachan los tipos.
+- Traducen cada archivo por separado.
+- `verbatimModuleSyntax` evita las dudas.
+- La comprobación va en `build` y en la integración continua.
+
+<Esquema slot="dibujo" dos={[['`vite`', 'Tacha y sirve'], ['`tsc`', 'Entiende y revisa']]} />
+
+</Resumen>

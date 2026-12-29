@@ -1,0 +1,165 @@
+---
+minutos: 9
+cabecera: 'Vue, Svelte y Astro'
+pregunta: '`tsc` dice que todo está bien, y en un `.vue` hay un error evidente. ¿No lo ha mirado?'
+resumen: Cómo se tipan los componentes en Vue, Svelte y Astro, y con qué programa se comprueban sus archivos.
+ejercicios:
+  - id: quien
+    tipo: opciones
+    enunciado: '¿Qué orden revisa los `.astro` de un proyecto?'
+    opciones: ['`tsc --noEmit`', '`astro check`', '`astro build`']
+    correcta: 1
+    bien: '`astro build` los construye, pero no revisa los tipos.'
+    mal: '`tsc` a secas no abre esos archivos.'
+  - id: props
+    tipo: opciones
+    enunciado: 'En los tres, ¿qué es lo que de verdad escribes para las propiedades?'
+    opciones: ['Una clase', 'Un tipo o una interfaz normal', 'Un esquema de Zod']
+    correcta: 1
+    bien: 'Cambia la manera de recogerlas, no la de describirlas.'
+    mal: 'Compara los tres ejemplos.'
+  - id: evento
+    tipo: tipos
+    enunciado: 'En Vue, los eventos se describen con sus argumentos en una tupla. Un campo avisa con `cambia`, que lleva un texto, y con `borra`, sin nada. Escribe `Eventos`.'
+    inicio: 'type Eventos = { cambia: unknown; borra: unknown };'
+    solucion: 'type Eventos = { cambia: [texto: string]; borra: [] };'
+    pruebas:
+      - { si: 'Eventos[''cambia'']', da: '[texto: string]' }
+      - { si: 'Eventos[''borra'']', da: '[]' }
+    pistas:
+      - 'Una propiedad por evento.'
+      - 'El valor es una tupla con los argumentos. Vacía, si no lleva ninguno.'
+    bien: 'Tuplas con nombre, de la sección 3, en un sitio inesperado.'
+    mal: 'Cada evento es una lista fija de argumentos.'
+---
+
+## Míralo
+
+Un componente de Vue:
+
+```txt
+<script setup lang="ts">
+const props = defineProps<{ precio: number }>();
+</script>
+
+<template>
+  <p>{{ precio.toUperCase() }}</p>
+</template>
+```
+
+El error está en la plantilla. `tsc` solo entiende TypeScript, y esto es un archivo con tres idiomas dentro.
+
+## Pruébalo
+
+Lo que ve el compilador cuando alguien le traduce el archivo:
+
+<Prueba titulo="Un componente, convertido en TypeScript" opciones={[
+  { v: 'Sin traducir', codigo: `// tarjeta.vue: para tsc, un archivo desconocido\nexport {};`, dice: 'Nada que revisar.' },
+  { v: 'Traducido', codigo: `// Lo que crea la herramienta, sin que lo veas\ndeclare const props: { precio: number };\n\nfunction plantilla() {\n  return props.precio.toUperCase();\n}\nplantilla();`, espera: [2339], dice: 'La plantilla se convierte en código, y el error aparece. Después se traduce la posición para señalar tu línea.' },
+]} />
+
+## La idea
+
+Los tres tienen archivos propios: `.vue`, `.svelte`, `.astro`. Para revisarlos hace falta **alguien que los traduzca** a TypeScript.
+
+| | Se revisa con | En el editor |
+|---|---|---|
+| Vue | `vue-tsc --noEmit` | Vue (Official) |
+| Svelte | `svelte-check` | Svelte for VS Code |
+| Astro | `astro check` | Astro |
+
+Ponlo en la integración continua **en lugar de** `tsc`, o además de él. Es el olvido más común en estos proyectos.
+
+### Con TypeScript 7
+
+Estas herramientas trabajaban con la programación interna de TypeScript 6, y la 7 es otro programa. La 7.1 añade una forma oficial de enchufar traductores, `contentMappers`. Mientras cada una se adapta, es normal que un proyecto tenga **las dos versiones**: la 7 para `tsc`, y la 6 para ellas. La sección 20 cuenta cómo.
+
+### Vue
+
+```txt
+<script setup lang="ts">
+const { precio, moneda = '€' } = defineProps<{
+  precio: number;
+  moneda?: string;
+}>();
+
+const avisa = defineEmits<{ comprar: [cantidad: number] }>();
+const texto = defineModel<string>();
+</script>
+```
+
+- `defineProps<…>()` recibe el tipo. No hay que importarlo.
+- `defineEmits` describe los eventos con tuplas.
+- `ref(0)` deduce `Ref<number>`. Vacío: `ref<Usuario | null>(null)`.
+
+### Svelte
+
+```txt
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+
+  interface Props {
+    precio: number;
+    moneda?: string;
+    children?: Snippet;
+  }
+  let { precio, moneda = '€', children }: Props = $props();
+  let cantidad = $state(1);
+</script>
+```
+
+- Es una desestructuración normal, con su tipo detrás.
+- `$state(1)` deduce `number`.
+- Los eventos son propiedades que son funciones.
+
+### Astro
+
+```txt
+---
+interface Props {
+  precio: number;
+  moneda?: string;
+}
+const { precio, moneda = '€' } = Astro.props;
+---
+<p>{precio} {moneda}</p>
+```
+
+- Si hay una interfaz que se llama `Props`, `Astro.props` la usa. **El nombre importa.**
+- El código de arriba se ejecuta al construir la página. No llega al navegador.
+- Las colecciones de contenido usan esquemas de Zod: la sección 17 entera.
+
+Esta web está hecha con Astro.
+
+### Lo que se lleva de uno a otro
+
+La lógica en archivos `.ts` normales. Los entiende `tsc`, se prueban sin pintar nada, y sobreviven a un cambio de marco.
+
+## El código
+
+La lógica de una tarjeta, fuera del componente:
+
+<Editor archivo="tarjeta.ts" codigo={`export interface Props {\n  precio: number;\n  moneda?: string;\n  oferta?: number;\n}\n\nexport function etiqueta({ precio, moneda = '€', oferta }: Props): string {\n  const final = oferta === undefined ? precio : precio * (1 - oferta / 100);\n  return final.toFixed(2) + ' ' + moneda;\n}\n\nconsole.log(etiqueta({ precio: 20 }));\nconsole.log(etiqueta({ precio: 20, oferta: 25, moneda: '$' }));`} />
+
+El componente solo importa `Props` y `etiqueta`. Da igual cuál de los tres sea.
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Importar un componente" archivos={{ 'app.ts': "import Tarjeta from './Tarjeta.vue';\n\nexport { Tarjeta };", 'Tarjeta.vue': '<template><p>Hola</p></template>', 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "noEmit": true\n  }\n}' }} oculta={['tsconfig.json']} espera={[2307]} dice="`tsc` no sabe qué es un `.vue`. Las plantillas traen un `.d.ts` con `declare module '*.vue'`, o usan `vue-tsc`, que además conoce las propiedades de cada uno." />
+
+## Ahora lo entiendes
+
+No. `tsc` no abre los `.vue`. Usa `vue-tsc`, `svelte-check` o `astro check`, según el tuyo, y ponlo donde pueda impedir una publicación.
+
+<Resumen>
+
+## En resumen
+
+- `tsc` no revisa `.vue`, `.svelte` ni `.astro`.
+- Cada uno tiene su comprobador.
+- Las propiedades son un tipo normal.
+- La lógica, en archivos `.ts`.
+
+<Esquema slot="dibujo" pares={[['Vue', '`vue-tsc`'], ['Svelte', '`svelte-check`'], ['Astro', '`astro check`']]} />
+
+</Resumen>

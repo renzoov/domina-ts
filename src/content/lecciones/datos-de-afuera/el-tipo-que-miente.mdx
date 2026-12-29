@@ -1,0 +1,145 @@
+---
+minutos: 8
+cabecera: 'El tipo que miente: `fetch` y `JSON.parse`'
+pregunta: 'Todo está tipado, no hay ni un `any` y la página se rompe con «undefined». ¿Por dónde entró?'
+resumen: Por qué los datos que vienen de fuera no tienen tipo de verdad, y qué hacer con JSON.parse y fetch.
+ejercicios:
+  - id: any
+    tipo: opciones
+    enunciado: '¿Qué tipo devuelve `JSON.parse(texto)`?'
+    opciones: ['`unknown`', '`any`', '`object`']
+    correcta: 1
+    bien: 'Por eso acepta cualquier anotación sin protestar.'
+    mal: 'Es uno de los pocos que quedan en la biblioteca de JavaScript.'
+  - id: detective
+    tipo: detective
+    enunciado: 'El servidor cambió `precio` por `precioFinal`. ¿En qué línea se rompe?'
+    codigo: |-
+      type Libro = { titulo: string; precio: number };
+      const respuesta = '{ "titulo": "Aura", "precioFinal": 12 }';
+      const libro: Libro = JSON.parse(respuesta);
+      const texto = libro.titulo.toUpperCase();
+      const etiqueta = libro.precio.toFixed(2);
+      console.log(texto, etiqueta);
+    linea: 5
+    salida: "TypeError: Cannot read properties of undefined (reading 'toFixed')"
+    bien: 'La mentira entró dos líneas antes, y nadie se enteró.'
+    mal: 'La línea que miente no es la que falla.'
+  - id: fuera
+    tipo: opciones
+    enunciado: '¿Cuál **no** es un dato de afuera?'
+    opciones: ['`localStorage.getItem(''tema'')`', 'Una constante de tu código', 'Los parámetros de la dirección']
+    correcta: 1
+    bien: 'Esa la ve el compilador. Las otras dos las puede cambiar cualquiera.'
+    mal: '¿Cuál está escrita en un archivo que compilas?'
+---
+
+export const MENTIRA = `interface Usuario {
+  nombre: string;
+  edad: number;
+}
+
+const texto = '{ "nombre": "Ana", "edad": "treinta" }';
+const ana: Usuario = JSON.parse(texto);
+
+console.log(ana.edad + 1);`;
+
+## Míralo
+
+Ni un error. Mira el resultado:
+
+<Editor archivo="usuario.ts" codigo={MENTIRA} />
+
+`treinta1`. El tipo dice `number`, y dentro hay un texto.
+
+## Pruébalo
+
+Tres maneras de recibir lo mismo:
+
+<Prueba titulo="¿Quién avisa?" opciones={[
+  { v: 'Anotar', codigo: `type Usuario = { nombre: string };\n\nconst u: Usuario = JSON.parse('{}');\nconsole.log(u.nombre);`, dice: '`JSON.parse` da `any`, y `any` cabe en todo. Parece comprobado, y no lo está.' },
+  { v: 'as', codigo: `type Usuario = { nombre: string };\n\nconst u = JSON.parse('{}') as Usuario;\nconsole.log(u.nombre);`, dice: 'La misma mentira, escrita de otra forma.' },
+  { v: 'unknown', codigo: `const u: unknown = JSON.parse('{}');\nconsole.log(u.nombre);`, espera: [18046], dice: '**La única sincera.** Dice «no sé qué es», y no te deja seguir hasta que lo compruebes.' },
+]} />
+
+## La idea
+
+TypeScript revisa **tu código**. No ve lo que llega cuando el programa ya está en marcha:
+
+- La respuesta de un servidor.
+- Un formulario, o los parámetros de la dirección.
+- `localStorage`, un archivo, una variable de entorno.
+- Un mensaje de otra ventana.
+
+Ahí un tipo no es una comprobación. Es un **deseo**.
+
+### Los dos culpables
+
+`JSON.parse` y `respuesta.json()` devuelven `any`. Se escribieron así hace años, y cambiarlos rompería medio mundo.
+
+<Recorre titulo="El viaje de una mentira" codigo={"type Libro = { titulo: string; precio: number };\n\nasync function cargar(): Promise<Libro> {\n  const r = await fetch('/libro');\n  return r.json();\n}\n\nfunction pintar(libro: Libro) {\n  return libro.precio.toFixed(2);\n}"} pasos={[
+  { l: 4, dice: 'Llega algo del servidor. Podría ser una página de error.' },
+  { l: 5, dice: '`r.json()` es `Promise<any>`. **Aquí entra la mentira**, sin un aviso.' },
+  { l: 3, dice: 'Desde este punto todo el mundo cree que es un `Libro`.' },
+  { l: 9, dice: 'Y aquí se rompe. Lejos, quizá otro día, y en una función que está bien.' },
+]} />
+
+### La regla
+
+**Lo de fuera entra como `unknown`.** Se comprueba **una vez**, en la puerta. Dentro ya se puede confiar.
+
+Las dos lecciones siguientes enseñan a hacer esa puerta.
+
+### `fetch` tiene otra trampa
+
+No falla con un 404. Solo lanza un error si no hay conexión. Mira siempre `r.ok` antes de leer nada:
+
+```ts
+async function pedir(url: string): Promise<unknown> {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('El servidor respondió ' + r.status);
+  return r.json();
+}
+```
+
+Fíjate en el `Promise<unknown>`. Con eso, nadie puede usar la respuesta sin mirarla.
+
+## El código
+
+<Frontera titulo="La puerta" tipo="Usuario" control={`type Usuario = { nombre: string; edad: number };\n\nexport function control(dato: unknown): { ok: true; valor: Usuario } | { ok: false; error: string } {\n  if (typeof dato !== 'object' || dato === null) return { ok: false, error: 'No es un objeto' };\n  if (!('nombre' in dato) || typeof dato.nombre !== 'string') return { ok: false, error: 'nombre: falta, o no es un texto' };\n  if (!('edad' in dato) || typeof dato.edad !== 'number') return { ok: false, error: 'edad: falta, o no es un número' };\n  return { ok: true, valor: { nombre: dato.nombre, edad: dato.edad } };\n}`} paquetes={[
+  { v: 'Correcto', json: '{\n  "nombre": "Ana",\n  "edad": 30\n}', entra: true, dice: 'Tiene lo que hace falta. Entra, y ya es un `Usuario` de verdad.' },
+  { v: 'Edad en texto', json: '{\n  "nombre": "Ana",\n  "edad": "treinta"\n}', entra: false, dice: 'El del principio. Se para aquí, y el motivo está claro.' },
+  { v: 'Un error', json: '{\n  "error": "Sin permiso"\n}', entra: false, dice: 'Los servidores también contestan esto. No es un usuario.' },
+  { v: 'Una página', json: '<!doctype html>', entra: false, dice: 'Ni siquiera es JSON. `JSON.parse` lanza un error: hay que capturarlo.' },
+]} />
+
+## Predice
+
+<Predice pregunta="¿Compila?" codigo={`const guardado = localStorage.getItem('tema');\nconst tema: string = guardado;`} espera={[2322]} opciones={['Sí', 'No: puede ser `null`']} correcta={1} />
+
+`localStorage` está bien descrito. Dice la verdad: puede no haber nada.
+
+## ¿Por qué no compila?
+
+<Codigo espera={[18046]} codigo={`async function nombre(url: string) {\n  const r = await fetch(url);\n  const datos: unknown = await r.json();\n  return datos.nombre;\n}`}>
+  <p>Es lo que queremos. <code>unknown</code> te obliga a comprobar antes de leer.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Por la puerta: un `JSON.parse` o un `r.json()`. Había un `any`, pero no lo escribiste tú.
+
+Busca esos dos nombres en tu proyecto. Cada uno necesita un control.
+
+<Resumen>
+
+## En resumen
+
+- Los tipos no comprueban nada al ejecutar.
+- `JSON.parse` y `r.json()` devuelven `any`.
+- Lo de fuera entra como `unknown`.
+- Se comprueba una vez, en la puerta.
+
+<Esquema slot="dibujo" camino={['Afuera', '`unknown`', 'Control', '`Usuario`']} />
+
+</Resumen>

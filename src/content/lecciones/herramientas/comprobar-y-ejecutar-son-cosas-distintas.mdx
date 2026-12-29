@@ -1,0 +1,114 @@
+---
+minutos: 8
+pregunta: 'El editor subraya en rojo, y la página funciona. ¿A quién le haces caso?'
+resumen: Los cuatro puestos por los que pasa tu código, qué mira cada uno y por qué un error de tipos no detiene nada por sí solo.
+ejercicios:
+  - id: orden
+    tipo: ordena
+    enunciado: 'Ordena el camino de un archivo, desde que lo escribes.'
+    pasos: ['El editor lo subraya', '`tsc` revisa el proyecto entero', 'El empaquetador quita los tipos', 'El navegador lo ejecuta']
+    bien: 'Y solo los dos primeros miran los tipos.'
+    mal: 'Los tipos se miran antes de quitarlos.'
+  - id: quien
+    tipo: opciones
+    enunciado: 'Solo ejecutas `vite build` antes de publicar. Hay un error de tipos. ¿Qué pasa?'
+    opciones: ['No construye', 'Construye y se publica', 'Construye, pero avisa']
+    correcta: 1
+    bien: 'Nadie le pidió a `tsc` que mirara.'
+    mal: 'Un empaquetador no comprueba tipos.'
+  - id: abierto
+    tipo: opciones
+    enunciado: 'Cambias el tipo de una función que usan doce archivos cerrados. ¿Qué enseña el editor?'
+    opciones: ['Los errores de los doce', 'Casi siempre, solo los del que tienes abierto', 'Nada']
+    correcta: 1
+    bien: 'Para verlos todos, `tsc --noEmit`.'
+    mal: 'Por rapidez, el editor se centra en lo que ves.'
+---
+
+## Míralo
+
+Elige un fallo y síguelo por los cuatro puestos. Cada respuesta es de verdad:
+
+<Puestos titulo="¿Quién se entera?" casos={[
+  { v: 'De tipos', codigo: `const precio: number = '8';\n\nconsole.log(precio + 1);`, avisan: ['editor', 'tsc'], dice: 'Los dos primeros avisan. Los otros dos siguen adelante, y sale `81`.' },
+  { v: 'De escritura', codigo: `const precio: = 8;\n\nconsole.log(precio + 1);`, avisan: ['editor', 'tsc', 'empaqueta'], dice: 'Si no se puede leer, no se puede traducir. Aquí se paran todos.' },
+  { v: 'Un dato de fuera', codigo: `const u: { nombre: string } = JSON.parse('{}');\n\nconsole.log(u.nombre.trim());`, avisan: ['ejecuta'], dice: 'Para los tipos está perfecto. Solo se nota al ejecutar: es la sección 17.' },
+  { v: 'Archivo cerrado', cerrado: true, codigo: `const precio: number = '8';\n\nconsole.log(precio + 1);`, avisan: ['tsc'], dice: 'El editor mira lo que tienes abierto. **Solo `tsc` mira el proyecto entero.**' },
+]} />
+
+## Pruébalo
+
+El editor de esta página también tiene los dos trabajos separados: subraya, y aun así ejecuta. Abre la pestaña «Resultado»:
+
+<Editor archivo="precio.ts" espera={[2322]} codigo={`const precio: number = '8';\n\nconsole.log(precio + 1);`} />
+
+## La idea
+
+Hay dos preguntas distintas:
+
+- **¿Está bien?** La contesta el comprobador: `tsc`, o el editor, que usa el mismo.
+- **¿Qué hace?** La contesta quien ejecuta, que ya no ve los tipos.
+
+En otros lenguajes las hace el mismo programa: si no compila, no hay nada que ejecutar. En TypeScript van por separado, a propósito. Puedes probar una idea a medio escribir, y pasar un proyecto de JavaScript poco a poco.
+
+El precio: **si nadie pregunta, nadie contesta.**
+
+### Quién hace qué
+
+| Puesto | Mira | No mira |
+|---|---|---|
+| Editor | El archivo abierto | Los demás, casi nunca |
+| `tsc --noEmit` | Todo el proyecto | Los datos de fuera |
+| Empaquetador | Que se pueda leer | Los tipos |
+| Pruebas | Lo que hace | Lo que no pruebas |
+
+Se completan. Ninguno sustituye a los demás.
+
+### Lo mínimo
+
+Tres órdenes en el `package.json`:
+
+```json
+{
+  "scripts": {
+    "dev": "vite",
+    "revisar": "tsc --noEmit",
+    "construir": "npm run revisar && vite build"
+  }
+}
+```
+
+Y mientras trabajas, en otra terminal, `npx tsc --noEmit --watch`. Ahí ves los errores de todo el proyecto al momento.
+
+### El rojo no siempre urge
+
+A mitad de un cambio es normal tener errores. Sigue probando. Lo que no debe pasar es que lleguen a los demás: eso lo impide la integración continua, en la lección 7.
+
+## Predice
+
+<Predice pregunta="Con `noEmitOnError` apagado, ¿`tsc` crea este `.js`?" codigo={`const total: number = 'diez';`} espera={[2322]} opciones={['Sí, y avisa', 'No crea nada']} correcta={0} />
+
+Hasta `tsc` separa los dos trabajos.
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2345]} codigo={`function saludar(nombre: string) {\n  return 'Hola, ' + nombre;\n}\n\nsaludar(42);`}>
+  <p>Al ejecutar sale «Hola, 42», y no se rompe nada. El error no dice «esto falla». Dice «esto no es lo que prometiste».</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Al editor. Que funcione hoy, con tus datos, no quiere decir que esté bien. El rojo habla de los casos que no has probado.
+
+<Resumen>
+
+## En resumen
+
+- Comprobar y ejecutar son trabajos separados.
+- El empaquetador quita los tipos sin mirarlos.
+- El editor ve lo abierto; `tsc`, todo.
+- Si nadie ejecuta `tsc`, nadie comprueba.
+
+<Esquema slot="dibujo" camino={['Editor', '`tsc`', 'Empaquetador', 'Ejecución']} />
+
+</Resumen>

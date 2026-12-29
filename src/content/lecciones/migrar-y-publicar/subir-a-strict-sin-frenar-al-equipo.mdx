@@ -1,0 +1,141 @@
+---
+minutos: 9
+cabecera: 'Subir a `strict` sin frenar al equipo'
+pregunta: 'Enciendes `strict` y salen 1.400 errores. ¿Lo apagas?'
+resumen: Cómo encender strict por piezas o por carpetas, en qué orden, y cómo evitar que los errores vuelvan.
+ejercicios:
+  - id: primera
+    tipo: opciones
+    enunciado: '¿Qué pieza conviene encender primero?'
+    opciones: ['`strictNullChecks`', '`noImplicitAny`', 'Da igual']
+    correcta: 1
+    bien: 'Sin tipos en los parámetros, las demás no tienen qué mirar.'
+    mal: '¿De qué sirve vigilar los `null` de un `any`?'
+  - id: expect
+    tipo: opciones
+    enunciado: 'Un error que no puedes arreglar hoy. ¿Por qué `@ts-expect-error` y no `@ts-ignore`?'
+    opciones: ['Es más corto', 'Porque avisará el día que ya no haga falta', 'Son iguales']
+    correcta: 1
+    bien: 'Se limpia solo.'
+    mal: 'Uno de los dos espera un error. ¿Y si no lo hay?'
+  - id: compila
+    tipo: compila
+    enunciado: 'Acabas de encender `strictNullChecks`. Arréglalo sin `!` y sin inventarte datos: si no hay jefe, `Sin jefe`.'
+    inicio: |-
+      interface Persona { nombre: string; jefe?: Persona }
+
+      const gente: Persona[] = [{ nombre: 'Ana' }, { nombre: 'Luis', jefe: { nombre: 'Ana' } }];
+
+      function jefeDe(nombre: string): string {
+        const p = gente.find((x) => x.nombre === nombre);
+        return p.jefe.nombre.toUpperCase();
+      }
+    solucion: |-
+      interface Persona { nombre: string; jefe?: Persona }
+
+      const gente: Persona[] = [{ nombre: 'Ana' }, { nombre: 'Luis', jefe: { nombre: 'Ana' } }];
+
+      function jefeDe(nombre: string): string {
+        const p = gente.find((x) => x.nombre === nombre);
+        return p?.jefe?.nombre.toUpperCase() ?? 'Sin jefe';
+      }
+    prueba: "console.log(jefeDe('Luis'), '·', jefeDe('Ana'), '·', jefeDe('Eva'));"
+    salida: 'ANA · Sin jefe · Sin jefe'
+    pistas:
+      - 'Hay dos cosas que pueden faltar: la persona y su jefe.'
+      - '`?.` en cada una, y `??` al final.'
+    bien: 'Dos errores del compilador, dos fallos de verdad.'
+    mal: '¿Qué pasa con alguien que no está en la lista?'
+---
+
+export const VIEJO = "export function buscar(lista, id) {\n  return lista.find((x) => x.id === id);\n}\n\nexport function etiqueta(lista: { id: number; nombre: string }[], id: number) {\n  const p = lista.find((x) => x.id === id);\n  return p.nombre.toUpperCase();\n}";
+export const T = (o) => `{\n  "compilerOptions": {\n    "module": "esnext",\n    "noEmit": true,\n    ${o}\n  }\n}`;
+
+## Míralo
+
+El mismo archivo, exigiendo un poco más cada vez:
+
+<Migra titulo="Una pieza cada vez" etapas={[
+  { v: 'Sin strict', config: T('"strict": false'), archivos: { 'buscar.ts': VIEJO }, abre: 'buscar.ts', dice: 'Todo en orden… porque nadie pregunta.' },
+  { v: 'noImplicitAny', config: T('"strict": false,\n    "noImplicitAny": true'), archivos: { 'buscar.ts': VIEJO }, espera: [7006, 7006, 7006], abre: 'buscar.ts', dice: 'Primero, los tipos que faltan.' },
+  { v: 'strictNullChecks', config: T('"strict": false,\n    "noImplicitAny": true,\n    "strictNullChecks": true'), archivos: { 'buscar.ts': VIEJO.replace('lista, id', 'lista: { id: number }[], id: number') }, espera: [18048], abre: 'buscar.ts', dice: 'Después, lo que puede faltar. Aquí es donde salen los fallos de verdad.' },
+  { v: 'strict', config: T('"strict": true'), archivos: { 'buscar.ts': VIEJO.replace('lista, id', 'lista: { id: number }[], id: number').replace('p.nombre.toUpperCase()', "p?.nombre.toUpperCase() ?? 'Sin nombre'") }, abre: 'tsconfig.json', dice: 'Las dos líneas se cambian por una.' },
+]} />
+
+## Pruébalo
+
+Cambia en la configuración `noImplicitAny` y `strictNullChecks`, de una en una, y mira qué aparece:
+
+<Archivos archivo="buscar.ts" config={`{\n  "compilerOptions": {\n    "strict": false,\n    "noImplicitAny": true,\n    "strictNullChecks": false\n  }\n}`} espera={[7006, 7006, 7006]} codigo={VIEJO} />
+
+## La idea
+
+1.400 errores no son 1.400 problemas. Suelen salir de unos pocos tipos mal puestos que se repiten. Y no hay que arreglarlos hoy: hay que conseguir que **mañana no sean 1.401**.
+
+Hay tres caminos. Se pueden mezclar.
+
+### Por piezas
+
+Enciende una, arregla, sube. Este orden funciona:
+
+1. `noImplicitAny`: pone los tipos que faltan.
+2. `strictNullChecks`: la que más encuentra, y la que más cuesta.
+3. Las demás. Casi siempre dan muy poco trabajo.
+4. Cambia todo por `"strict": true`.
+
+### Por carpetas
+
+Un `tsconfig` más exigente para lo que ya está limpio:
+
+<Proyecto titulo="tsconfig.estricto.json" args={['-p', 'tsconfig.estricto.json']} archivos={{ 'tsconfig.estricto.json': '{\n  "extends": "./tsconfig.json",\n  "include": ["src/pagos"],\n  "compilerOptions": { "strict": true }\n}', 'tsconfig.json': '{\n  "include": ["src"],\n  "compilerOptions": {\n    "module": "esnext",\n    "noEmit": true,\n    "strict": false\n  }\n}', 'src/pagos/cobrar.ts': 'export const cobrar = (importe: number) => importe.toFixed(2);', 'src/viejo/notas.ts': 'export const nota = (x) => x;' }} abre="tsconfig.estricto.json" dice="La integración continua ejecuta los dos. La lista de `include` solo crece. Ojo: si `pagos` importa algo de `viejo`, ese archivo también se revisa con `strict`." />
+
+### Con una línea base
+
+Enciende `strict`, y a cada error de hoy ponle encima una marca:
+
+```txt
+// @ts-expect-error strict: pendiente
+```
+
+Se puede hacer con un pequeño programa. Desde ese día, el código nuevo ya nace con `strict`, y los pendientes se cuentan con una búsqueda. Como es `@ts-expect-error`, cuando alguien arregle uno sin darse cuenta, el compilador pedirá quitar la marca.
+
+Es el camino más rápido para proteger un proyecto grande.
+
+### Lo que no conviene
+
+- **`!` en todas partes.** Es apagar `strictNullChecks` a mano, y para siempre.
+- **`any` para acabar antes.** Si no sabes qué es, `unknown`.
+- **Un cambio de 300 archivos.** Nadie lo puede revisar, y choca con el trabajo de todos.
+
+### Repartir
+
+Un poco por semana, elegido por quien conoce esa parte. Poned el número de pendientes a la vista. Que baje anima más que cualquier plan.
+
+## El código
+
+Un contador de pendientes por carpeta:
+
+<Editor archivo="pendientes.ts" codigo={`const archivos: Record<string, string> = {\n  'pagos/cobrar.ts': '',\n  'viejo/notas.ts': '// @ts-expect-error strict: pendiente\\nx;\\n// @ts-expect-error strict: pendiente\\ny;',\n  'viejo/lista.ts': '// @ts-expect-error strict: pendiente\\nz;',\n};\n\nconst cuenta = new Map<string, number>();\nfor (const [ruta, texto] of Object.entries(archivos)) {\n  const carpeta = ruta.split('/')[0] ?? ruta;\n  const n = texto.match(/strict: pendiente/g)?.length ?? 0;\n  cuenta.set(carpeta, (cuenta.get(carpeta) ?? 0) + n);\n}\n\nfor (const [carpeta, n] of cuenta) {\n  console.log(carpeta.padEnd(8), n === 0 ? '✓ limpia' : '█'.repeat(n) + ' ' + n);\n}`} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2578]} codigo={`const nombre = 'Ana';\n\n// @ts-expect-error strict: pendiente\nconsole.log(nombre.toUpperCase());`}>
+  <p>Alguien ya lo arregló, y la marca sobra. Esta es la ventaja sobre <code>@ts-ignore</code>, que se habría quedado ahí para siempre.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+No. Congela los de hoy con una marca, y deja `strict` encendido. Lo nuevo ya sale bien, y la deuda solo puede bajar.
+
+<Resumen>
+
+## En resumen
+
+- Primero que no crezca, después que baje.
+- `noImplicitAny` antes que `strictNullChecks`.
+- `@ts-expect-error` se limpia solo.
+- Cambios pequeños y a menudo.
+
+<Esquema slot="dibujo" camino={['1.400', 'Congelar', 'Por carpetas', '0']} />
+
+</Resumen>

@@ -1,0 +1,126 @@
+---
+minutos: 10
+cabecera: 'El DOM: buscar elementos sin mentir'
+pregunta: '`document.querySelector(''.correo'').value`. Dos errores en una línea. ¿Qué sabe el compilador que tú no?'
+resumen: Qué tipo devuelve cada forma de buscar en la página, cómo comprobar el elemento de verdad y por qué evitar as.
+ejercicios:
+  - id: tipo
+    tipo: compilador
+    enunciado: '¿Qué tipo tiene cada uno?'
+    codigo: |-
+      const enlace = document.querySelector('a');
+      const aviso = document.querySelector('.aviso');
+      const creado = document.createElement('canvas');
+    preguntas:
+      - { nombre: enlace, vez: 1, opciones: ['Element | null', 'HTMLAnchorElement | null', 'HTMLElement'] }
+      - { nombre: aviso, vez: 1, opciones: ['HTMLElement | null', 'any', 'Element | null'] }
+      - { nombre: creado, vez: 1, opciones: ['HTMLCanvasElement', 'HTMLCanvasElement | null', 'Element'] }
+    bien: 'Con una etiqueta sabe cuál es. Con una clase, no. Y lo que creas, existe.'
+    mal: '¿Qué dice el selector sobre la etiqueta?'
+  - id: generico
+    tipo: opciones
+    enunciado: '`querySelector<HTMLInputElement>(''.correo'')` y en la página es un `<div>`. ¿Quién avisa?'
+    opciones: ['El compilador', 'El navegador, al buscar', 'Nadie, hasta que uses `.value`']
+    correcta: 2
+    bien: 'Ese genérico es un `as` con otra ropa.'
+    mal: 'El tipo no viaja hasta la página.'
+  - id: instancia
+    tipo: opciones
+    enunciado: '`if (el instanceof HTMLInputElement)`. ¿Qué comprueba, además del tipo?'
+    opciones: ['Que no es `null`', 'Nada más', 'Que es visible']
+    correcta: 0
+    bien: 'Una sola comprobación resuelve las dos dudas.'
+    mal: '`null instanceof` lo que sea da `false`.'
+---
+
+## Míralo
+
+<Codigo espera={[2531, 2339]} codigo={`const correo = document.querySelector('.correo').value;`} />
+
+El compilador no ve tu HTML. Sabe dos cosas: que quizá **no hay nada** con esa clase, y que, si lo hay, puede ser **cualquier elemento**. Solo algunos tienen `value`.
+
+## Pruébalo
+
+Cada clase añade algo a la anterior. Elige una y mira qué tiene:
+
+<Arbol titulo="La familia del DOM" clases={[
+  { n: 'EventTarget', dice: 'Solo sabe escuchar. También son `EventTarget` la ventana o una petición.' },
+  { n: 'Node', de: 'EventTarget', dice: 'Cualquier cosa del árbol, también los textos y los comentarios.' },
+  { n: 'Element', de: 'Node', dice: 'Una etiqueta, sea de HTML o de SVG. **Esto da `querySelector` con una clase.**' },
+  { n: 'HTMLElement', de: 'Element', dice: 'Una etiqueta de HTML. Ya tiene estilos, foco y clic.' },
+  { n: 'HTMLAnchorElement', de: 'HTMLElement', dice: 'Un enlace: tiene `href`, y no `value`.' },
+  { n: 'HTMLInputElement', de: 'HTMLElement', dice: 'Un campo. Para llegar a `value` hay que bajar hasta aquí.' },
+]} props={['addEventListener', 'textContent', 'querySelector', 'classList', 'style', 'focus', 'href', 'value', 'checked']} />
+
+## La idea
+
+### Qué da cada búsqueda
+
+| Escribes | Da |
+|---|---|
+| `querySelector('input')` | `HTMLInputElement \| null` |
+| `querySelector('.correo')` | `Element \| null` |
+| `querySelector('form input')` | `Element \| null` |
+| `getElementById('correo')` | `HTMLElement \| null` |
+| `querySelectorAll('li')` | `NodeListOf<HTMLLIElement>` |
+| `createElement('a')` | `HTMLAnchorElement` |
+
+Si el selector es **solo una etiqueta**, sabe cuál es. Con cualquier otra cosa, no se arriesga.
+
+### Comprobar de verdad: `instanceof`
+
+Las clases del DOM existen al ejecutar. Así que se puede preguntar:
+
+<Prueba titulo="Tres formas de llegar a value" opciones={[
+  { v: 'as', codigo: `const correo = document.querySelector('.correo') as HTMLInputElement;\nconsole.log(correo.value);`, dice: 'Calla los dos errores. Si alguien cambia el HTML, falla en otro sitio y sin explicación.' },
+  { v: 'instanceof', codigo: `const correo = document.querySelector('.correo');\n\nif (correo instanceof HTMLInputElement) {\n  console.log(correo.value);\n}`, dice: 'Descarta el `null` y el elemento equivocado, a la vez.' },
+  { v: 'Una ayuda', codigo: `function busca<T extends Element>(selector: string, clase: new () => T): T {\n  const el = document.querySelector(selector);\n  if (!(el instanceof clase)) throw new Error('No encuentro ' + selector);\n  return el;\n}\n\nconst correo = busca('.correo', HTMLInputElement);\nconsole.log(correo.value);`, dice: 'Si es imprescindible, que falle **aquí** y con el nombre. Úsala en toda la página.' },
+]} />
+
+### El `!`, con cuidado
+
+`document.querySelector('main')!` es aceptable cuando el HTML es tuyo y está en el mismo archivo. Es decir «lo sé yo». Si te equivocas, fallará en la línea siguiente.
+
+### `null` no siempre es un error
+
+A veces el elemento es opcional: un aviso que solo sale en algunas páginas. Entonces, `?.`:
+
+```ts
+document.querySelector('.aviso')?.classList.add('visto');
+```
+
+### Los atributos propios
+
+`el.dataset.id` es `string | undefined`. Siempre un texto, como los formularios.
+
+## El código
+
+<Codigo codigo={`const lista = document.createElement('ul');\n\nfor (const nombre of ['Ana', 'Luis']) {\n  const fila = document.createElement('li');\n  fila.textContent = nombre;\n  lista.append(fila);\n}\n\n// Cada uno es un HTMLLIElement, sin comprobar nada\nfor (const fila of lista.querySelectorAll('li')) {\n  fila.value = 1;\n}\n\ndocument.querySelector('main')?.append(lista);`} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2339]} codigo={`const filas = document.querySelectorAll('.fila');\n\nfor (const fila of filas) {\n  fila.style.color = 'gold';\n}`}>
+  <p>Son <code>Element</code>, y esos pueden no tener <code>style</code>. Usa <code>querySelectorAll&lt;HTMLElement&gt;('.fila')</code> si el HTML es tuyo, o comprueba con <code>instanceof</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Sabe que `.correo` puede no estar, y que puede no ser un campo. `instanceof HTMLInputElement` contesta las dos preguntas:
+
+```ts
+const correo = document.querySelector('.correo');
+if (correo instanceof HTMLInputElement) console.log(correo.value);
+```
+
+<Resumen>
+
+## En resumen
+
+- Buscar puede dar `null`. Crear, no.
+- Con una etiqueta sabe el tipo; con una clase, `Element`.
+- `instanceof` comprueba de verdad.
+- `as` y `querySelector<T>` solo prometen.
+
+<Esquema slot="dibujo" camino={['`Element | null`', '`instanceof`', '`HTMLInputElement`']} />
+
+</Resumen>

@@ -1,0 +1,119 @@
+---
+minutos: 10
+cabecera: '`module` y `moduleResolution`'
+pregunta: '`"module": "esnext"` o `"nodenext"`. ¿Qué cambia, y cuál es el tuyo?'
+resumen: Qué hacen module y moduleResolution en TypeScript 7, cómo encuentra un import su archivo y qué valor elegir en cada proyecto.
+ejercicios:
+  - id: node
+    tipo: opciones
+    enunciado: 'Un servidor que Node ejecuta sin empaquetador. ¿Qué pones?'
+    opciones: ['`"module": "nodenext"`', '`"module": "preserve"`', '`"module": "commonjs"`']
+    correcta: 0
+    bien: 'TypeScript busca los archivos igual que lo hará Node.'
+    mal: '¿Quién va a leer esos imports al final?'
+  - id: vieja
+    tipo: opciones
+    enunciado: 'Una guía dice `"moduleResolution": "node"`. En TypeScript 7…'
+    opciones: ['Es lo recomendado', 'Ya no existe', 'Es lo mismo que `nodenext`']
+    correcta: 1
+    bien: 'Imitaba a Node 10. Hoy, `nodenext` o `bundler`.'
+    mal: 'Ese nombre se refería a una versión de Node de 2018.'
+  - id: orden
+    tipo: ordena
+    enunciado: 'Con un empaquetador, ordena por dónde busca `./datos`.'
+    pasos: ['`datos.ts`', '`datos.tsx`', '`datos.d.ts`', '`datos/index.ts`']
+    bien: 'Primero el archivo, y al final la carpeta.'
+    mal: 'El código va antes que los tipos sueltos, y la carpeta es lo último.'
+---
+
+export const T = (m) => `{\n  "compilerOptions": {\n    "module": "${m}",\n    "noEmit": true\n  }\n}`;
+export const PKG = '{ "type": "module" }';
+
+## Míralo
+
+El mismo `import`, con dos valores de `module`:
+
+<Proyecto titulo="¿Vale sin extensión?" archivos={{ 'package.json': PKG, 'app.ts': "import { doble } from './cuentas';\n\nconsole.log(doble(2));", 'cuentas.ts': 'export const doble = (n: number) => n * 2;' }} casos={[
+  { v: 'nodenext', archivos: { 'tsconfig.json': T('nodenext') }, espera: [2835], dice: 'Node no adivina extensiones. Si no la escribes, fallará al ejecutar, y TypeScript te lo dice antes.' },
+  { v: 'esnext', archivos: { 'tsconfig.json': T('esnext') }, abre: 'tsconfig.json', dice: 'Aquí se supone que hay un empaquetador, y esos sí la adivinan.' },
+]} />
+
+## Pruébalo
+
+El viaje de un `import` hasta su archivo. Cada parada sale del compilador:
+
+<Resuelve titulo="¿Dónde está?" casos={[
+  { v: 'Un archivo', busca: './cuentas', archivos: { 'tsconfig.json': T('esnext'), 'src/app.ts': "import { doble } from './cuentas';\nconsole.log(doble(2));", 'src/cuentas.ts': 'export const doble = (n: number) => n * 2;' }, dice: 'Prueba con `.ts` y acierta a la primera.' },
+  { v: 'Una carpeta', busca: './cuentas', archivos: { 'tsconfig.json': T('esnext'), 'src/app.ts': "import { doble } from './cuentas';\nconsole.log(doble(2));", 'src/cuentas/index.ts': 'export const doble = (n: number) => n * 2;' }, dice: 'No hay ningún archivo con ese nombre. Mira si es una carpeta con un `index`.' },
+  { v: 'Un paquete', busca: 'fechas', archivos: { 'tsconfig.json': T('esnext'), 'src/app.ts': "import { hoy } from 'fechas';\nconsole.log(hoy());", 'node_modules/fechas/package.json': '{ "name": "fechas", "version": "1.0.0", "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } } }', 'node_modules/fechas/dist/index.d.ts': 'export declare function hoy(): string;', 'node_modules/fechas/dist/index.js': "export const hoy = () => 'hoy';" }, dice: 'Sin punto delante es un paquete. Sube de carpeta en carpeta hasta dar con `node_modules`, y lee su `package.json`.' },
+  { v: 'No está', busca: './cuentas', llega: false, archivos: { 'package.json': PKG, 'tsconfig.json': T('nodenext'), 'src/app.ts': "import { doble } from './cuentas';\nconsole.log(doble(2));", 'src/cuentas.ts': 'export const doble = (n: number) => n * 2;' }, dice: 'Con `nodenext` y sin extensión ni siquiera prueba con `.ts`: hace lo mismo que hará Node.' },
+]} />
+
+## La idea
+
+TypeScript no ejecuta tus imports. Solo tiene que **acertar** qué archivo va a cargar quien los ejecute. Estas dos opciones le dicen a quién imitar.
+
+- **`module`**: qué clase de módulos hay, y qué sintaxis sale.
+- **`moduleResolution`**: con qué reglas se busca cada archivo.
+
+Casi nunca hace falta la segunda: se elige sola según la primera.
+
+### Cuál es el tuyo
+
+| Quién lee los imports | `module` | Busca como |
+|---|---|---|
+| Vite, esbuild, Bun, Next… | `esnext` o `preserve` | `bundler` |
+| Node | `nodenext` | `nodenext` |
+| Quien instale tu librería | `nodenext` | `nodenext` |
+
+Para una librería se elige la más estricta: si funciona con las reglas de Node, funciona en todas partes.
+
+### Qué cambia de verdad
+
+| | `bundler` | `nodenext` |
+|---|---|---|
+| `'./cuentas'` sin extensión | Sí | No |
+| `'./carpeta'` con un `index` | Sí | No |
+| Mira `"type"` en `package.json` | No | Sí |
+| Respeta `exports` | Sí | Sí |
+
+### `preserve`
+
+Deja cada `import` y cada `require` tal como lo escribiste. Va bien si todo pasa por un empaquetador.
+
+### Cuando no lo encuentra
+
+Pide el viaje completo:
+
+```txt
+npx tsc --noEmit --traceResolution
+```
+
+Es largo, pero lo cuenta todo. Busca el nombre de tu import y lee desde ahí. El dibujo de arriba está hecho con esto.
+
+## El código
+
+<Proyecto titulo="Un servidor de verdad" archivos={{ 'package.json': PKG, 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "nodenext",\n    "rootDir": "src",\n    "outDir": "dist"\n  }\n}', 'src/app.ts': "import { doble } from './cuentas.js';\n\nconsole.log(doble(2));", 'src/cuentas.ts': 'export const doble = (n: number) => n * 2;' }} sale={['dist/app.js']} corre="dist/app.js" abre="src/app.ts" dice="Se importa `./cuentas.js`, y el archivo es `cuentas.ts`. Parece un error, y no lo es: dentro de dos lecciones." />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Reglas de 2018" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "moduleResolution": "node",\n    "noEmit": true\n  }\n}', 'app.ts': 'export {};' }} espera={[5108]} dice="`node` imitaba a Node 10, que no conocía `exports`. Quita la línea: con `esnext` ya se busca como un empaquetador." />
+
+## Ahora lo entiendes
+
+Cambia **a quién imita** TypeScript. Con empaquetador, `esnext`. Si lo ejecuta Node, o si publicas una librería, `nodenext`.
+
+Y no escribas `moduleResolution`, salvo que sepas muy bien por qué.
+
+<Resumen>
+
+## En resumen
+
+- `module` dice quién leerá tus imports.
+- `moduleResolution` se elige sola.
+- Empaquetador: `esnext`. Node y librerías: `nodenext`.
+- `--traceResolution` cuenta el viaje entero.
+
+<Esquema slot="dibujo" pares={[['Vite, Bun', '`esnext`'], ['Node', '`nodenext`'], ['Librería', '`nodenext`']]} />
+
+</Resumen>

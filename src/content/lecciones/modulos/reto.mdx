@@ -1,0 +1,80 @@
+---
+minutos: 15
+cabecera: 'Reto: módulos'
+pregunta: 'Compila en tu equipo y falla en el servidor. ¿Encuentras el import culpable?'
+resumen: Reto de la sección 15. Diagnostica imports que fallan y decide la configuración de módulos de un proyecto.
+ejercicios:
+  - { id: script, tipo: opciones, enunciado: 'Un archivo sin `import` ni `export` declara `const status`. ¿Por qué da error?', opciones: ['`status` es una palabra reservada', 'Es un script, y el navegador ya tiene un `status` global', 'Falta el tipo'], correcta: 1, bien: 'Conviértelo en módulo y se acabó.', mal: '¿Con quién comparte sus nombres un script?' }
+  - id: fallo
+    tipo: opciones
+    enunciado: '`tsc` no da errores y Node dice esto. ¿Qué hay en el `tsconfig`?'
+    texto: |-
+      Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@/util'
+    opciones: ['Un `paths` que solo entiende TypeScript', 'Un `types` vacío', 'Un `target` antiguo']
+    correcta: 0
+    bien: 'Con `#` e `imports`, los dos se enteran.'
+    mal: '`@/` es un atajo. ¿Quién lo conoce?'
+  - id: nombre
+    tipo: opciones
+    enunciado: 'Y ahora, esto. ¿Qué cambias?'
+    texto: |-
+      SyntaxError: The requested module './datos.ts' does not
+      provide an export named 'Usuario'
+    opciones: ['Exportar `Usuario` como `default`', 'Marcarlo: `type Usuario`', 'Añadir `.js`']
+    correcta: 1
+    bien: 'Era una interfaz: se borró en un lado y no en el otro.'
+    mal: '¿Qué clase de cosa podría desaparecer de `datos.ts`?'
+  - { id: puerta, tipo: opciones, enunciado: 'Quieres que de tu paquete solo se pueda importar la entrada principal. ¿Qué escribes?', opciones: ['`"main"`', '`"exports": { ".": … }`', '`"private": true`'], correcta: 1, bien: 'Lo que no esté en la lista queda cerrado.', mal: '`main` no impide importar lo de dentro.' }
+  - id: elige
+    tipo: ordena
+    enunciado: 'Un `import` no se resuelve. Ordena el diagnóstico.'
+    pasos: ['¿Quién ejecuta los imports: Node o un empaquetador?', '¿Coincide con `module` en el `tsconfig`?', '¿La ruta es cierta para ese programa, extensión incluida?', '`--traceResolution`, si sigue sin verse']
+    bien: 'La herramienta pesada, al final.'
+    mal: 'Empieza por saber a quién tienes que imitar.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Escribe `resolver`: imita a un empaquetador. Prueba `.ts`, después `.tsx` y al final `/index.ts`. Si no está, `null`.'
+    inicio: |-
+      function resolver(ruta, archivos) {
+        return archivos.has(ruta + '.ts') ? ruta : null;
+      }
+    solucion: |-
+      function resolver(ruta: string, archivos: ReadonlySet<string>): string | null {
+        for (const fin of ['.ts', '.tsx', '/index.ts']) {
+          if (archivos.has(ruta + fin)) return ruta + fin;
+        }
+        return null;
+      }
+    prueba: |-
+      const disco = new Set(['src/app.ts', 'src/boton.tsx', 'src/util/index.ts', 'src/util.ts']);
+      const vacio: string | null = resolver('src/nada', disco);
+      console.log(resolver('src/app', disco), resolver('src/boton', disco), resolver('src/util', disco), vacio);
+    salida: 'src/app.ts src/boton.tsx src/util.ts null'
+    pistas:
+      - '`archivos` es un `Set<string>`. Como no lo cambias, mejor `ReadonlySet<string>`.'
+      - 'Recorre una lista con los tres finales, en orden.'
+      - 'Devuelve la ruta **completa**, con su final. Al terminar el bucle, `null`.'
+    bien: 'Con `src/util` gana el archivo, y no la carpeta. Es el orden de verdad.'
+    mal: 'Tiene que devolver el nombre completo del archivo encontrado.'
+---
+
+## Cómo va este Reto
+
+Mensajes de error de verdad, un diagnóstico en orden y, para terminar, escribir tu propio buscador de archivos.
+
+## Lo que ya sabes
+
+- Decir a quién imita TypeScript al buscar.
+- Marcar los tipos para que se borren.
+- Distinguir ESM de CommonJS, y sus trampas.
+- Leer la puerta de un paquete.
+
+<Resumen>
+
+## Lo que viene
+
+Muchos paquetes traen un `.d.ts` al lado del `.js`. La sección 16 abre esos archivos: cómo se leen, cómo se escriben y qué hacer cuando faltan.
+
+<Esquema slot="dibujo" camino={['`import`', '¿Archivo o paquete?', '`exports`', '`.d.ts`']} />
+
+</Resumen>

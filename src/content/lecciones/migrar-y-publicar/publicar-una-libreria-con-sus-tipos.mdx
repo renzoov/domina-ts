@@ -1,0 +1,133 @@
+---
+minutos: 11
+cabecera: 'Publicar una librería con sus tipos'
+pregunta: 'La publicas, la instalan y les sale «no encuentra la declaración». Contigo funcionaba. ¿Qué faltó?'
+resumen: Qué va en el package.json de una librería, cómo crear el JavaScript y los .d.ts, y cómo comprobar el paquete antes de publicarlo.
+ejercicios:
+  - id: files
+    tipo: opciones
+    enunciado: '¿Para qué sirve `"files": ["dist"]` en el `package.json`?'
+    opciones: ['Para compilar solo eso', 'Para que en npm solo se suba esa carpeta', 'Para que TypeScript la revise']
+    correcta: 1
+    bien: 'Sin él se sube casi todo, pruebas incluidas.'
+    mal: 'No es del `tsconfig`: es de npm.'
+  - id: deps
+    tipo: opciones
+    enunciado: 'Tu función pública recibe un tipo de `zod`. ¿Dónde va `zod`?'
+    opciones: ['`devDependencies`', '`dependencies` o `peerDependencies`', 'En ningún sitio']
+    correcta: 1
+    bien: 'Tu `.d.ts` lo menciona: quien instale lo necesita.'
+    mal: '¿Qué pasa si el `.d.ts` importa algo que no está?'
+  - id: ordena
+    tipo: ordena
+    enunciado: 'Ordena los pasos para publicar.'
+    pasos: ['Tipos y pruebas', 'Crear `dist`', '`npm pack` y probar el paquete', 'Subir la versión', '`npm publish`']
+    bien: 'El paso que todos se saltan es el tercero.'
+    mal: 'No se publica nada que no se haya probado empaquetado.'
+---
+
+export const TS = "/** Quita tildes y espacios: «El Día» → «el-dia». */\nexport function slug(texto: string): string {\n  return texto\n    .normalize('NFD')\n    .replace(/\\p{M}/gu, '')\n    .toLowerCase()\n    .trim()\n    .replace(/\\s+/g, '-');\n}";
+export const TC = '{\n  "include": ["src"],\n  "compilerOptions": {\n    "target": "es2022",\n    "lib": ["es2022"],\n    "module": "nodenext",\n    "types": [],\n    "rootDir": "src",\n    "outDir": "dist",\n    "declaration": true,\n    "declarationMap": true,\n    "sourceMap": true,\n    "isolatedDeclarations": true,\n    "noEmitOnError": true\n  }\n}';
+export const PK = '{\n  "name": "slugito",\n  "version": "1.0.0",\n  "type": "module",\n  "exports": {\n    ".": {\n      "types": "./dist/index.d.ts",\n      "default": "./dist/index.js"\n    }\n  },\n  "files": ["dist", "src"],\n  "sideEffects": false,\n  "engines": { "node": ">=22" }\n}';
+
+## Míralo
+
+Una librería entera. Tres archivos escritos, y dos creados:
+
+<Proyecto titulo="slugito" archivos={{ 'src/index.ts': TS, 'package.json': PK, 'tsconfig.json': TC }} sale={['dist/index.js', 'dist/index.d.ts']} abre="package.json" dice="Se publican el `.js` y el `.d.ts`. Nadie que la instale tendrá que compilarla." />
+
+## Pruébalo
+
+Ahora, desde el otro lado: alguien la ha instalado.
+
+<Proyecto titulo="Lo que ve quien la usa" oculta={['tsconfig.json', 'node_modules/slugito/dist/index.js', 'package.json']} archivos={{ 'package.json': '{ "type": "module" }', 'tsconfig.json': '{ "compilerOptions": { "module": "nodenext", "noEmit": true } }', 'node_modules/slugito/dist/index.js': "export const slug = (t) => t.normalize('NFD').replace(/\\p{M}/gu, '').toLowerCase().trim().replace(/\\s+/g, '-');", 'app.ts': "import { slug } from 'slugito';\n\nconsole.log(slug('El Día'));" }} casos={[
+  { v: 'Bien', corre: 'app.ts', abre: 'app.ts', archivos: { 'node_modules/slugito/package.json': PK, 'node_modules/slugito/dist/index.d.ts': 'export declare function slug(texto: string): string;' }, dice: 'Encuentra los tipos y el código.' },
+  { v: 'Sin el .d.ts', espera: [7016], archivos: { 'node_modules/slugito/package.json': PK }, dice: 'Olvidaste `declaration`. Funciona, y nadie tiene ayuda.' },
+  { v: 'Ruta equivocada', espera: [2307], archivos: { 'node_modules/slugito/package.json': PK.replaceAll('./dist/index', './dist/main'), 'node_modules/slugito/dist/index.d.ts': 'export declare function slug(texto: string): string;' }, dice: '`exports` apunta a un archivo que no existe. En tu equipo no se nota, porque tú no la importas por su nombre.' },
+]} />
+
+## La idea
+
+Publicar es **prometer**. Lo que exportas hoy, alguien lo usará mañana.
+
+### El `package.json`
+
+| Campo | Dice |
+|---|---|
+| `type: "module"` | Es ESM |
+| `exports` | Qué se puede importar, y sus tipos |
+| `files` | Qué se sube |
+| `sideEffects: false` | Que se puede quitar lo que no se use |
+| `engines` | Para qué Node |
+
+`types` va **primero** en cada entrada: es de la sección 15.
+
+### ¿Solo ESM?
+
+Hoy, sí. Las versiones actuales de Node dejan hacer `require` de un ESM, así que ya no hace falta publicar dos veces. Si tienes que servir a Node antiguos, una herramienta como `tsdown` crea las dos formas.
+
+### Crear los archivos
+
+Para una librería pequeña, `tsc` basta. Si quieres juntarlo todo en un archivo, usa un empaquetador para librerías y deja que cree también los `.d.ts`: por eso conviene `isolatedDeclarations`.
+
+### Dependencias
+
+Si un tipo tuyo **menciona** otro paquete, ese paquete no puede ser solo de desarrollo:
+
+- `dependencies`: lo traes tú.
+- `peerDependencies`: lo pone quien te usa. Para React, o para lo que no puede estar dos veces.
+
+### Probar el paquete de verdad
+
+Tu proyecto funciona porque tienes los archivos al lado. Prueba **lo que se va a subir**:
+
+```txt
+npm pack --dry-run        qué archivos entrarían
+npm pack                  crea el .tgz
+npx @arethetypeswrong/cli slugito-1.0.0.tgz
+npx publint
+```
+
+La tercera orden revisa que los tipos se encuentren desde cada configuración. La cuarta, que el `package.json` sea correcto. Entre las dos cazan casi todo.
+
+Después, instala ese `.tgz` en un proyecto vacío y úsalo.
+
+### Publicar
+
+```txt
+npm version minor
+npm publish --access public
+```
+
+Mejor desde la integración continua, con la publicación de confianza de npm: no hay contraseñas guardadas, y el paquete dice de qué código salió.
+
+Y piensa el nombre: no se puede reutilizar.
+
+### Pocas cosas, y bien
+
+Cada `export` es una promesa. Lo que no hace falta fuera, no lo exportes. Lo que quizá cambie, márcalo con `@internal` y usa `stripInternal`.
+
+## El código
+
+<Editor archivo="slug.ts" codigo={`${TS}\n\nfor (const t of ['El Día', '  Año nuevo ', 'ya-esta']) console.log(slug(t));`} />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Lo que exiges de más" oculta={['package.json']} archivos={{ 'package.json': '{ "type": "module" }', 'src/index.ts': "export function ordenar(notas: number[]): number[] {\n  return notas.toSorted((a, b) => a - b);\n}", 'tsconfig.json': TC }} espera={[2550, 7006, 7006]} dice="Prometiste funcionar con `es2022`, y `toSorted` es de 2023. Un `lib` ajustado te avisa a ti, antes que a tus usuarios. Los otros dos avisos vienen del primero: si la función no existe, no se sabe qué son `a` y `b`." />
+
+## Ahora lo entiendes
+
+O faltaba el `.d.ts`, o `exports` no lo señalaba, o `files` no lo dejó subir. En tu equipo no se nota. Con `npm pack` y una instalación de prueba, sí.
+
+<Resumen>
+
+## En resumen
+
+- Se publica `.js` y `.d.ts`, no solo el `.ts`.
+- `exports` con `types` primero, y `files`.
+- Lo que mencionan tus tipos es dependencia.
+- Prueba el `.tgz`, no tu carpeta.
+
+<Esquema slot="dibujo" camino={['`tsc`', '`dist`', '`npm pack`', 'Probar', 'Publicar']} />
+
+</Resumen>

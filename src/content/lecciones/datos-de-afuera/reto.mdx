@@ -1,0 +1,104 @@
+---
+minutos: 16
+cabecera: 'Reto: datos de afuera'
+pregunta: 'Llegan tres paquetes, y uno viene a romperte el programa. ¿Lo dejas pasar?'
+resumen: Reto de la sección 17. Encuentra dónde entra la mentira y construye un control completo.
+ejercicios:
+  - { id: json, tipo: opciones, enunciado: '¿Cuál de estas líneas comprueba algo al ejecutar?', opciones: ['`const u: Usuario = JSON.parse(t)`', '`const u = JSON.parse(t) as Usuario`', '`const u = Usuario.parse(JSON.parse(t))`'], correcta: 2, bien: 'Las otras dos solo hablan con el compilador.', mal: '¿Cuál llama a una función que mira el dato?' }
+  - { id: ok, tipo: opciones, enunciado: 'El servidor contesta 404. ¿Qué hace `await fetch(url)`?', opciones: ['Lanza un error', 'Devuelve una respuesta con `ok` a `false`', 'Devuelve `null`'], correcta: 1, bien: 'Hay que mirarlo a mano.', mal: 'Hubo respuesta. Solo que no la que querías.' }
+  - { id: casilla, tipo: opciones, enunciado: 'Una casilla sin marcar. ¿Qué da `datos.get(''acepto'')`?', opciones: ['`''off''`', '`false`', '`null`'], correcta: 2, bien: 'Simplemente no se manda.', mal: 'No viaja nada.' }
+  - { id: fuente, tipo: opciones, enunciado: '¿Qué se escribe primero, el tipo o el esquema?', opciones: ['El tipo', 'El esquema'], correcta: 1, bien: 'Del valor sale el tipo.', mal: '¿Cuál de los dos existe al ejecutar?' }
+  - id: detective
+    tipo: detective
+    enunciado: '¿Qué línea se rompe?'
+    codigo: |-
+      type Pedido = { id: number; lineas: { precio: number }[] };
+      const texto = '{ "id": 7, "lineas": null }';
+      const pedido = JSON.parse(texto) as Pedido;
+      console.log('Pedido', pedido.id);
+      const total = pedido.lineas.reduce((a, l) => a + l.precio, 0);
+      console.log(total);
+    linea: 5
+    salida: "Pedido 7\nTypeError: Cannot read properties of null (reading 'reduce')"
+    bien: 'El `as` prometió una lista. Llegó un `null`.'
+    mal: 'La primera impresión sí funciona.'
+  - id: control
+    tipo: compila
+    enunciado: 'Escribe `leerPedido`. Recibe el **texto**. Devuelve `{ ok: true, valor }` con un `Pedido` limpio, o `{ ok: false, error }` con uno de estos motivos: `No es JSON`, `Falta el id`, `Líneas mal`.'
+    inicio: |-
+      type Pedido = { id: number; lineas: { precio: number }[] };
+      type Leido = { ok: true; valor: Pedido } | { ok: false; error: string };
+
+      function leerPedido(texto: string): Leido {
+        return { ok: true, valor: JSON.parse(texto) };
+      }
+
+      const total = (texto: string): string => {
+        const r = leerPedido(texto);
+        return r.valor.lineas.length + ' líneas';
+      };
+    solucion: |-
+      type Pedido = { id: number; lineas: { precio: number }[] };
+      type Leido = { ok: true; valor: Pedido } | { ok: false; error: string };
+
+      const esObjeto = (d: unknown): d is Record<string, unknown> => typeof d === 'object' && d !== null;
+
+      function leerPedido(texto: string): Leido {
+        let dato: unknown;
+        try {
+          dato = JSON.parse(texto);
+        } catch {
+          return { ok: false, error: 'No es JSON' };
+        }
+        if (!esObjeto(dato) || typeof dato.id !== 'number') return { ok: false, error: 'Falta el id' };
+        if (!Array.isArray(dato.lineas)) return { ok: false, error: 'Líneas mal' };
+        const lineas: { precio: number }[] = [];
+        const llegan: unknown[] = dato.lineas;
+        for (const l of llegan) {
+          if (!esObjeto(l) || typeof l.precio !== 'number') return { ok: false, error: 'Líneas mal' };
+          lineas.push({ precio: l.precio });
+        }
+        return { ok: true, valor: { id: dato.id, lineas } };
+      }
+
+      const total = (texto: string): string => {
+        const r = leerPedido(texto);
+        return r.ok ? r.valor.lineas.length + ' líneas' : r.error;
+      };
+    prueba: |-
+      console.log(total('{"id":1,"lineas":[{"precio":3},{"precio":4}]}'));
+      console.log(total('<html>'));
+      console.log(total('null'), '·', total('{"lineas":[]}'));
+      console.log(total('{"id":1,"lineas":null}'), '·', total('{"id":1,"lineas":[{"precio":"3"}]}'));
+      const limpio = leerPedido('{"id":1,"clave":"x","lineas":[]}');
+      console.log(JSON.stringify(limpio.ok && limpio.valor));
+    salida: "2 líneas\nNo es JSON\nFalta el id · Falta el id\nLíneas mal · Líneas mal\n{\"id\":1,\"lineas\":[]}"
+    pistas:
+      - '`JSON.parse` puede lanzar: rodéalo con `try`, y guarda lo que dé en una variable `unknown`.'
+      - 'Te vendrá bien una ayuda: `esObjeto(d): d is Record<string, unknown>`. Recuerda el `null`.'
+      - 'Recorre las líneas una a una, y ve metiendo en una lista nueva solo `{ precio }`.'
+      - 'En `total`, mira `r.ok` antes de leer `r.valor`.'
+    bien: 'Ni una página de error, ni un `null`, ni una propiedad de más. Tu puerta funciona.'
+    mal: 'Compara cada línea de la salida con la que se espera.'
+---
+
+## Cómo va este Reto
+
+Cuatro preguntas rápidas, un fallo que ya sabes de dónde viene y un control entero, sin librerías.
+
+## Lo que ya sabes
+
+- Ver por dónde entran los datos sin comprobar.
+- Escribir un control, o usar uno hecho.
+- Sacar el tipo del esquema.
+- Leer textos que parecen números.
+
+<Resumen>
+
+## Lo que viene
+
+Los datos ya entran limpios. Ahora toca el sitio donde vive tu programa: la página, los eventos, Node y los marcos de trabajo. La sección 18 les pone tipos.
+
+<Esquema slot="dibujo" camino={['Afuera', '`unknown`', 'La puerta', 'Tu programa']} />
+
+</Resumen>

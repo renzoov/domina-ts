@@ -1,0 +1,140 @@
+---
+minutos: 9
+cabecera: 'Inferir el tipo desde el esquema'
+pregunta: 'Tienes la interfaz y el validador. Añades un campo en uno y olvidas el otro. ¿Se puede escribir una sola vez?'
+resumen: Cómo sacar el tipo de TypeScript del propio validador, para que nunca digan cosas distintas.
+ejercicios:
+  - id: sentido
+    tipo: opciones
+    enunciado: '¿Por qué no se hace al revés, y se saca el validador del tipo?'
+    opciones: ['Por gusto', 'Porque al ejecutar los tipos ya no están', 'Porque es más lento']
+    correcta: 1
+    bien: 'De un valor se saca un tipo. De un tipo no se puede sacar un valor.'
+    mal: '¿Qué queda de una `interface` en el JavaScript?'
+  - id: infiere
+    tipo: tipos
+    enunciado: 'Un control es una función que devuelve lo que ha comprobado. Escribe `Infiere`, que saca el tipo del objeto a partir de sus controles.'
+    inicio: 'type Infiere<F> = unknown;'
+    solucion: 'type Infiere<F> = { [K in keyof F]: F[K] extends (d: unknown) => infer T ? T : never };'
+    pruebas:
+      - { si: 'Infiere<{ titulo: (d: unknown) => string }>', da: '{ titulo: string }' }
+      - { si: 'Infiere<{ a: (d: unknown) => number; b: (d: unknown) => boolean[] }>', da: '{ a: number; b: boolean[] }' }
+    pistas:
+      - 'Recorre las claves con un tipo mapeado: `[K in keyof F]`.'
+      - 'De cada control, quédate con lo que devuelve: `infer T`.'
+      - '`ReturnType` también vale, si se lo explicas bien.'
+    bien: 'Eso es `z.infer`, en una línea.'
+    mal: 'Por cada propiedad, lo que devuelve su función.'
+  - id: ordena
+    tipo: ordena
+    enunciado: 'Ordena el camino de una sola fuente.'
+    pasos: ['Escribes el esquema, un valor', '`typeof` da el tipo del esquema', 'Un tipo condicional saca lo que comprueba', 'Usas ese tipo en el resto del programa']
+    bien: 'El tipo es una consecuencia.'
+    mal: 'Se empieza por lo que existe al ejecutar.'
+---
+
+export const MINI = `type Lector<T> = (dato: unknown, donde: string) => T;
+
+const falla = (donde: string, quiero: string): never => {
+  throw new Error(donde + ': se esperaba ' + quiero);
+};
+
+const texto: Lector<string> = (d, donde) =>
+  typeof d === 'string' ? d : falla(donde, 'un texto');
+const numero: Lector<number> = (d, donde) =>
+  typeof d === 'number' ? d : falla(donde, 'un número');
+
+type Infiere<L> = L extends Lector<infer T> ? T : never;
+
+const objeto = <F extends Record<string, Lector<unknown>>>(forma: F) =>
+  (dato: unknown, donde: string): { [K in keyof F]: Infiere<F[K]> } => {
+    if (typeof dato !== 'object' || dato === null) return falla(donde, 'un objeto');
+    const o = dato as Record<string, unknown>;
+    return Object.fromEntries(
+      Object.entries(forma).map(([k, leer]) => [k, leer(o[k], donde + '.' + k)]),
+    ) as { [K in keyof F]: Infiere<F[K]> };
+  };`;
+
+## Míralo
+
+El esquema es un valor. El tipo sale de él. Pon el cursor sobre `Libro`:
+
+<Editor archivo="esquema.ts" codigo={`${MINI}\n\n// Se escribe una vez\nconst libro = objeto({ titulo: texto, paginas: numero });\ntype Libro = Infiere<typeof libro>;\n\nconst aura: Libro = libro({ titulo: 'Aura', paginas: 80 }, 'libro');\nconsole.log(aura.titulo);\n\ntry {\n  libro({ titulo: 'Aura', paginas: '80' }, 'libro');\n} catch (error) {\n  console.log(error instanceof Error ? error.message : error);\n}`} />
+
+## Pruébalo
+
+Añade una propiedad al esquema de arriba, por ejemplo `autor: texto`. La línea de `aura` no falla, porque `libro(…)` ya devuelve el tipo nuevo. Pero ahora cualquiera que escriba un `Libro` a mano tendrá que poner el autor:
+
+<Prueba titulo="Dos fuentes o una" opciones={[
+  { v: 'Dos', codigo: `interface Libro {\n  titulo: string;\n  autor: string;\n}\n\nfunction esLibro(d: unknown): d is Libro {\n  return typeof d === 'object' && d !== null && 'titulo' in d;\n}\n\nconst d: unknown = { titulo: 'Aura' };\nif (esLibro(d)) console.log(d.autor);`, dice: 'Alguien añadió `autor` a la interfaz y olvidó el control. Compila, y sale `undefined`.' },
+  { v: 'Una', codigo: `const control = {\n  titulo: (d: unknown) => String(d),\n};\ntype Libro = { [K in keyof typeof control]: ReturnType<(typeof control)[K]> };\n\nconst aura: Libro = { titulo: 'Aura' };\nconsole.log(aura.autor);`, espera: [2339], dice: 'No se puede olvidar: lo que no está en el control no está en el tipo.' },
+]} />
+
+## La idea
+
+Un tipo desaparece al ejecutar, así que de una `interface` no se puede sacar un validador. Al revés, sí: de un **valor** se saca su tipo con `typeof`.
+
+Ese es todo el truco. El esquema es la **única fuente**, y el tipo, una consecuencia. Es la misma idea de la sección 11.
+
+### Cómo se saca
+
+<Recorre titulo="De valor a tipo" codigo={"type Lector<T> = (dato: unknown) => T;\ntype Infiere<L> = L extends Lector<infer T> ? T : never;\n\ndeclare const paginas: Lector<number>;\n\ntype Paginas = Infiere<typeof paginas>;"} pasos={[
+  { l: 1, dice: 'Un `Lector<T>` recibe cualquier cosa y devuelve un `T`, o lanza un error.' },
+  { l: 4, dice: 'El valor lleva su `T` dentro del tipo.' },
+  { l: 2, dice: '`infer` lo pesca, como en la sección 9.' },
+  { l: 6, dice: '`Paginas` es `number`.' },
+]} />
+
+Con un objeto se hace lo mismo propiedad a propiedad, con un tipo mapeado.
+
+### Leer es mejor que preguntar
+
+En la lección anterior un control contestaba **sí o no**. Aquí **devuelve el dato** ya limpio, o falla. Se suele decir *parsear, no validar*. Ventajas:
+
+- Lo que sobra se queda fuera.
+- Se puede convertir por el camino: un texto `"2026-05-01"` en una fecha.
+- No hay predicados que puedan mentir.
+
+### Dos tipos, no uno
+
+Si el esquema convierte, hay un tipo de **entrada** y otro de **salida**: entra un `string` y sale un `Date`. Las librerías tienen un nombre para cada uno.
+
+### Cuándo no
+
+Si el dato nunca sale de tu programa, no necesitas esquema. Una `interface` se lee mejor. El esquema es para la frontera.
+
+## El código
+
+Un lector que convierte:
+
+<Editor archivo="fecha.ts" codigo={`type Lector<T> = (dato: unknown) => T;\ntype Infiere<L> = L extends Lector<infer T> ? T : never;\n\nconst dia = (dato: unknown): Date => {\n  const f = new Date(typeof dato === 'string' ? dato : NaN);\n  if (Number.isNaN(f.getTime())) throw new Error('No es una fecha');\n  return f;\n};\n\ntype Dia = Infiere<typeof dia>; // Date, y no string\n\nconst entrega: Dia = dia('2026-05-01');\nconsole.log(entrega.getUTCFullYear(), entrega.getUTCMonth() + 1);`} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2749]} codigo={`const libro = {\n  titulo: (d: unknown) => String(d),\n};\n\nconst aura: libro = { titulo: () => 'Aura' };`}>
+  <p><code>libro</code> es un valor. Para usarlo como tipo hace falta <code>typeof libro</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Sí: escribe el esquema, y deja que el tipo salga de él.
+
+```txt
+const Libro = z.object({ titulo: z.string() });
+type Libro = z.infer<typeof Libro>;
+```
+
+Así se ve con Zod, que es la próxima lección.
+
+<Resumen>
+
+## En resumen
+
+- De un valor sale un tipo. Al revés, no.
+- El esquema es la única fuente.
+- Leer devuelve el dato limpio, o falla.
+- Si convierte, hay tipo de entrada y de salida.
+
+<Esquema slot="dibujo" camino={['Esquema', '`typeof`', '`infer`', 'Tu tipo']} />
+
+</Resumen>

@@ -1,0 +1,139 @@
+---
+minutos: 9
+cabecera: 'Tipos generados: OpenAPI y bases de datos'
+pregunta: 'El servidor tiene cuarenta rutas y una descripción exacta de cada una. ¿Vas a copiarla a mano?'
+resumen: Cómo sacar los tipos de una descripción que ya existe, de una API o de una base de datos, y qué no garantizan.
+ejercicios:
+  - id: cuando
+    tipo: opciones
+    enunciado: 'El servidor añade un campo obligatorio. ¿Cuándo se entera tu código?'
+    opciones: ['Al instante', 'Al volver a generar los tipos', 'Nunca']
+    correcta: 1
+    bien: 'Por eso se generan en la integración continua, y no «cuando te acuerdes».'
+    mal: 'Lo generado es una foto.'
+  - id: garantiza
+    tipo: opciones
+    enunciado: 'Con tipos generados, ¿hace falta comprobar la respuesta al ejecutar?'
+    opciones: ['Nunca', 'Depende de si te fías de quien la manda', 'Siempre']
+    correcta: 1
+    bien: 'Si el servidor es tuyo y van a la par, suele bastar. Si es de otro, comprueba.'
+    mal: 'Un tipo generado sigue siendo un tipo: al ejecutar no está.'
+  - id: ruta
+    tipo: tipos
+    enunciado: 'De esta descripción, saca `Respuesta<R>`: lo que devuelve un `get` a la ruta `R`.'
+    inicio: |-
+      interface Rutas {
+        '/libros': { get: { 200: { titulo: string }[] } };
+        '/yo': { get: { 200: { nombre: string } } };
+      }
+      type Respuesta<R extends keyof Rutas> = unknown;
+    solucion: |-
+      interface Rutas {
+        '/libros': { get: { 200: { titulo: string }[] } };
+        '/yo': { get: { 200: { nombre: string } } };
+      }
+      type Respuesta<R extends keyof Rutas> = Rutas[R]['get'][200];
+    pruebas:
+      - { si: 'Respuesta<''/yo''>', da: '{ nombre: string }' }
+      - { si: 'Respuesta<''/libros''>', da: '{ titulo: string }[]' }
+    pistas:
+      - 'Entra con corchetes, un paso cada vez.'
+      - 'Primero la ruta: `Rutas[R]`. Después `[''get'']`.'
+    bien: 'Corchetes y nada más. Así funcionan los clientes generados.'
+    mal: 'Es acceso por clave, de la sección 9.'
+---
+
+export const RUTAS = `// Creado por una herramienta. No lo toques a mano.
+interface Rutas {
+  '/libros': {
+    get: { consulta: { autor?: string }; responde: { id: number; titulo: string }[] };
+    post: { cuerpo: { titulo: string }; responde: { id: number } };
+  };
+  '/libros/{id}': {
+    get: { consulta: {}; responde: { id: number; titulo: string; paginas: number } };
+  };
+}`;
+
+## Míralo
+
+Un archivo generado y, debajo, una función que lo usa. Escribe dentro de las comillas de `pedir('')`:
+
+<Editor archivo="cliente.ts" codigo={`${RUTAS}\n\n// Tu función: una sola, para todas las rutas\nasync function pedir<R extends keyof Rutas>(\n  ruta: R,\n  consulta: Rutas[R]['get']['consulta'],\n): Promise<Rutas[R]['get']['responde']> {\n  console.log('GET', ruta, consulta);\n  return JSON.parse('[]');\n}\n\nconst libros = await pedir('/libros', { autor: 'Rulfo' });\nconsole.log(libros.map((l) => l.titulo));`} />
+
+El editor conoce las rutas, los parámetros y las respuestas. Nadie los escribió.
+
+## Pruébalo
+
+<Prueba titulo="El servidor cambia" opciones={[
+  { v: 'Antes', codigo: `interface Libro { id: number; titulo: string }\n\nconst pintar = (l: Libro) => l.titulo.toUpperCase();\nconsole.log(pintar({ id: 1, titulo: 'Aura' }));`, dice: 'El tipo generado ayer.' },
+  { v: 'Después', codigo: `interface Libro { id: number; nombre: string }\n\nconst pintar = (l: Libro) => l.titulo.toUpperCase();\nconsole.log(pintar({ id: 1, nombre: 'Aura' }));`, espera: [2339], dice: 'Se genera otra vez, y **el compilador enseña todos los sitios** que hay que cambiar. Ese es el premio.' },
+]} />
+
+## La idea
+
+Muchos sistemas ya tienen una descripción exacta de sus datos. Copiarla a mano es trabajo, y se queda vieja. Mejor que la escriba una herramienta.
+
+| Hay | Herramientas | Sale |
+|---|---|---|
+| OpenAPI, de una API | `openapi-typescript` | Rutas, parámetros y respuestas |
+| GraphQL | GraphQL Code Generator | El tipo de cada consulta |
+| Una base de datos | Prisma, Drizzle, Kysely | Las tablas y las consultas |
+| JSON Schema | `json-schema-to-typescript` | Las interfaces |
+
+### OpenAPI
+
+Es un archivo que describe una API entera. Muchos servidores lo publican. Se convierte con una orden:
+
+```txt
+npx openapi-typescript https://ejemplo.com/openapi.json -o src/api.d.ts
+```
+
+Su pareja, `openapi-fetch`, usa esos tipos con un `fetch` normal, como la función de arriba.
+
+### Bases de datos
+
+Hay dos caminos:
+
+- **Del esquema a la base.** Escribes las tablas en un archivo y salen los tipos y los cambios de la base. Es lo que hacen Prisma y Drizzle.
+- **De la base al esquema.** Ya existe, y una herramienta la lee. Va bien si no mandas tú en ella.
+
+En los dos, una fila tiene **más de una forma**: la que lees lleva `id`, y la que insertas, no. Las herramientas dan un tipo para cada una.
+
+### Reglas
+
+1. **No edites lo generado.** Se pierde. Si necesitas otra forma, haz un tipo a partir de ese.
+2. **Genera en la integración continua**, y falla si hay diferencias. Así nadie trabaja con una foto vieja.
+3. **No lo repartas por todo el programa.** Conviértelo en tus tipos en un solo sitio. Si mañana cambia la API, tocas un archivo.
+
+### Lo que no hacen
+
+Un tipo generado **no comprueba nada** al ejecutar. Dice lo que el servidor promete. Si es tuyo y se publica a la vez, suele bastar. Si es de otro, valida: hay herramientas que, de la misma descripción, crean esquemas de Zod.
+
+## El código
+
+De lo generado a lo tuyo, en un solo sitio:
+
+<Editor archivo="libro.ts" codigo={`// Generado, con los nombres del servidor\ninterface FilaLibro {\n  id: number;\n  titulo_completo: string;\n  creado_en: string;\n}\n\n// Tuyo, con lo que tu programa necesita\ninterface Libro {\n  id: number;\n  titulo: string;\n  creado: Date;\n}\n\nconst deFila = (f: FilaLibro): Libro => ({\n  id: f.id,\n  titulo: f.titulo_completo,\n  creado: new Date(f.creado_en),\n});\n\nconst l = deFila({ id: 1, titulo_completo: 'Aura', creado_en: '1962-01-01' });\nconsole.log(l.titulo, l.creado.getUTCFullYear());`} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2345]} codigo={`${RUTAS}\n\ndeclare function pedir<R extends keyof Rutas>(ruta: R): Promise<Rutas[R]['get']['responde']>;\n\nawait pedir('/libro');`}>
+  <p>Falta una <code>s</code>. Con <code>fetch</code> a secas sería un 404 al ejecutar. Aquí ni siquiera compila.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+No. Si ya hay una descripción, genera los tipos y vuelve a generarlos cada vez que cambie. Tú escribe solo la frontera: de su forma a la tuya.
+
+<Resumen>
+
+## En resumen
+
+- Si ya está descrito, no lo copies: genéralo.
+- Lo generado no se edita.
+- Se regenera solo, en la integración continua.
+- Sigue siendo un tipo: al ejecutar no comprueba.
+
+<Esquema slot="dibujo" camino={['Descripción', 'Herramienta', '`api.d.ts`', 'Tus tipos']} />
+
+</Resumen>

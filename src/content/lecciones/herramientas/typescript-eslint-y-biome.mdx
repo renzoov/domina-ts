@@ -1,0 +1,154 @@
+---
+minutos: 9
+cabecera: 'typescript-eslint y Biome'
+pregunta: 'Compila con `strict`, y hay una promesa que nadie espera. ¿Quién te lo dice?'
+resumen: Qué detecta un linter que el compilador no, qué reglas valen la pena y cómo elegir entre typescript-eslint y Biome.
+ejercicios:
+  - id: quien
+    tipo: opciones
+    enunciado: '`usuario.nombre = usuario.nombre;`. ¿Quién avisa?'
+    opciones: ['El compilador', 'Un linter', 'Ninguno puede']
+    correcta: 1
+    bien: 'Los tipos son correctos. Lo raro es la intención.'
+    mal: '¿Hay algún error de tipos ahí?'
+  - id: detective
+    tipo: detective
+    enunciado: 'Compila sin errores. ¿Qué línea pierde un fallo sin que nadie lo vea?'
+    codigo: |-
+      const guardar = async (nota: string) => {
+        if (nota === '') throw new Error('Nota vacía');
+        return nota.length;
+      };
+      const avisos: string[] = [];
+      const tarea = guardar('').catch((e: Error) => avisos.push(e.message));
+      console.log('Guardado', avisos.length);
+      await tarea;
+      console.log(avisos[0]);
+    linea: 7
+    salida: "Guardado 0\nNota vacía"
+    bien: 'Dice «Guardado» antes de saber si se guardó. Falta un `await` delante.'
+    mal: '¿Cuál da por hecho que ya terminó?'
+  - id: formato
+    tipo: opciones
+    enunciado: '¿Comillas simples o dobles? ¿Quién lo decide?'
+    opciones: ['Cada persona', 'Un formateador, siempre igual', 'El compilador']
+    correcta: 1
+    bien: 'Prettier o Biome. Y se acabó la discusión.'
+    mal: 'Es la discusión que menos aporta.'
+---
+
+export const SUELTA = `async function guardar(nota: string) {
+  if (!nota) throw new Error('Vacía');
+}
+
+function alPulsar() {
+  guardar('');
+  console.log('Guardado');
+}`;
+
+## Míralo
+
+Ni un error, con todo encendido:
+
+<Codigo codigo={SUELTA} />
+
+`guardar('')` falla, y el mensaje dice «Guardado». Los tipos son correctos: nadie prometió esperar.
+
+## Pruébalo
+
+Todo esto compila. Un linter avisa de las cuatro:
+
+<Prueba titulo="Correcto, y mal" opciones={[
+  { v: 'Sin esperar', codigo: `const guardar = async () => { throw new Error('No'); };\n\nexport function alPulsar() {\n  guardar();\n}`, dice: '`no-floating-promises`. **La que más fallos de verdad encuentra.**' },
+  { v: 'async donde no toca', codigo: `const ids = [1, 2, 3];\nconst buenos = ids.filter(async (id) => id > 2);\n\nconsole.log(buenos.length); // 3`, dice: '`no-misused-promises`. Una promesa siempre es verdadera: el filtro no filtra.' },
+  { v: 'any que se contagia', codigo: `const datos = JSON.parse('{}');\nconst nombre = datos.usuario.nombre;\n\nexport { nombre };`, dice: '`no-unsafe-member-access` y sus hermanas: señalan dónde un `any` empieza a extenderse.' },
+  { v: 'De más', codigo: `function saludar(nombre: string) {\n  if (nombre !== undefined) return 'Hola, ' + nombre;\n  return 'Hola';\n}\nsaludar('Ana');`, dice: '`no-unnecessary-condition`: según los tipos, eso es siempre verdad. O sobra la pregunta, o el tipo miente.' },
+]} />
+
+## La idea
+
+El compilador contesta a «¿encajan los tipos?». Un **linter** pregunta «¿seguro que querías esto?». Busca costumbres que suelen acabar mal.
+
+Hay dos clases de regla:
+
+- **De forma.** Miran el texto: una variable que no se usa. Son instantáneas.
+- **Con tipos.** Preguntan al comprobador: «¿esto es una promesa?». Tardan más, y son las mejores.
+
+### Las que valen la pena
+
+| Regla | Evita |
+|---|---|
+| `no-floating-promises` | Promesas que nadie espera |
+| `no-misused-promises` | Promesas donde iba un sí o un no |
+| `no-unsafe-*` | `any` que se extiende |
+| `no-explicit-any` | `any` escrito a mano |
+| `ban-ts-comment` | `@ts-ignore` sin explicación |
+| `switch-exhaustiveness-check` | Un caso olvidado |
+| `consistent-type-imports` | Tipos importados sin `type` |
+
+### typescript-eslint
+
+El más completo. Se añade a ESLint:
+
+```txt
+// eslint.config.js
+import { defineConfig } from 'eslint/config';
+import tseslint from 'typescript-eslint';
+
+export default defineConfig(
+  tseslint.configs.recommendedTypeChecked,
+  { languageOptions: { parserOptions: { projectService: true } } },
+);
+```
+
+`recommendedTypeChecked` es el conjunto que usa tipos. Sin él, te pierdes lo mejor.
+
+Necesita la programación interna de TypeScript, que cambió por completo en la 7. Mira en su página qué versión admite; si aún pide la 6, se instalan las dos. Lo cuenta la sección 20.
+
+### Biome
+
+Un solo programa, escrito en Rust, que revisa y da formato. Se instala y ya está. Tiene menos reglas con tipos, y hace los suyos sin usar `tsc`.
+
+| | typescript-eslint | Biome |
+|---|---|---|
+| Reglas con tipos | Muchas | Algunas |
+| Velocidad | Normal | Muy alta |
+| Formato | Aparte, con Prettier | Incluido |
+| Reglas de tu marco | Casi todas | Las principales |
+
+En un proyecto con mucho código asíncrono, las reglas de typescript-eslint pesan más. Si buscas sencillez y rapidez, Biome.
+
+### Sin exagerar
+
+Doscientas reglas en rojo enseñan a ignorar el rojo. Empieza por las recomendadas. Si una regla molesta siempre, quítala; si molesta una vez, apágala en esa línea **y di por qué**.
+
+## El código
+
+Arreglado. Ahora el error llega a alguien:
+
+<Editor archivo="guardar.ts" codigo={`async function guardar(nota: string) {\n  if (!nota) throw new Error('La nota está vacía');\n}\n\nasync function alPulsar(nota: string) {\n  try {\n    await guardar(nota);\n    console.log('Guardado');\n  } catch (error) {\n    console.log('No se guardó:', error instanceof Error ? error.message : error);\n  }\n}\n\nawait alPulsar('');\nawait alPulsar('Comprar pan');`} />
+
+## ¿Por qué no compila?
+
+A veces el compilador sí llega:
+
+<Codigo espera={[2801]} codigo={`async function estaAbierto() {\n  return false;\n}\n\nif (estaAbierto()) {\n  console.log('Pasa');\n}`}>
+  <p>Una promesa en un <code>if</code> es de lo poco que <code>strict</code> detecta. Fuera de ahí, depende del linter.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Un linter con reglas de tipos: `no-floating-promises`. El compilador no puede, porque llamar a una función sin usar lo que devuelve es correcto.
+
+<Resumen>
+
+## En resumen
+
+- El compilador mira si encaja; el linter, si tiene sentido.
+- Las reglas con tipos son las que más valen.
+- `no-floating-promises`, la primera.
+- Pocas reglas, y que se respeten.
+
+<Esquema slot="dibujo" dos={[['Compilador', '¿Encaja?'], ['Linter', '¿Lo querías?']]} />
+
+</Resumen>

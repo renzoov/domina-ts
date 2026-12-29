@@ -1,0 +1,142 @@
+---
+minutos: 9
+cabecera: 'Colecciones: `Map`, `Set`, `groupBy` y `Temporal`'
+pregunta: 'Acabas de comprobar que la clave está, y `mapa.get(clave)` sigue pudiendo ser `undefined`. ¿Por qué no se entera?'
+resumen: Los tipos de Map y Set, agrupar con groupBy, operar con conjuntos y trabajar con fechas sin Date.
+ejercicios:
+  - id: vacio
+    tipo: opciones
+    enunciado: '`const visitas = new Map();` ¿Qué tipo tiene?'
+    opciones: ['`Map<unknown, unknown>`', '`Map<any, any>`', '`Map<string, number>`']
+    correcta: 1
+    bien: 'Vacío no puede deducir nada. Escribe `new Map<string, number>()`.'
+    mal: 'Sin datos ni tipos, cae en lo menos exigente.'
+  - id: group
+    tipo: opciones
+    enunciado: '`Object.groupBy(notas, …)` con claves `''alta'' | ''baja''`. ¿Por qué `grupos.alta` puede ser `undefined`?'
+    opciones: ['Es un error de TypeScript', 'Porque puede que ninguna sea alta', 'Porque es asíncrono']
+    correcta: 1
+    bien: 'Un grupo sin elementos no se crea.'
+    mal: '¿Y si la lista está vacía?'
+  - id: compila
+    tipo: compila
+    enunciado: 'Escribe `contar`: cuántas veces sale cada palabra, en un `Map`.'
+    inicio: |-
+      function contar(palabras) {
+        const veces = new Map();
+        for (const p of palabras) veces.set(p, veces.get(p) + 1);
+        return veces;
+      }
+    solucion: |-
+      function contar(palabras: Iterable<string>): Map<string, number> {
+        const veces = new Map<string, number>();
+        for (const p of palabras) veces.set(p, (veces.get(p) ?? 0) + 1);
+        return veces;
+      }
+    prueba: |-
+      const v: Map<string, number> = contar(['sol', 'mar', 'sol']);
+      console.log(v.get('sol'), v.get('mar'), contar(new Set(['a'])).size);
+    salida: '2 1 1'
+    pistas:
+      - '`palabras` puede ser una lista o un conjunto: `Iterable<string>`.'
+      - 'Di los tipos del `Map` al crearlo.'
+      - 'La primera vez, `get` da `undefined`. Usa `?? 0`.'
+    bien: 'Sin el `?? 0`, todo sería `NaN`. El tipo del `Map` te lo habría dicho.'
+    mal: '¿Qué da `get` la primera vez?'
+---
+
+export const LIBROS = `const libros = [
+  { titulo: 'Aura', autor: 'Fuentes', paginas: 80 },
+  { titulo: 'Rayuela', autor: 'Cortázar', paginas: 600 },
+  { titulo: 'Gringo viejo', autor: 'Fuentes', paginas: 190 },
+];`;
+
+## Míralo
+
+<Codigo espera={[2345]} codigo={`const precios = new Map([['taza', 8]]);\nconst doble = (n: number) => n * 2;\n\nif (precios.has('taza')) {\n  doble(precios.get('taza'));\n}`} />
+
+`has` devuelve `true` o `false`, y no deja rastro en el tipo. Pregunta una sola vez, con `get`:
+
+<Codigo codigo={`const precios = new Map([['taza', 8]]);\nconst doble = (n: number) => n * 2;\n\nconst precio = precios.get('taza');\nif (precio !== undefined) doble(precio);`} />
+
+## Pruébalo
+
+Agrupar, que antes eran seis líneas:
+
+<Editor archivo="grupos.ts" codigo={`${LIBROS}\n\nconst porAutor = Object.groupBy(libros, (l) => l.autor);\nfor (const [autor, suyos] of Object.entries(porAutor)) {\n  console.log(autor, suyos?.length);\n}\n\n// Con Map, la clave puede ser cualquier cosa\nconst largos = Map.groupBy(libros, (l) => l.paginas > 100);\nconsole.log(largos.get(true)?.map((l) => l.titulo));`} />
+
+## La idea
+
+### ¿Objeto o `Map`?
+
+| | Objeto | `Map` |
+|---|---|---|
+| Las claves | Textos conocidos | Cualquier cosa |
+| Se sabe qué hay | Sí, en el tipo | No: `get` puede fallar |
+| Entran y salen datos | Mal | Bien |
+| Se convierte en JSON | Sí | No |
+
+Con forma fija, un objeto. Si es un almacén que crece, un `Map`.
+
+### Dale tipos al crearlo
+
+Vacío no puede deducir nada: `new Map()` es `Map<any, any>`. Escribe `new Map<string, number>()`.
+
+### `Set` y sus operaciones
+
+Desde 2025 los conjuntos saben combinarse:
+
+<Codigo codigo={`const mios = new Set(['sol', 'mar']);\nconst tuyos = new Set(['mar', 'luz']);\n\nconst todos = mios.union(tuyos);\nconst comunes = mios.intersection(tuyos);\nconst soloMios = mios.difference(tuyos);\n\nconsole.log(todos.size, [...comunes], [...soloMios]);`} />
+
+Con una lista de literales, `new Set(…)` guarda el tipo exacto, y entonces `has` rechaza un `string` cualquiera. Si quieres preguntar por cualquiera, `new Set<string>(…)`.
+
+### De solo lectura
+
+`ReadonlyMap` y `ReadonlySet`, como `readonly T[]` en las listas. Úsalos en los parámetros que no cambias.
+
+### Fechas: `Temporal`
+
+`Date` mezcla día, hora y zona, y sus meses empiezan en cero. `Temporal` tiene **un tipo para cada cosa**, y no deja mezclarlas:
+
+<Codigo codigo={`const dia = Temporal.PlainDate.from('2026-01-31');\nconst siguiente = dia.add({ months: 1 });\n\nconsole.log(siguiente.toString());\nconsole.log(dia.until(siguiente).days);`} />
+
+| Tipo | Es |
+|---|---|
+| `PlainDate` | Un día: un cumpleaños |
+| `PlainTime` | Una hora: la apertura |
+| `ZonedDateTime` | Un momento en una zona |
+| `Instant` | Un momento exacto |
+| `Duration` | Un tiempo que pasa |
+
+TypeScript 6 trajo sus tipos. Comprueba que tu entorno lo tenga: los navegadores y Node se van sumando. Si no, hay un *polyfill*.
+
+## El código
+
+Una memoria con `Map`, para no calcular dos veces:
+
+<Editor archivo="memoria.ts" codigo={`function recordar<K, V>(calcular: (clave: K) => V) {\n  const memoria = new Map<K, V>();\n  return (clave: K): V => {\n    if (!memoria.has(clave)) memoria.set(clave, calcular(clave));\n    return memoria.get(clave)!; // la línea de arriba lo asegura\n  };\n}\n\nconst cuadrado = recordar((n: number) => {\n  console.log('(calculo', n + ')');\n  return n * n;\n});\n\nconsole.log(cuadrado(4), cuadrado(4));`} />
+
+Aquí el `!` está justificado, y el comentario dice por qué. `V` podría incluir `undefined`, así que comparar no bastaría.
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2345]} codigo={`const dia = Temporal.PlainDate.from('2026-05-01');\nconst hora = Temporal.PlainTime.from('10:30');\n\ndia.until(hora);`}>
+  <p>¿Cuánto falta desde un día hasta una hora? No tiene sentido, y los tipos lo dicen. Con <code>Date</code>, esa pregunta daba un número.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+`has` y `get` son dos llamadas distintas, y el compilador no las relaciona: entre una y otra, alguien podría borrar la clave. Llama solo a `get`, guarda el resultado y compruébalo.
+
+<Resumen>
+
+## En resumen
+
+- `get` siempre puede dar `undefined`.
+- Di los tipos al crear un `Map` vacío.
+- `Object.groupBy` y `Map.groupBy` agrupan.
+- `Temporal` tiene un tipo para cada idea de tiempo.
+
+<Esquema slot="dibujo" dos={[['Objeto', 'Forma conocida'], ['`Map`', 'Almacén que crece']]} />
+
+</Resumen>

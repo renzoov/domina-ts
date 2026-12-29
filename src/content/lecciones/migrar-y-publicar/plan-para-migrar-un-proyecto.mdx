@@ -1,0 +1,162 @@
+---
+minutos: 11
+cabecera: 'Plan para migrar un proyecto'
+pregunta: 'Doscientos archivos en JavaScript, clientes esperando y nadie puede parar un mes. ¿Por dónde se empieza?'
+resumen: Cómo pasar un proyecto de JavaScript a TypeScript archivo por archivo, sin detener el trabajo, y en qué orden.
+ejercicios:
+  - id: orden
+    tipo: ordena
+    enunciado: 'Ordena la migración.'
+    pasos: ['Que `tsc` lea el proyecto sin quejarse', 'Que se compruebe en cada cambio', 'Pasar los archivos que no importan nada', 'Pasar los que los usan', 'Encender `strict`']
+    bien: 'De las hojas al tronco, y con red desde el segundo paso.'
+    mal: 'Primero la red. Después, de abajo arriba.'
+  - id: primero
+    tipo: opciones
+    enunciado: '`app.js` importa `cesta.js`, que importa `precio.js`. ¿Cuál pasas primero?'
+    opciones: ['`app.js`', '`cesta.js`', '`precio.js`']
+    correcta: 2
+    bien: 'No depende de nadie. Y sus tipos ayudan a los otros dos, aunque sigan en `.js`.'
+    mal: '¿Cuál no espera nada de los demás?'
+  - id: renombra
+    tipo: compila
+    enunciado: 'Acabas de cambiarle el nombre a este archivo. Ponle tipos **sin cambiar lo que hace**. Un cupón que no existe da `null`.'
+    inicio: |-
+      const cupones = { hola: 10, verano: 25 };
+
+      function descuento(precio, cupon) {
+        const d = cupones[cupon];
+        if (!d) return null;
+        return precio * (1 - d / 100);
+      }
+    solucion: |-
+      const cupones: Partial<Record<string, number>> = { hola: 10, verano: 25 };
+
+      function descuento(precio: number, cupon: string): number | null {
+        const d = cupones[cupon];
+        if (!d) return null;
+        return precio * (1 - d / 100);
+      }
+    prueba: |-
+      const r: number | null = descuento(100, 'hola');
+      const llega: string = 'verano';
+      console.log(r, descuento(200, llega), descuento(100, 'nada'));
+    salida: '90 150 null'
+    pistas:
+      - 'El cupón lo escribe una persona: es un `string` cualquiera.'
+      - '`cupones` se consulta con cualquier texto: `Record<string, number>`.'
+      - 'Puede que no esté: `Partial<Record<…>>`, y devuelves `number | null`.'
+    bien: 'Mismo comportamiento, ahora escrito. Mejorarlo es otro cambio.'
+    mal: 'No cambies lo que hace: solo cuéntaselo al compilador.'
+---
+
+export const PRECIO_JS = "export function conIva(base) {\n  return Math.round(base * 121) / 100;\n}";
+export const PRECIO_TS = "export function conIva(base: number): number {\n  return Math.round(base * 121) / 100;\n}";
+export const CESTA_JS = "import { conIva } from './precio.js';\n\nexport function total(lineas) {\n  return lineas.reduce((s, l) => s + conIva(l.precio), 0);\n}";
+export const CESTA_TS = "import { conIva } from './precio.js';\n\nexport interface Linea {\n  precio: number;\n}\n\nexport function total(lineas: readonly Linea[]): number {\n  return lineas.reduce((s, l) => s + conIva(l.precio), 0);\n}";
+export const APP_JS = "import { total } from './cesta.js';\n\nconsole.log(total([{ precio: '10' }]));";
+export const APP_TS = "import { total } from './cesta.js';\n\nconsole.log(total([{ precio: 10 }]));";
+export const C = (o) => `{\n  "compilerOptions": {\n    "module": "esnext",\n    "noEmit": true,\n    "allowJs": true${o}\n  }\n}`;
+
+## Míralo
+
+Tres archivos, y un error que lleva meses ahí. Avanza paso a paso:
+
+<Migra titulo="De JavaScript a TypeScript" etapas={[
+  { v: 'Hoy', config: C(',\n    "strict": false'), archivos: { 'app.js': APP_JS, 'cesta.js': CESTA_JS, 'precio.js': PRECIO_JS }, abre: 'app.js', dice: 'TypeScript ya lee el proyecto, sin exigir nada. `\'10\'` es un texto, y nadie lo dice.' },
+  { v: 'Una hoja', config: C(',\n    "strict": false'), archivos: { 'app.js': APP_JS, 'cesta.js': CESTA_JS, 'precio.ts': PRECIO_TS }, abre: 'precio.ts', dice: '`precio` no importa nada: es el primero. Los demás siguen en `.js` y ni lo notan.' },
+  { v: 'El siguiente', config: C(',\n    "strict": false'), archivos: { 'app.js': APP_JS, 'cesta.ts': CESTA_TS, 'precio.ts': PRECIO_TS }, abre: 'cesta.ts', dice: 'Ahora sabe qué es una línea. Pero `app.js` todavía no se revisa.' },
+  { v: 'El último', config: C(',\n    "strict": false'), archivos: { 'app.ts': APP_JS, 'cesta.ts': CESTA_TS, 'precio.ts': PRECIO_TS }, espera: [2322], abre: 'app.ts', dice: 'Al cambiar el nombre, **aparece el error de siempre**. No lo ha creado TypeScript: estaba ahí.' },
+  { v: 'Con strict', config: C(',\n    "strict": true'), archivos: { 'app.ts': APP_TS, 'cesta.ts': CESTA_TS, 'precio.ts': PRECIO_TS }, abre: 'tsconfig.json', dice: 'Arreglado, y con todo encendido. En cada etapa el programa ha seguido funcionando.' },
+]} />
+
+## Pruébalo
+
+El primer minuto de un archivo recién renombrado. Quita los dos errores:
+
+<Editor archivo="cesta.ts" espera={[7006, 7006]} codigo={`const conIva = (base: number) => Math.round(base * 121) / 100;\n\nfunction total(lineas) {\n  return lineas.reduce((s: number, l) => s + conIva(l.precio), 0);\n}\n\nconsole.log(total([{ precio: 10 }, { precio: 5 }]));`} />
+
+## La idea
+
+No se traduce un proyecto. Se le **cambian los archivos de uno en uno**, y los dos lenguajes conviven el tiempo que haga falta.
+
+### Antes de empezar
+
+1. **Pregúntate si hace falta.** Un proyecto que nadie toca no necesita migrarse.
+2. **Ten alguna prueba.** Vas a mover archivos sin querer cambiar lo que hacen.
+3. **Que el equipo lo sepa.** A partir de hoy, lo nuevo se escribe en `.ts`.
+
+### El primer día
+
+```json
+{
+  "include": ["src"],
+  "compilerOptions": {
+    "module": "esnext",
+    "noEmit": true,
+    "allowJs": true,
+    "strict": false
+  }
+}
+```
+
+`strict: false` hay que escribirlo: desde la 6 viene encendido. Añade `tsc --noEmit` a la integración continua **ya**, aunque no encuentre nada. Desde ahora, nadie puede ir hacia atrás.
+
+Instala los tipos de tus librerías: `@types/node`, `@types/react`…
+
+### El orden
+
+De las **hojas** al tronco. Una hoja es un archivo que no importa nada tuyo: utilidades, constantes, cálculos. Al tiparla, todos los que la usan mejoran, sigan o no en JavaScript.
+
+Dentro de eso, primero lo que más se toca y lo que más falla.
+
+### Cada archivo
+
+1. Cambia el nombre, **y nada más**, en un cambio aparte. Con `git mv`, el historial se conserva.
+2. Pon tipos a lo que entra y a lo que sale. Lo de dentro se deduce.
+3. Si aparece un fallo de verdad, apúntalo. Arréglalo en otro cambio.
+
+La tentación es «ya que estoy, lo mejoro». Es como las migraciones no se acaban nunca.
+
+### Lo que no se entiende hoy
+
+Marca, no tapes:
+
+```ts
+// TODO(migración): ¿qué devuelve esto de verdad?
+type PorRevisar = any;
+
+declare const pedidoViejo: PorRevisar;
+```
+
+Un nombre propio se busca y se cuenta. Un `any` suelto se pierde.
+
+### Las herramientas que lo hacen solo
+
+Las hay: renombran todo y ponen `any` donde no saben. Sirven para arrancar en un proyecto enorme. Pero el valor está en decidir cada tipo, y eso no lo hacen.
+
+## El código
+
+¿Por cuál empezar? Un orden calculado a partir de los imports:
+
+<Editor archivo="orden.ts" codigo={`const importa: Record<string, string[]> = {\n  app: ['cesta', 'pagina'],\n  pagina: ['fechas'],\n  cesta: ['precio'],\n  precio: [],\n  fechas: [],\n};\n\nconst orden: string[] = [];\nconst visita = (nombre: string) => {\n  if (orden.includes(nombre)) return;\n  importa[nombre]?.forEach(visita); // primero, de quién depende\n  orden.push(nombre);\n};\nObject.keys(importa).forEach(visita);\n\nconsole.log(orden.join(' → '));`} />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Un import a un .js que ya no está" archivos={{ 'app.js': "// @ts-check\nimport { conIva } from './precio.js';\n\nconsole.log(conIva('10'));", 'precio.ts': PRECIO_TS, 'tsconfig.json': C('') }} espera={[2345]} oculta={['tsconfig.json']} dice="El import sigue diciendo `.js`, y lo encuentra: es la regla de la sección 15. Por eso renombrar un archivo no obliga a tocar a los demás. El error es otro, y es bueno." />
+
+## Ahora lo entiendes
+
+Por la red, no por el código: que `tsc` lea el proyecto y se ejecute en cada cambio. Después, una hoja. Mañana, otra.
+
+<Resumen>
+
+## En resumen
+
+- `allowJs` deja convivir los dos.
+- La comprobación automática, el primer día.
+- De las hojas al tronco.
+- Renombrar es un cambio; mejorar, otro.
+
+<Esquema slot="dibujo" camino={['Red', 'Hojas', 'Tronco', '`strict`']} />
+
+</Resumen>

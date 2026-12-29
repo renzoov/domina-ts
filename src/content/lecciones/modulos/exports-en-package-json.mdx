@@ -1,0 +1,129 @@
+---
+minutos: 9
+cabecera: '`exports` en `package.json`'
+pregunta: 'El archivo está en `node_modules`, lo ves, y TypeScript dice que no existe. ¿Quién lo esconde?'
+resumen: Cómo decide un paquete qué se puede importar de él, qué son las condiciones y por qué types va primero.
+ejercicios:
+  - id: oculto
+    tipo: opciones
+    enunciado: 'Un paquete tiene `"exports": { ".": "./index.js" }`. ¿Puedes importar `paquete/util.js`?'
+    opciones: ['Sí, si el archivo existe', 'No: solo lo que está en la lista']
+    correcta: 1
+    bien: '`exports` es la puerta. Lo que no nombra queda dentro.'
+    mal: 'La lista manda sobre lo que haya en el disco.'
+  - id: orden
+    tipo: opciones
+    enunciado: '¿Qué falla aquí?'
+    texto: |-
+      {
+        "exports": {
+          ".": {
+            "default": "./dist/index.js",
+            "types": "./dist/index.d.ts"
+          }
+        }
+      }
+    opciones: ['Nada', '`types` tiene que ir antes que `default`', 'Falta `main`']
+    correcta: 1
+    bien: 'Se coge la primera que encaja, y `default` encaja siempre.'
+    mal: 'El orden importa: se lee de arriba abajo.'
+  - id: ordena
+    tipo: ordena
+    enunciado: 'Ordena las condiciones de un paquete bien hecho.'
+    pasos: ['`types`', '`import`', '`require`', '`default`']
+    bien: 'Los tipos primero y el comodín al final.'
+    mal: '`default` lo acepta todo: si va antes, tapa a las demás.'
+---
+
+export const LIB = (ex) => ({ 'node_modules/fechas/package.json': `{\n  "name": "fechas",\n  "version": "1.0.0",\n  "type": "module",\n  "exports": ${ex}\n}`, 'node_modules/fechas/dist/index.js': "export const hoy = () => 'lunes';", 'node_modules/fechas/dist/index.d.ts': 'export declare const hoy: () => string;', 'node_modules/fechas/dist/interno.js': 'export const truco = 1;', 'node_modules/fechas/dist/interno.d.ts': 'export declare const truco: number;' });
+export const BUENO = '{\n    ".": {\n      "types": "./dist/index.d.ts",\n      "default": "./dist/index.js"\n    }\n  }';
+export const BASE = { 'package.json': '{ "type": "module" }', 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "nodenext",\n    "noEmit": true\n  }\n}' };
+export const OC = ['node_modules/fechas/dist/index.js', 'node_modules/fechas/dist/index.d.ts', 'node_modules/fechas/dist/interno.js', 'package.json', 'tsconfig.json'];
+
+## Míralo
+
+`interno.d.ts` está ahí, en su carpeta:
+
+<Proyecto titulo="Existe, y no se puede" archivos={{ ...BASE, ...LIB(BUENO), 'app.ts': "import { hoy } from 'fechas';\nimport { truco } from 'fechas/dist/interno.js';\n\nconsole.log(hoy(), truco);" }} oculta={OC} espera={[2307]} dice="La primera línea funciona. La segunda no: el paquete no quiere que nadie toque lo de dentro." />
+
+## Pruébalo
+
+<Resuelve titulo="La puerta del paquete" casos={[
+  { v: 'fechas', busca: 'fechas', archivos: { ...BASE, ...LIB(BUENO), 'app.ts': "import { hoy } from 'fechas';\nhoy();" }, dice: 'Llega al paquete, lee `exports` y coge la primera condición que se cumple: `types`.' },
+  { v: 'Lo de dentro', busca: 'fechas/dist/interno.js', llega: false, archivos: { ...BASE, ...LIB(BUENO), 'app.ts': "import { truco } from 'fechas/dist/interno.js';\ntruco;" }, dice: 'No está en la lista. No se mira si el archivo existe.' },
+  { v: 'Sin types', busca: 'fechas', archivos: { ...BASE, ...LIB('{\n    ".": "./dist/index.js"\n  }'), 'app.ts': "import { hoy } from 'fechas';\nhoy();" }, dice: 'También lo encuentra: si el `.d.ts` está **al lado** del `.js`, con el mismo nombre, no hace falta decirlo.' },
+]} />
+
+## La idea
+
+`exports` es la puerta de un paquete. Dice **qué se puede importar** y a qué archivo va cada cosa. Lo demás queda cerrado.
+
+```json
+{
+  "name": "fechas",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./formato": "./dist/formato.js"
+  }
+}
+```
+
+- `"."` es el propio paquete: `import … from 'fechas'`.
+- `"./formato"`, una entrada más: `'fechas/formato'`.
+
+### Condiciones
+
+Cada entrada puede llevar a sitios distintos, según **quién pregunta**:
+
+| Condición | La cumple |
+|---|---|
+| `types` | TypeScript |
+| `import` | Quien usa `import` |
+| `require` | Quien usa `require` |
+| `node`, `browser` | Ese entorno |
+| `default` | Todos |
+
+Se leen **de arriba abajo** y gana la primera. Por eso `types` va siempre primera, y `default`, última.
+
+### ¿Y `main` y `types` sueltos?
+
+Son la forma antigua, y siguen valiendo si no hay `exports`. Con `exports`, manda él.
+
+### Si usas el paquete
+
+Si algo no está en `exports`, su autor no se compromete a mantenerlo. Busca la entrada correcta en su documentación en vez de forzar la ruta.
+
+### Si lo publicas
+
+Nombra poco: cada entrada es una promesa. La sección 20 lo hace entero.
+
+## El código
+
+Abre el `package.json` del paquete y añade mentalmente `"./interno"`. Eso es lo que haría su autor para permitirlo:
+
+<Proyecto titulo="Con otra entrada" archivos={{ ...BASE, ...LIB('{\n    ".": {\n      "types": "./dist/index.d.ts",\n      "default": "./dist/index.js"\n    },\n    "./interno": "./dist/interno.js"\n  }'), 'app.ts': "import { hoy } from 'fechas';\nimport { truco } from 'fechas/interno';\n\nconsole.log(hoy(), truco);" }} oculta={OC} corre="app.ts" abre="node_modules/fechas/package.json" />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Los tipos están, pero no los encuentra" archivos={{ ...BASE, 'node_modules/fechas/package.json': '{\n  "name": "fechas",\n  "version": "1.0.0",\n  "type": "module",\n  "types": "./tipos/index.d.ts",\n  "exports": {\n    ".": "./dist/index.js"\n  }\n}', 'node_modules/fechas/dist/index.js': "export const hoy = () => 'lunes';", 'node_modules/fechas/tipos/index.d.ts': 'export declare const hoy: () => string;', 'app.ts': "import { hoy } from 'fechas';\n\nconsole.log(hoy());" }} oculta={OC} espera={[7016]} abre="node_modules/fechas/package.json" dice="Hay un `types` suelto, pero también `exports`, y entonces solo cuenta este. El fallo es del paquete. El mensaje, más abajo, dice que encontró los tipos y no los puede usar." />
+
+## Ahora lo entiendes
+
+Su `package.json`. Si hay un campo `exports`, solo se puede importar lo que nombra. Ábrelo: ahí está la lista de lo que puedes usar.
+
+<Resumen>
+
+## En resumen
+
+- `exports` es la lista de lo que se puede importar.
+- Lo que no está, no existe para los de fuera.
+- Las condiciones se leen de arriba abajo.
+- `types` va primera; `default`, última.
+
+<Esquema slot="dibujo" camino={["`'fechas'`", '`exports["."]`', '`types`', '`index.d.ts`']} />
+
+</Resumen>

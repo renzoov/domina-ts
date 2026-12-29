@@ -1,0 +1,59 @@
+---
+// El camino de un `import`: cada parada sale de la traza verdadera del compilador (--traceResolution).
+import { enLinea, escapar } from '../../util/pinta';
+import { compila } from '../../util/proyecto';
+interface Props { titulo: string; casos: { v: string; archivos: Record<string, string>; /** Lo que se importa, tal cual se escribe */ busca: string; /** ¿Tiene que encontrarlo? */ llega?: boolean; dice: string }[] }
+const { titulo, casos } = Astro.props;
+const corto = (r: string) => r.replace(/^\/proyecto\/?/, '') || './';
+const lee = (l: string): [string, string] | undefined => {
+  let m;
+  // Lo que mira por encima del proyecto son carpetas de este equipo: no se enseña
+  if ((m = l.match(/'((?:[A-Za-z]:)?\/.+?)'/)) && !m[1].startsWith('/proyecto')) return;
+  if (/^File '.+package\.json' does not exist/.test(l)) return;
+  if (/^'package.json' does not have a 'types' field/.test(l)) return ['no', 'No dice nada de `types`'];
+  if ((m = l.match(/^File '(.+?)' exists - use it/))) return ['si', `\`${corto(m[1])}\`: aquí está`];
+  if ((m = l.match(/^File '(.+?)' does not exist/))) return ['no', `\`${corto(m[1])}\`: no existe`];
+  if ((m = l.match(/^Directory '(.+?)' does not exist/))) return ['no', `Carpeta \`${corto(m[1])}\`: no existe`];
+  if ((m = l.match(/^Found 'package.json' at '(.+?)'/))) return ['va', `Lee \`${corto(m[1])}\``];
+  if ((m = l.match(/^Matched '(?:exports|imports)' condition '(.+?)'/))) return ['va', `La condición \`${m[1]}\` se cumple`];
+  if ((m = l.match(/^Saw non-matching condition '(.+?)'/))) return ['no', `La condición \`${m[1]}\` no se cumple`];
+  if ((m = l.match(/^Using '(exports|imports)' subpath '(.+?)' with target '(.+?)'/))) return ['va', `\`${m[1]}\` manda \`${m[2]}\` a \`${m[3]}\``];
+  if ((m = l.match(/^Module name '(.+?)', matched pattern '(.+?)'/))) return ['va', `Encaja en \`paths\`: \`${m[2]}\``];
+  if ((m = l.match(/^Export specifier '(.+?)' does not exist in package.json scope/))) return ['no', `\`${m[1]}\` no está en \`exports\``];
+  if ((m = l.match(/^File name '(.+?)' has a '(.+?)' extension - stripping it/))) return ['va', `Quita \`${m[2]}\` y busca el TypeScript que lo crea`];
+};
+const vs = await Promise.all(casos.map(async (c) => {
+  const { salida } = await compila({ archivos: c.archivos, args: ['--noEmit', '--traceResolution'] }), i = salida.indexOf(`Resolving module '${c.busca}'`), j = salida.indexOf('========', salida.indexOf('\n', i));
+  if (i < 0) throw new Error(`Resuelve «${c.v}»: nadie importa ${c.busca}\n${salida}`);
+  const fin = salida.slice(j).split('\n')[0], ok = / was successfully resolved/.test(fin), vistos = new Set<string>();
+  if (ok !== (c.llega ?? true)) throw new Error(`Resuelve «${c.v}»: ${fin}\n${salida.slice(i, j)}`);
+  const ps = salida.slice(i, j).split('\n').slice(1).flatMap((l) => { const p = lee(l.trim()); return p && !vistos.has(p[1]) && vistos.add(p[1]) ? [p] : []; });
+  // «a.ts», «a.tsx» y «a.d.ts» seguidos se cuentan en una sola parada
+  for (let k = 0; k < ps.length; k++) {
+    const m = ps[k][1].match(/^`(.+?)((?:\.d)?\.[a-z]+)`: no existe$/); if (!m) continue;
+    const ex = [m[2]]; let q;
+    while ((q = ps[k + 1]?.[1].match(/^`(.+?)((?:\.d)?\.[a-z]+)`: no existe$/)) && q[1] === m[1]) { ex.push(q[2]); ps.splice(k + 1, 1); }
+    if (ex.length > 1) ps[k] = ['no', `\`${m[1]}\` con ${ex.slice(0, -1).map((x) => `\`${x}\``).join(', ')} o \`${ex.at(-1)}\`: no existe`];
+  }
+  if (!ps.length || ps.length > 14) throw new Error(`Resuelve «${c.v}»: ${ps.length} paradas\n${salida.slice(i, j)}`);
+  return { ...c, ok, ps };
+}));
+---
+<div class="panel" data-resuelve>
+  <div class="cab"><b set:html={enLinea(titulo)} /></div>
+  <div class="seg pad" role="group" aria-label="Elige un import">{vs.map((c, i) => <button type="button" aria-pressed={i === 0 ? 'true' : 'false'}>{c.v}</button>)}</div>
+  {vs.map((c, i) => <div data-caso hidden={i > 0}>
+    <div class="res"><p class="res-i"><code>import … from '{c.busca}'</code></p>
+      <ol>{c.ps.map(([k, t], n) => <li class={k} style={`--n:${n}`}><i aria-hidden="true">{k === 'si' ? '✓' : k === 'no' ? '✗' : '→'}</i><span set:html={enLinea(t)} /></li>)}</ol>
+      <p class={c.ok ? 'sn' : 'res-f'}>{c.ok ? 'Encontrado' : 'No lo encuentra: error de compilación'}</p></div>
+    <p class="di" set:html={enLinea(c.dice)} />
+  </div>)}
+</div>
+<script>
+  import { marca, todos } from '../../guiones/comun';
+  todos('[data-resuelve]').forEach((c) => { const bs = todos('.seg button', c), hs = todos('[data-caso]', c); bs.forEach((b, i) => { b.onclick = () => { marca(bs, i); hs.forEach((h, k) => { h.hidden = k !== i; }); }; }); });
+</script>
+<style is:global>
+  .res{padding:16px 18px;background:var(--codf);border-block:1px solid var(--borde)}.res-i code{font-size:16px;font-weight:700;overflow-wrap:anywhere}.res ol{list-style:none;margin:14px 0!important;padding:0;display:grid;gap:0}.res li{position:relative;display:grid;grid-template-columns:28px 1fr;gap:12px;padding:7px 0;overflow-wrap:anywhere;animation:para .35s both;animation-delay:calc(var(--n)*.22s)}.res li+li::before{content:"";position:absolute;left:12px;top:-9px;height:18px;border-left:4px dotted var(--a2)}.res li i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:900 15px var(--fm);border:2px solid var(--a2);color:var(--a2);background:var(--codf);z-index:1}.res li.no i{border-color:var(--no);color:var(--no);border-style:dashed}.res li.si i{background:var(--ok);border-color:var(--ok);color:var(--sobre)}.res li.no{color:var(--texto2)}.res li.si{font-weight:700}.res-f{font-weight:700;color:var(--no)}@keyframes para{from{opacity:0;transform:translateX(-14px)}}
+  @media(prefers-reduced-motion:reduce){.res li{animation:none}}
+</style>

@@ -1,0 +1,116 @@
+---
+minutos: 8
+cabecera: '`import type` y `verbatimModuleSyntax`'
+pregunta: 'Importas una interfaz, compila, y Node dice que ese nombre no existe. ¿Quién borró qué?'
+resumen: Por qué conviene marcar los imports de tipos con type y qué garantiza verbatimModuleSyntax.
+ejercicios:
+  - id: queda
+    tipo: opciones
+    enunciado: '¿Qué queda en el JavaScript de `import type { Usuario } from ''./datos'';`?'
+    opciones: ['`import ''./datos'';`', '`import {} from ''./datos'';`', 'Nada']
+    correcta: 2
+    bien: 'Se va la línea entera.'
+    mal: 'Con `type` delante de todo, el import es solo para el compilador.'
+  - id: mezcla
+    tipo: opciones
+    enunciado: 'Necesitas la función `crear` y la interfaz `Usuario` del mismo archivo. ¿Cómo?'
+    opciones: ['`import { crear, type Usuario }`', '`import type { crear, Usuario }`', 'No se puede en una línea']
+    correcta: 0
+    bien: '`type` marca solo lo que tiene detrás.'
+    mal: 'Con `import type`, `crear` tampoco llegaría.'
+  - id: usa
+    tipo: opciones
+    enunciado: '`import type { Fecha } from ''./fecha'';` y después `new Fecha()`. ¿Qué pasa?'
+    opciones: ['Funciona: es una clase', 'Error: se importó solo como tipo', 'Falla al ejecutar']
+    correcta: 1
+    bien: 'Lo ve el compilador, antes de ejecutar.'
+    mal: 'Dijiste que solo querías el tipo.'
+---
+
+export const PKG = '{ "type": "module" }';
+export const DATOS = `export interface Usuario {
+  nombre: string;
+}
+
+export const crear = (nombre: string): Usuario => ({ nombre });`;
+export const T = (o) => `{\n  "compilerOptions": {\n    "module": "nodenext",\n    "allowImportingTsExtensions": true,\n    "noEmit": true${o ? `,\n    "${o}": true` : ''}\n  }\n}`;
+
+## Míralo
+
+`tsc` no se queja. Node ejecuta el `.ts` directamente, y se cae:
+
+<Proyecto titulo="Una interfaz importada" archivos={{ 'package.json': PKG, 'tsconfig.json': T(), 'app.ts': "import { crear, Usuario } from './datos.ts';\n\nconst ana: Usuario = crear('Ana');\nconsole.log(ana.nombre);", 'datos.ts': DATOS }} corre="app.ts" abre="app.ts" dice="Node borró la interfaz de `datos.ts`, pero no puede saber que `Usuario` era una interfaz: solo mira un archivo cada vez. Así que intenta importarla." />
+
+## Pruébalo
+
+<Proyecto titulo="Marcar los tipos" archivos={{ 'package.json': PKG, 'datos.ts': DATOS }} casos={[
+  { v: 'type en línea', corre: 'app.ts', abre: 'app.ts', archivos: { 'tsconfig.json': T(), 'app.ts': "import { crear, type Usuario } from './datos.ts';\n\nconst ana: Usuario = crear('Ana');\nconsole.log(ana.nombre);" }, dice: 'Ahora se ve en la propia línea. Node lo borra y funciona.' },
+  { v: 'import type', corre: 'app.ts', abre: 'app.ts', archivos: { 'tsconfig.json': T(), 'app.ts': "import { crear } from './datos.ts';\nimport type { Usuario } from './datos.ts';\n\nconst ana: Usuario = crear('Ana');\nconsole.log(ana.nombre);" }, dice: 'Lo mismo en dos líneas. La segunda desaparece entera.' },
+  { v: 'Con la opción', espera: [1484], archivos: { 'tsconfig.json': T('verbatimModuleSyntax'), 'app.ts': "import { crear, Usuario } from './datos.ts';\n\nconst ana: Usuario = crear('Ana');\nconsole.log(ana.nombre);" }, dice: '`verbatimModuleSyntax` convierte el fallo del principio en un error de compilación.' },
+]} />
+
+## La idea
+
+Un tipo no existe al ejecutar. Si un import trae un tipo, alguien tiene que quitarlo. `tsc` puede: conoce todos los archivos. Las herramientas que traducen **de uno en uno**, no.
+
+### `type`, la marca
+
+- `import type { … }`: toda la línea es para el compilador. Se borra.
+- `import { a, type B }`: se borra solo `B`.
+- `export type { B } from './b'`: también para volver a exportar.
+
+### `verbatimModuleSyntax`
+
+Una regla simple: **lo que escribes es lo que sale**. Lo marcado con `type` se borra, y lo demás se queda tal cual. Nada de adivinar.
+
+A cambio te obliga a marcar los tipos. El editor lo hace por ti al importar.
+
+Enciéndela en todos los proyectos nuevos. Incluye lo que hacía `isolatedModules`.
+
+### Una sutileza
+
+Estas dos no son iguales:
+
+<Proyecto titulo="Lo que queda" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "verbatimModuleSyntax": true,\n    "rootDir": ".",\n    "outDir": "dist"\n  }\n}', 'datos.ts': DATOS }} casos={[
+  { v: 'import { type A }', archivos: { 'app.ts': "import { type Usuario } from './datos';\n\nexport const ana: Usuario = { nombre: 'Ana' };" }, sale: ['dist/app.js'], abre: 'dist/app.js', dice: 'Queda un import vacío. El archivo se carga, y si hace algo al cargarse, lo hará.' },
+  { v: 'import type { A }', archivos: { 'app.ts': "import type { Usuario } from './datos';\n\nexport const ana: Usuario = { nombre: 'Ana' };" }, sale: ['dist/app.js'], abre: 'dist/app.js', dice: 'No queda nada.' },
+]} />
+
+Si solo traes tipos, usa `import type`.
+
+### Rompe círculos
+
+Dos archivos que se importan mutuamente dan problemas al ejecutar. Si uno solo necesita un tipo del otro, con `import type` el círculo desaparece.
+
+## El código
+
+Con la opción encendida, los dos archivos quedan claros a simple vista.
+
+<Proyecto titulo="Así se escribe hoy" archivos={{ 'package.json': PKG, 'tsconfig.json': T('verbatimModuleSyntax'), 'datos.ts': DATOS, 'app.ts': "import { crear } from './datos.ts';\nimport type { Usuario } from './datos.ts';\n\nfunction saludar(u: Usuario) {\n  return 'Hola, ' + u.nombre;\n}\n\nconsole.log(saludar(crear('Ana')));" }} corre="app.ts" abre="app.ts" />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Solo el tipo" archivos={{ 'tsconfig.json': T('verbatimModuleSyntax'), 'package.json': PKG, 'fecha.ts': "export class Fecha {\n  hoy = 'lunes';\n}", 'app.ts': "import type { Fecha } from './fecha.ts';\n\nconst f = new Fecha();\nconsole.log(f.hoy);" }} espera={[1361]} dice="Una clase es un tipo **y** un valor. Con `import type` solo trajiste el tipo, y `new` necesita el valor." />
+
+## Ahora lo entiendes
+
+`Usuario` se borró en `datos.ts`, pero nadie borró su import en `app.ts`. Márcalo:
+
+```txt
+import { crear, type Usuario } from './datos.ts';
+```
+
+Y con `verbatimModuleSyntax`, no se te volverá a olvidar.
+
+<Resumen>
+
+## En resumen
+
+- Un tipo importado tiene que borrarse.
+- `type` dice cuáles, sin mirar otros archivos.
+- `verbatimModuleSyntax` te obliga a marcarlos.
+- Si solo traes tipos, `import type`.
+
+<Esquema slot="dibujo" dos={[['`import type { A }`', 'Se borra entero'], ['`import { b, type A }`', 'Queda `b`']]} />
+
+</Resumen>

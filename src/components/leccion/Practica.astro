@@ -1,6 +1,6 @@
 ---
 import type { Ejercicio } from '../../content.config';
-import { enLinea, pinta } from '../../util/pinta';
+import { enLinea, escapar, pinta, pintaJson } from '../../util/pinta';
 import { resolver } from '../../util/ejercicios';
 interface Props { leccion: string; ejercicios: Ejercicio[] }
 const { leccion, ejercicios } = Astro.props;
@@ -18,6 +18,7 @@ const conMarcas = (c: string, ps: { ini: number; fin: number }[]) => { let h = '
       <p set:html={enLinea(e.enunciado)} />
       {e.tipo === 'opciones' && <>
         {e.codigo && <pre class="cod" tabindex="0"><code set:html={pinta(e.codigo)} /></pre>}
+        {e.texto && <pre class="cod" tabindex="0"><code set:html={/^\s*[{\[]/.test(e.texto) ? pintaJson(e.texto) : escapar(e.texto)} /></pre>}
         <div class="ops">{e.opciones.map((o) => <button type="button" set:html={enLinea(o)} />)}</div>
       </>}
       {e.tipo === 'compilador' && <>

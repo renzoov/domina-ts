@@ -1,0 +1,31 @@
+---
+// Árbol de clases: cada clase tiene lo suyo y lo de sus antepasadas. Qué propiedad existe en cada una lo contesta el compilador.
+import { enLinea } from '../../util/pinta';
+import { enNodo } from '../../motor/nodo';
+import { revisa } from '../../util/revisa';
+interface Props { titulo: string; /** clase → de quién hereda */ clases: { n: string; de?: string; dice: string }[]; props: string[]; inicial?: string }
+const { titulo, clases, props, inicial = clases.at(-1)!.n } = Astro.props;
+for (const c of clases) if (c.de) await revisa(`declare const x: ${c.n}; export const y: ${c.de} = x;`, { donde: `Árbol «${titulo}», ${c.n}` });
+const motor = await enNodo();
+const tiene = Object.fromEntries(clases.map((c) => { const r = motor.revisar(`declare const x: ${c.n};\n${props.map((p) => `x.${p};`).join('\n')}\nexport {};`); const mal = new Set(r.errores.map((e: { linea: number }) => e.linea)); return [c.n, props.filter((_, i) => !mal.has(i + 2))]; }));
+const linaje = (n: string): string[] => { const c = clases.find((x) => x.n === n)!; return c.de ? [...linaje(c.de), n] : [n]; };
+/** La clase más alta que ya tiene esa propiedad. */
+const trae = (n: string, p: string) => linaje(n).find((x) => tiene[x].includes(p));
+const hondo = (n: string) => linaje(n).length - 1, ini = clases.findIndex((c) => c.n === inicial);
+---
+<div class="panel" data-arbol>
+  <div class="cab"><b set:html={enLinea(titulo)} /></div>
+  <div class="arb" role="group" aria-label="Elige una clase">{clases.map((c, i) => <button type="button" style={`--h:${hondo(c.n)}`} class:list={{ via: linaje(inicial).includes(c.n) }} data-n={c.n} data-linaje={linaje(c.n).join(' ')} aria-pressed={i === ini ? 'true' : 'false'}>{c.n}</button>)}</div>
+  {clases.map((c, i) => <div data-caso hidden={i !== ini}>
+    <ul class="arb-p">{props.map((p) => { const t = trae(c.n, p); return <li class={t === c.n ? 'suya' : t ? 'hereda' : 'nada'}><code>.{p}</code><span>{t === c.n ? 'suya' : t ? `de ${t}` : 'no existe'}</span></li>; })}</ul>
+    <p class="di" set:html={enLinea(c.dice)} />
+  </div>)}
+</div>
+<script>
+  import { marca, todos } from '../../guiones/comun';
+  todos('[data-arbol]').forEach((c) => { const bs = todos('.arb button', c), hs = todos('[data-caso]', c); bs.forEach((b, i) => { b.onclick = () => { marca(bs, i); hs.forEach((h, k) => { h.hidden = k !== i; }); const l = b.dataset.linaje!.split(' '); bs.forEach((x) => x.classList.toggle('via', l.includes(x.dataset.n!))); }; }); });
+</script>
+<style is:global>
+  .arb{display:grid;gap:6px;padding:16px 18px;background:var(--codf);border-top:1px solid var(--borde);justify-items:start}.arb button{position:relative;margin-left:calc(var(--h)*clamp(12px,4vw,34px));min-height:44px;padding:0 16px;border:2px solid var(--borde);border-radius:12px;background:none;color:var(--texto2);font:600 15px var(--fm);cursor:pointer}.arb button::before{content:"";position:absolute;right:100%;top:-10px;width:12px;height:32px;border-left:2px solid var(--borde);border-bottom:2px solid var(--borde);border-radius:0 0 0 8px;margin-right:-2px}.arb button[style*="--h:0"]::before{display:none}.arb .via{color:var(--texto);border-color:var(--a2)}.arb .via::before{border-color:var(--a2)}.arb button[aria-pressed=true]{background:var(--a2);color:#0a0b1e}
+  .arb-p{list-style:none;margin:0;padding:16px 18px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:8px;border-top:1px solid var(--borde)}.arb-p li{margin:0;padding:8px 12px;border:2px solid var(--borde);border-radius:12px;display:grid;gap:2px}.arb-p span{font-size:14.5px;color:var(--texto2);overflow-wrap:anywhere}.arb-p code{font-weight:600;overflow-wrap:anywhere}.arb-p .suya{border-color:var(--ok)}.arb-p .suya span{color:var(--ok)}.arb-p .nada{border-style:dashed}.arb-p .nada code{color:var(--no);text-decoration:line-through}
+</style>

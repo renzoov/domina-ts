@@ -1,0 +1,48 @@
+---
+// El recorrido de un archivo por sus cuatro puestos: editor, comprobación, empaquetado y ejecución. Lo que dice cada uno sale del programa de verdad.
+import { transformWithOxc } from 'vite';
+import { enLinea, pinta } from '../../util/pinta';
+import { enNodo } from '../../motor/nodo';
+import { proyecto } from '../../util/proyecto';
+type Puesto = 'editor' | 'tsc' | 'empaqueta' | 'ejecuta';
+interface Props { titulo: string; casos: { v: string; codigo: string; /** Quién se entera. Se comprueba. */ avisan: Puesto[]; /** El archivo no está abierto en el editor */ cerrado?: boolean; dice: string }[] }
+const { titulo, casos } = Astro.props, motor = await enNodo();
+const corto = (t: string) => t.split('\n')[0].replace(/^.*?error (TS\d+: )/, '$1');
+const vs = await Promise.all(casos.map(async (c) => {
+  const errores = motor.revisar(c.codigo, {}).errores as { texto: string; linea: number }[];
+  let sale = '', falla = '';
+  try { sale = (await transformWithOxc(c.codigo, 'app.ts', { sourcemap: false })).code; } catch (e) { falla = /\[\w+\] ([^\n]+)/.exec((e as Error).message)?.[1] ?? 'No se puede leer'; }
+  const base = { 'package.json': '{ "type": "module" }', 'tsconfig.json': '{ "compilerOptions": { "module": "esnext", "noEmit": true } }' };
+  const { salida } = await proyecto({ archivos: { ...base, 'app.ts': c.codigo } }, errores.map((e) => (e as any).codigo), `Puestos «${c.v}»`);
+  const corre = falla ? '' : (await proyecto({ archivos: { ...base, 'app.js': sale, 'vacio.ts': 'export {};' }, corre: 'app.js' }, [], `Puestos «${c.v}», al ejecutar`)).corre!;
+  const roto = corre.match(/^\w*Error: .*$/m)?.[0];
+  const ps: { k: Puesto; n: string; mal: boolean; t: string }[] = [
+    { k: 'editor', n: 'Editor', mal: !c.cerrado && errores.length > 0, t: c.cerrado ? 'No tienes este archivo abierto' : errores.length ? `Línea ${errores[0].linea}: ${errores[0].texto.split('\n')[0]}` : 'No ve nada raro' },
+    { k: 'tsc', n: 'tsc --noEmit', mal: !!salida, t: salida ? corto(salida) : 'Todo en orden' },
+    { k: 'empaqueta', n: 'Empaquetador', mal: !!falla, t: falla || 'Quita los tipos sin mirarlos' },
+    { k: 'ejecuta', n: 'Ejecución', mal: !!roto, t: falla ? 'No llega' : roto ?? `Escribe: ${corre}` },
+  ];
+  const da = ps.filter((p) => p.mal).map((p) => p.k).join();
+  if (da !== c.avisan.join()) throw new Error(`Puestos «${c.v}»: avisan [${da}]\n${JSON.stringify(ps, null, 1)}`);
+  return { ...c, ps };
+}));
+---
+<div class="panel" data-puestos>
+  <div class="cab"><b set:html={enLinea(titulo)} /></div>
+  <div class="seg pad" role="group" aria-label="Elige un fallo">{vs.map((c, i) => <button type="button" aria-pressed={i === 0 ? 'true' : 'false'}>{c.v}</button>)}</div>
+  {vs.map((c, i) => <div data-caso hidden={i > 0}>
+    <pre class="cod" tabindex="0"><code set:html={pinta(c.codigo)} /></pre>
+    <ol class="pue">{c.ps.map((p, k) => <li class={p.mal ? 'mal' : 'pasa'} style={`--n:${k}`}><i aria-hidden="true">{p.mal ? '!' : '→'}</i><b>{p.n}</b><span>{p.t}</span><em>{p.mal ? 'Avisa' : 'Lo deja pasar'}</em></li>)}</ol>
+    <p class="di" set:html={enLinea(c.dice)} />
+  </div>)}
+</div>
+<script>
+  import { marca, todos } from '../../guiones/comun';
+  todos('[data-puestos]').forEach((c) => { const bs = todos('.seg button', c), hs = todos('[data-caso]', c); bs.forEach((b, i) => { b.onclick = () => { marca(bs, i); hs.forEach((h, k) => { h.hidden = k !== i; }); }; }); });
+</script>
+<style is:global>
+  .pue{list-style:none;margin:0;padding:18px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;border-top:1px solid var(--borde)}.pue li{position:relative;margin:0;padding:34px 12px 12px;border:2px solid var(--borde);border-radius:14px;display:grid;gap:6px;align-content:start;animation:pue .35s calc(var(--n)*.12s) both}.pue li+li::after{content:"";position:absolute;right:100%;top:18px;width:10px;border-top:3px dotted var(--a2)}.pue i{position:absolute;left:12px;top:-2px;transform:translateY(-6px);display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--borde);color:var(--texto);font:800 17px var(--ft,inherit)}.pue .mal{border-color:var(--no)}.pue .mal i{background:var(--no);color:#0a0b1e}.pue span{font-size:14.5px;line-height:1.45;color:var(--texto2);overflow-wrap:anywhere}.pue em{font-style:normal;font-weight:700;font-size:14.5px}.pue .mal em{color:var(--no)}.pue .pasa em{color:var(--texto2)}
+  @keyframes pue{from{opacity:0;transform:translateY(8px)}}
+  @media (max-width:700px){.pue{grid-template-columns:minmax(0,1fr);gap:14px}.pue li{padding:10px 14px 12px 56px}.pue i{top:16px}.pue li+li::after{left:27px;right:auto;top:-14px;width:0;height:14px;border-top:0;border-left:3px dotted var(--a2)}}
+  @media (prefers-reduced-motion:reduce){.pue li{animation:none}}
+</style>

@@ -1,0 +1,114 @@
+---
+minutos: 10
+cabecera: 'Tipos para una librería sin tipos'
+pregunta: 'La librería no trae tipos y en `@types` no hay nada. ¿Te toca escribirlos todos?'
+resumen: Cómo describir una librería de JavaScript con declare module, desde una línea hasta un plano completo.
+ejercicios:
+  - id: atajo
+    tipo: opciones
+    enunciado: '`declare module ''grafo'';`, sin nada más. ¿Qué tipo tiene lo que importes?'
+    opciones: ['`unknown`', '`any`', '`object`']
+    correcta: 1
+    bien: 'Calla el error, y apaga la ayuda en todo lo que toque.'
+    mal: 'Es la salida rápida, y tiene precio.'
+  - id: tipos
+    tipo: tipos
+    enunciado: 'Escribe el tipo de la función `repetir`: recibe un texto y, si quieres, cuántas veces; devuelve un texto.'
+    inicio: 'type Repetir = unknown;'
+    solucion: 'type Repetir = (texto: string, veces?: number) => string;'
+    pruebas:
+      - { si: 'ReturnType<Extract<Repetir, (...a: any) => any>>', da: 'string' }
+      - { si: 'Parameters<Extract<Repetir, (...a: any) => any>>', da: '[texto: string, veces?: number | undefined]' }
+    pistas:
+      - 'Es un tipo función: `(…) => …`.'
+      - 'Lo que puede faltar lleva `?` detrás del nombre.'
+    bien: 'Con eso ya puedes usarla con ayuda del editor.'
+    mal: '¿El segundo parámetro puede faltar?'
+  - id: basta
+    tipo: opciones
+    enunciado: 'Usas dos funciones de una librería que tiene ochenta. ¿Qué describes?'
+    opciones: ['Las ochenta', 'Las dos', 'Ninguna: `any`']
+    correcta: 1
+    bien: 'Las demás darán error si alguien las usa. Entonces las añades.'
+    mal: 'No hace falta describir lo que no usas.'
+---
+
+export const LIB = { 'node_modules/avisos/package.json': '{ "name": "avisos", "version": "1.0.0", "type": "module", "main": "index.js" }', 'node_modules/avisos/index.js': "export function avisar(texto, opciones = {}) {\n  const marca = opciones.tipo === 'error' ? '✗' : '✓';\n  return `${marca} ${texto}`;\n}\n\nexport const cerrar = (id) => id > 0;" };
+export const TC = '{\n  "compilerOptions": {\n    "module": "nodenext",\n    "noEmit": true\n  }\n}';
+export const OC = ['package.json', 'node_modules/avisos/package.json'];
+export const PKG = { 'package.json': '{ "type": "module" }' };
+
+## Míralo
+
+<Proyecto titulo="Nadie la ha descrito" oculta={OC} archivos={{ ...PKG, 'app.ts': "import { avisar } from 'avisos';\n\nconsole.log(avisar('Guardado', { tipo: 'eror' }));", ...LIB, 'tsconfig.json': TC }} espera={[7016]} corre="app.ts" dice="Al ejecutar funciona, aunque hay una errata: `'eror'`. Nadie la va a ver." />
+
+## Pruébalo
+
+<Proyecto titulo="De menos a más" oculta={OC} archivos={{ ...PKG, 'app.ts': "import { avisar } from 'avisos';\n\nconsole.log(avisar('Guardado', { tipo: 'eror' }));", ...LIB, 'tsconfig.json': TC }} casos={[
+  { v: 'Una línea', archivos: { 'tipos/avisos.d.ts': "declare module 'avisos';" }, abre: 'tipos/avisos.d.ts', dice: 'El error desaparece, y la errata sigue ahí. Todo es `any`.' },
+  { v: 'Lo que usas', archivos: { 'tipos/avisos.d.ts': "declare module 'avisos' {\n  export function avisar(\n    texto: string,\n    opciones?: { tipo?: 'error' | 'ok' },\n  ): string;\n}" }, espera: [2820], dice: 'Con seis líneas, la errata aparece, y con sugerencia.' },
+]} />
+
+## La idea
+
+`declare module 'nombre' { … }` describe un paquete entero. Va en un `.d.ts` tuyo, por ejemplo en `tipos/`, que esté dentro de `include`. Nadie tiene que importarlo.
+
+### Empieza por lo que usas
+
+No es un trabajo de una semana. Son unas líneas:
+
+1. Mira **qué importas** y cómo lo llamas.
+2. Escribe esas funciones, con sus parámetros.
+3. Si no sabes el tipo de algo, pon `unknown`. Es sincero, y obliga a mirarlo.
+4. Añade lo demás el día que lo uses.
+
+### De dónde sacas los tipos
+
+- La documentación y los ejemplos.
+- El código de la librería. `opciones.tipo === 'error'` ya te dice un valor posible.
+- Un `console.log` de lo que devuelve.
+
+### Según cómo exporte
+
+| En su JavaScript | En tu `.d.ts` |
+|---|---|
+| `export function a` | `export function a(): …;` |
+| `export default x` | `export default x;` |
+| `module.exports = f` | `export = f;` |
+
+Mira el último caso en el código, un poco más abajo.
+
+### Que no mienta
+
+TypeScript no compara tu plano con el edificio. Escribe una prueba que **ejecute** la librería: si el tipo dice `string` y sale otra cosa, te enteras.
+
+### Compártelos
+
+Si te quedaron bien, propónselos al autor, o a DefinitelyTyped. Ahorrarás el trabajo a los siguientes.
+
+## El código
+
+Una librería antigua, que exporta una sola función:
+
+<Proyecto titulo="module.exports = función" oculta={['package.json', 'node_modules/iniciales/package.json']} archivos={{ ...PKG, 'app.ts': "import iniciales from 'iniciales';\n\nconsole.log(iniciales('Ana Ruiz', { puntos: true }));", 'tipos/iniciales.d.cts': "declare module 'iniciales' {\n  interface Opciones {\n    puntos?: boolean;\n  }\n  function iniciales(nombre: string, opciones?: Opciones): string;\n  export = iniciales;\n}", 'node_modules/iniciales/package.json': '{ "name": "iniciales", "version": "1.0.0", "main": "index.js" }', 'node_modules/iniciales/index.js': "module.exports = (nombre, { puntos } = {}) =>\n  nombre.split(' ').map((p) => p[0] + (puntos ? '.' : '')).join('');", 'tsconfig.json': TC }} corre="app.ts" abre="tipos/iniciales.d.cts" dice="Acaba en `.d.cts`: `export =` solo vale en CommonJS, y este proyecto es ESM. Lo contó la sección 15." />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Lo que no describiste" oculta={OC} archivos={{ ...PKG, 'app.ts': "import { avisar, cerrar } from 'avisos';\n\nconsole.log(avisar('Hola'), cerrar(1));", 'tipos/avisos.d.ts': "declare module 'avisos' {\n  export function avisar(texto: string): string;\n}", ...LIB, 'tsconfig.json': TC }} espera={[2305]} dice="`cerrar` existe en la librería, pero no en tu plano. Es justo lo que quieres: te avisa de que falta describirla." />
+
+## Ahora lo entiendes
+
+No. Solo lo que uses. Seis líneas para dos funciones valen más que un `any` para ochenta.
+
+<Resumen>
+
+## En resumen
+
+- `declare module` describe un paquete.
+- Una sola línea calla el error, y todo es `any`.
+- Describe lo que usas, y ve añadiendo.
+- Donde no sepas, `unknown`.
+
+<Esquema slot="dibujo" camino={['`declare module`', 'Lo que usas', '`unknown` si dudas', 'Una prueba']} />
+
+</Resumen>

@@ -1,0 +1,120 @@
+---
+minutos: 8
+cabecera: 'Emitir o solo comprobar'
+pregunta: 'Tu proyecto usa Vite. ¿Para qué sirve entonces `tsc`?'
+resumen: Cuándo TypeScript crea archivos y cuándo solo revisa, qué hacen outDir, rootDir y noEmitOnError, y qué exige isolatedModules.
+ejercicios:
+  - id: error
+    tipo: opciones
+    enunciado: 'Hay un error de tipos y no has puesto `noEmitOnError`. ¿Se crea el `.js`?'
+    opciones: ['No', 'Sí, se crea igual']
+    correcta: 1
+    bien: 'Avisa, y además crea el archivo. Para impedirlo está `noEmitOnError`.'
+    mal: 'Los errores de tipos no detienen la traducción.'
+  - id: vite
+    tipo: opciones
+    enunciado: 'En un proyecto con Vite, ¿qué opción pones?'
+    opciones: ['`"outDir": "dist"`', '`"noEmit": true`', '`"declaration": true`']
+    correcta: 1
+    bien: 'El JavaScript lo crea Vite. `tsc` solo revisa.'
+    mal: '¿Quién crea el JavaScript en ese proyecto?'
+  - id: carpeta
+    tipo: opciones
+    enunciado: 'Esperabas `dist/app.js` y sale `dist/src/app.js`. ¿Qué pones?'
+    opciones: ['`"rootDir": "src"`', '`"outDir": "dist/src"`', '`"include": ["dist"]`']
+    correcta: 0
+    bien: '`rootDir` dice desde dónde se cuentan las carpetas.'
+    mal: 'La salida copia la forma de las carpetas a partir de una raíz.'
+---
+
+export const MAL = `export function doble(n: number) {
+  return n * 2;
+}
+
+console.log(doble('4' as string));`;
+export const J = (o) => `{\n  "include": ["src"],\n  "compilerOptions": {\n    ${o}\n  }\n}`;
+
+## Míralo
+
+Un archivo con un error, compilado:
+
+<Proyecto titulo="Da error, y aun así…" archivos={{ 'tsconfig.json': J('"rootDir": "src",\n    "outDir": "dist"'), 'src/app.ts': MAL }} espera={[2345]} sale={['dist/app.js']} corre="dist/app.js" dice="Avisó, y también creó el JavaScript. Se ejecuta sin quejarse, porque en él ya no hay tipos." />
+
+## Pruébalo
+
+<Proyecto titulo="¿Qué sale?" archivos={{ 'src/app.ts': "export interface Punto { x: number; y: number }\n\nexport const origen: Punto = { x: 0, y: 0 };" }} casos={[
+  { v: 'Crear', archivos: { 'tsconfig.json': J('"rootDir": "src",\n    "outDir": "dist"') }, sale: ['dist/app.js'], abre: 'dist/app.js', dice: 'El JavaScript, en `dist`.' },
+  { v: 'Con tipos', archivos: { 'tsconfig.json': J('"rootDir": "src",\n    "outDir": "dist",\n    "declaration": true') }, sale: ['dist/app.js', 'dist/app.d.ts'], abre: 'dist/app.d.ts', dice: 'Además, un `.d.ts` con los tipos. Lo necesita quien use tu librería.' },
+  { v: 'Solo revisar', archivos: { 'tsconfig.json': J('"noEmit": true') }, abre: 'tsconfig.json', dice: 'Nada. Solo errores, si los hay.' },
+  { v: 'Solo los tipos', archivos: { 'tsconfig.json': J('"rootDir": "src",\n    "outDir": "dist",\n    "declaration": true,\n    "emitDeclarationOnly": true') }, sale: ['dist/app.d.ts'], abre: 'dist/app.d.ts', dice: 'Otro programa crea el JavaScript, y `tsc` se encarga de los `.d.ts`.' },
+]} />
+
+## La idea
+
+`tsc` hace dos trabajos: **revisar** y **crear archivos**. Hoy casi siempre se separan.
+
+| Tu proyecto | Quién crea el JavaScript | `tsc` |
+|---|---|---|
+| Web con Vite, Next o Astro | El empaquetador | `noEmit` |
+| Node que ejecuta `.ts` directamente | Nadie | `noEmit` |
+| Node compilado | `tsc` | `outDir` |
+| Librería | `tsc`, u otro | `declaration` |
+
+Los empaquetadores **borran** los tipos sin mirarlos. Por eso son tan rápidos, y por eso un proyecto con errores puede arrancar tan tranquilo. Si nadie ejecuta `tsc --noEmit`, nadie revisa.
+
+### `rootDir` y `outDir`
+
+`outDir` dice dónde se deja lo creado. `rootDir`, desde dónde se cuenta:
+
+- `src/app.ts` con `rootDir: "src"` sale en `dist/app.js`.
+- Sin `rootDir`, desde la versión 6 se cuenta desde el `tsconfig.json`: `dist/src/app.js`.
+
+### `noEmitOnError`
+
+Si hay errores, no crea nada. Es lo que quieres si `tsc` prepara lo que se publica.
+
+### `isolatedModules`
+
+Los empaquetadores traducen **cada archivo por separado**. Hay cosas que así no se pueden saber, y esta opción te avisa:
+
+<Codigo opciones={{ isolatedModules: true }} espera={[2748]} codigo={`declare const enum Color { Rojo, Azul }\n\nconsole.log(Color.Rojo);`}>
+  <p>El valor de <code>Color.Rojo</code> está en otro archivo. Quien solo ve este no puede ponerlo.</p>
+</Codigo>
+
+Con `verbatimModuleSyntax`, que verás en la sección 15, ya va incluida.
+
+## El código
+
+Aquí `tsc` solo revisa.
+
+<Archivos archivo="doble.ts" espera={[2345]} config={`{\n  "compilerOptions": {\n    "strict": true,\n    "noEmit": true\n  }\n}`} codigo={`function doble(n: number) {\n  return n * 2;\n}\n\nconsole.log(doble('4'));`} />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Una carpeta de más" archivos={{ 'tsconfig.json': J('"outDir": "dist"'), 'src/app.ts': 'export const x = 1;' }} espera={[5011]} dice="Desde la versión 6, si todo está en `src`, te pide que lo digas: `rootDir`. Antes lo adivinaba, y al añadir un archivo fuera de `src` cambiaba la carpeta entera." />
+
+## Ahora lo entiendes
+
+Para lo único que Vite no hace: **revisar**. Por eso el `package.json` suele tener las dos cosas:
+
+```json
+{
+  "scripts": {
+    "revisar": "tsc --noEmit",
+    "construir": "tsc --noEmit && vite build"
+  }
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- Revisar y crear son trabajos distintos.
+- Un error de tipos no impide crear el `.js`.
+- Con empaquetador, `noEmit`.
+- `rootDir` decide la forma de `dist`.
+
+<Esquema slot="dibujo" dos={[['`tsc --noEmit`', 'Revisa'], ['Vite, esbuild…', 'Crean el JavaScript']]} />
+
+</Resumen>

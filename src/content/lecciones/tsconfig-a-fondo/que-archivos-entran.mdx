@@ -1,0 +1,111 @@
+---
+minutos: 9
+cabecera: 'Qué archivos entran'
+pregunta: 'Hay un error clarísimo en `pruebas/`, y `tsc` dice que todo está bien. ¿Lo ha mirado?'
+resumen: Cómo decide TypeScript qué archivos revisar con include, exclude y files, y por qué types viene vacío desde la versión 6.
+ejercicios:
+  - id: exclude
+    tipo: opciones
+    enunciado: '`"exclude": ["src/viejo.ts"]`, pero `src/app.ts` lo importa. ¿Se revisa?'
+    opciones: ['No, está excluido', 'Sí, porque alguien lo importa']
+    correcta: 1
+    bien: '`exclude` solo recorta lo que encontró `include`. Un import lo vuelve a traer.'
+    mal: '¿Cómo sabría `app.ts` qué hay dentro, si no lo lee?'
+  - id: process
+    tipo: opciones
+    enunciado: 'Tienes `@types/node` instalado y sale esto. ¿Qué falta?'
+    texto: "error TS2591: Cannot find name 'process'."
+    opciones: ['Reinstalar', '`"types": ["node"]`', '`"lib": ["node"]`']
+    correcta: 1
+    bien: 'Desde la 6, instalado no quiere decir cargado.'
+    mal: 'El propio mensaje completo lo dice: hay que añadirlo a `types`.'
+  - id: comodin
+    tipo: opciones
+    enunciado: '¿Qué incluye `"include": ["src/*"]`?'
+    opciones: ['Todo lo que hay en `src`, a cualquier profundidad', 'Solo los archivos sueltos de `src`', 'Solo carpetas']
+    correcta: 1
+    bien: 'Para bajar a las subcarpetas, `src/**/*` o, más corto, `src`.'
+    mal: 'Un asterisco no cruza las barras.'
+---
+
+export const PRUEBA = `const total: number = 'diez';
+export { total };`;
+export const NODO = `console.log(process.argv.length);`;
+
+## Míralo
+
+<Proyecto titulo="Un error que nadie ve" archivos={{ 'tsconfig.json': '{\n  "include": ["src"],\n  "compilerOptions": { "noEmit": true }\n}', 'src/app.ts': 'export const listo = true;', 'pruebas/total.ts': PRUEBA }} abre="pruebas/total.ts" dice="`total.ts` está mal. Pero `include` solo habla de `src`, así que para `tsc` ese archivo no existe." />
+
+## Pruébalo
+
+<Proyecto titulo="¿Quién entra?" casos={[
+  { v: 'include', archivos: { 'tsconfig.json': '{\n  "include": ["src", "pruebas"],\n  "compilerOptions": { "noEmit": true }\n}', 'src/app.ts': 'export const listo = true;', 'pruebas/total.ts': PRUEBA }, espera: [2322], dice: 'Ahora entran las dos carpetas.' },
+  { v: 'exclude', archivos: { 'tsconfig.json': '{\n  "include": ["src"],\n  "exclude": ["src/viejo.ts"],\n  "compilerOptions": { "noEmit": true }\n}', 'src/app.ts': 'export const listo = true;', 'src/viejo.ts': PRUEBA }, abre: 'tsconfig.json', dice: 'Entra `src`, menos `viejo.ts`.' },
+  { v: 'Pero lo importan', archivos: { 'tsconfig.json': '{\n  "include": ["src"],\n  "exclude": ["src/viejo.ts"],\n  "compilerOptions": { "noEmit": true }\n}', 'src/app.ts': "import { total } from './viejo';\n\nconsole.log(total);", 'src/viejo.ts': PRUEBA }, espera: [2322], dice: 'Vuelve a entrar: `app.ts` lo necesita. **`exclude` no esconde nada**, solo recorta la búsqueda.' },
+  { v: 'files', archivos: { 'tsconfig.json': '{\n  "files": ["src/app.ts"],\n  "compilerOptions": { "noEmit": true }\n}', 'src/app.ts': 'export const listo = true;', 'src/viejo.ts': PRUEBA }, abre: 'tsconfig.json', dice: 'Una lista exacta. Entran esos y lo que importen.' },
+]} />
+
+## La idea
+
+El compilador empieza por unos archivos y **sigue sus imports**. Todo lo que alcanza, lo revisa.
+
+| | Para |
+|---|---|
+| `include` | Carpetas y patrones. Lo normal |
+| `exclude` | Quitar algo de lo que encontró `include` |
+| `files` | Una lista exacta. Si falta uno, da error |
+
+Sin `include` ni `files`, entran todos los `.ts` de la carpeta. `node_modules` y la carpeta de salida se dejan fuera siempre.
+
+### Patrones
+
+- `src`: la carpeta entera, hasta el fondo.
+- `src/*`: solo lo que está suelto en ella.
+- `src/**/*.test.ts`: a cualquier profundidad, los que acaben así.
+
+### Los tipos globales: `types`
+
+Hay paquetes que añaden nombres **sin que los importes**: `process` en Node, `describe` en un programa de pruebas. Esos no se alcanzan siguiendo imports. Se piden en `types`:
+
+<Proyecto titulo="Instalado no es cargado" enlaza={['@types/node']} casos={[
+  { v: 'Sin types', archivos: { 'tsconfig.json': '{\n  "compilerOptions": { "noEmit": true }\n}', 'app.ts': NODO }, espera: [2591], dice: '`@types/node` está instalado, y no sirve de nada: nadie lo pidió.' },
+  { v: 'Con types', archivos: { 'tsconfig.json': '{\n  "compilerOptions": {\n    "noEmit": true,\n    "types": ["node"]\n  }\n}', 'app.ts': NODO }, abre: 'tsconfig.json', dice: 'Una línea, y `process` existe.' },
+]} />
+
+Hasta la versión 5.9 se cargaban todos los `@types` instalados. Eso traía cientos de archivos que nadie había pedido, y nombres globales que no existían al ejecutar. Desde la 6 la lista empieza vacía.
+
+### ¿Qué está mirando?
+
+```txt
+npx tsc --listFilesOnly
+npx tsc --explainFiles
+```
+
+El primero los enumera. El segundo dice, además, **por qué** está cada uno.
+
+## El código
+
+Lo que entra en este proyecto es un solo archivo, porque `files` lo dice.
+
+<Archivos archivo="total.ts" espera={[2322]} config={`{\n  "files": ["total.ts"],\n  "compilerOptions": { "noEmit": true, "strict": true }\n}`} codigo={PRUEBA} />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Una lista con un nombre mal escrito" archivos={{ 'tsconfig.json': '{\n  "files": ["src/ap.ts"],\n  "compilerOptions": { "noEmit": true }\n}', 'src/app.ts': 'export const listo = true;' }} espera={[6053]} dice="Con `files`, cada nombre tiene que existir. Con `include`, un patrón que no encuentra nada solo falla si no entra ningún archivo." />
+
+## Ahora lo entiendes
+
+No lo ha mirado. `include` decía `["src"]`, y nadie importaba nada de `pruebas/`. Añade la carpeta, y si dudas, pregunta con `--listFilesOnly`.
+
+<Resumen>
+
+## En resumen
+
+- Se empieza por `include` y se siguen los imports.
+- `exclude` recorta, pero un import lo vuelve a traer.
+- `types` pide los nombres globales, y empieza vacío.
+- `--explainFiles` dice por qué está cada archivo.
+
+<Esquema slot="dibujo" camino={['`include`', '− `exclude`', '+ imports', '+ `types`']} />
+
+</Resumen>

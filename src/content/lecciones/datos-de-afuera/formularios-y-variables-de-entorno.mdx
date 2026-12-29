@@ -1,0 +1,143 @@
+---
+minutos: 9
+cabecera: 'Formularios y variables de entorno'
+pregunta: '`PUERTO=3000` y el servidor escucha en el puerto `"30001"`. ¿Qué ha sumado?'
+resumen: Cómo leer con seguridad lo que siempre llega como texto, los campos de un formulario y las variables de entorno.
+ejercicios:
+  - id: get
+    tipo: opciones
+    enunciado: '¿Qué tipo da `datos.get(''correo'')` en un `FormData`?'
+    opciones: ['`string`', '`FormDataEntryValue | null`', '`string | undefined`']
+    correcta: 1
+    bien: 'Puede ser un texto, un archivo o nada.'
+    mal: 'Un campo también puede ser un archivo.'
+  - id: vacio
+    tipo: opciones
+    enunciado: '¿Cuánto da `Number('''')`?'
+    opciones: ['`NaN`', '`0`', '`undefined`']
+    correcta: 1
+    bien: 'Por eso un campo vacío se cuela como un cero.'
+    mal: 'JavaScript es muy generoso con los textos vacíos.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Escribe `leerPuerto`: si no hay nada, 3000. Si no es un entero entre 1 y 65535, lanza `Puerto no válido`.'
+    inicio: |-
+      function leerPuerto(texto) {
+        return texto || 3000;
+      }
+    solucion: |-
+      function leerPuerto(texto: string | undefined): number {
+        if (texto === undefined || texto.trim() === '') return 3000;
+        const n = Number(texto);
+        if (!Number.isInteger(n) || n < 1 || n > 65535) throw new Error('Puerto no válido');
+        return n;
+      }
+    prueba: |-
+      const p: number = leerPuerto('8080');
+      console.log(p + 1, leerPuerto(undefined), leerPuerto(''));
+      for (const malo of ['ocho', '0', '80.5']) {
+        try { console.log(leerPuerto(malo)); } catch (e) { console.log(e instanceof Error && e.message); }
+      }
+    salida: "8081 3000 3000\nPuerto no válido\nPuerto no válido\nPuerto no válido"
+    pistas:
+      - 'Recibe `string | undefined` y devuelve `number`.'
+      - 'Trata aparte lo vacío, antes de convertir.'
+      - '`Number.isInteger` descarta `NaN` y los decimales.'
+    bien: 'Si está mal, el programa ni arranca. Mejor ahora que a medianoche.'
+    mal: 'Hay tres casos: nada, algo bueno y algo malo.'
+---
+
+export const FORM = `type Reserva = { nombre: string; personas: number; ventana: boolean };
+
+function leer(datos: FormData): Reserva | string {
+  const nombre = datos.get('nombre');
+  const personas = Number(datos.get('personas') || NaN);
+
+  if (typeof nombre !== 'string' || nombre.trim() === '') return 'Falta el nombre';
+  if (!Number.isInteger(personas) || personas < 1) return 'Indica cuántas personas';
+
+  return { nombre: nombre.trim(), personas, ventana: datos.has('ventana') };
+}
+
+const datos = new FormData();
+datos.set('nombre', ' Ana ');
+datos.set('personas', '4');
+
+console.log(leer(datos));
+datos.set('personas', '');
+console.log(leer(datos));`;
+
+## Míralo
+
+<Proyecto titulo="Un texto disfrazado de número" enlaza={['@types/node', 'undici-types']} archivos={{ 'package.json': '{ "type": "module" }', 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "nodenext",\n    "types": ["node"],\n    "noEmit": true\n  }\n}', 'app.ts': "process.env.PUERTO = '3000';\n\nconst puerto = process.env.PUERTO!;\n// ¿Y si está ocupado? El siguiente\nconst otro = puerto + 1;\n\nconsole.log(otro);" }} oculta={['package.json', 'tsconfig.json']} corre="app.ts" abre="app.ts" dice="Una variable de entorno es **siempre** un texto, o nada. El `!` tapó el aviso de que puede faltar, y sumar un número a un texto está permitido." />
+
+## Pruébalo
+
+Un formulario, con sus campos. Quita el nombre o pon `'cuatro'`:
+
+<Editor archivo="reserva.ts" codigo={FORM} />
+
+## La idea
+
+Hay dos sitios donde **todo llega como texto**, aunque parezca otra cosa: los formularios y las variables de entorno. TypeScript lo sabe, y te lo dice en el tipo.
+
+### Formularios
+
+`FormData.get` da `FormDataEntryValue | null`. Es decir: un texto, un archivo, o nada.
+
+| Campo | Llega |
+|---|---|
+| Vacío | `''`, y no `null` |
+| `type="number"` | Un texto: `'4'` |
+| Casilla sin marcar | **No está**: `null` |
+| Casilla marcada | `'on'`, o su `value` |
+| Varios con el mismo nombre | Usa `getAll` |
+
+Un detalle que da problemas: `Number('')` es `0`. Trata lo vacío antes de convertir.
+
+El `required` del HTML ayuda a la persona. **No protege**: cualquiera puede mandar otra cosa al servidor. Allí se comprueba siempre.
+
+### Variables de entorno
+
+`process.env.LO_QUE_SEA` es `string | undefined`. Léelas **todas juntas, al arrancar**, en un solo archivo:
+
+<Proyecto titulo="entorno.ts" oculta={['package.json', 'tsconfig.json']} enlaza={['zod', '@types/node', 'undici-types']} archivos={{ 'package.json': '{ "type": "module" }', 'tsconfig.json': '{ "compilerOptions": { "module": "nodenext", "types": ["node"], "noEmit": true, "allowImportingTsExtensions": true } }', 'entorno.ts': "import * as z from 'zod';\n\nconst Entorno = z.object({\n  PUERTO: z.coerce.number().int().min(1).default(3000),\n  BASE: z.url(),\n  DEPURAR: z.stringbool().default(false),\n});\n\nconst r = Entorno.safeParse(process.env);\nif (!r.success) {\n  console.log('Revisa las variables de entorno:');\n  console.log(z.prettifyError(r.error));\n  process.exit(1);\n}\n\nexport const entorno = r.data;", 'app.ts': "import { entorno } from './entorno.ts';\n\nconsole.log(entorno.PUERTO + 1);" }} corre="app.ts" abre="entorno.ts" dice="Aquí falta `BASE`, y el programa se para antes de empezar, con el motivo. El resto del código importa `entorno` y no vuelve a tocar `process.env`." />
+
+Tres detalles:
+
+- `z.coerce.boolean()` da `true` con cualquier texto que no esté vacío, incluido `'false'`. Para eso está `z.stringbool()`.
+- Una variable que olvidaste es un fallo de configuración. Pararse es lo correcto.
+- Lo que llega al navegador **no es secreto**. Los empaquetadores solo dejan pasar las que empiezan por un prefijo, como `VITE_`.
+
+### También los parámetros
+
+`new URLSearchParams(…)` es igual: textos o `null`. Una dirección la puede escribir cualquiera.
+
+## El código
+
+Leer un parámetro de la dirección, con un valor por defecto:
+
+<Editor archivo="pagina.ts" codigo={`function pagina(direccion: string): number {\n  const texto = new URL(direccion).searchParams.get('pagina');\n  const n = Number(texto || 1);\n  return Number.isInteger(n) && n > 0 ? n : 1;\n}\n\nconsole.log(pagina('https://ejemplo.com/?pagina=3'));\nconsole.log(pagina('https://ejemplo.com/'));\nconsole.log(pagina('https://ejemplo.com/?pagina=-8'));`} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2339, 2531]} codigo={`const datos = new FormData();\n\nconst correo = datos.get('correo').toLowerCase();`}>
+  <p>Dos motivos a la vez: puede no estar, y puede ser un archivo. Con <code>typeof correo === 'string'</code> se resuelven los dos.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+`'3000' + 1`: dos textos pegados. La variable nunca fue un número. Conviértela y compruébala al arrancar, en un solo sitio.
+
+<Resumen>
+
+## En resumen
+
+- Formularios y entorno: siempre textos, o nada.
+- Un campo vacío es `''`; una casilla sin marcar no está.
+- `Number('')` es `0`: mira antes lo vacío.
+- Las variables de entorno se leen una vez, al arrancar.
+
+<Esquema slot="dibujo" camino={["`'3000'`", '¿Está?', '¿Es un número?', '`3000`']} />
+
+</Resumen>

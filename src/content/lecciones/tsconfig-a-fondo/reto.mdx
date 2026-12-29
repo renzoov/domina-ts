@@ -1,0 +1,88 @@
+---
+minutos: 15
+cabecera: 'Reto: `tsconfig` a fondo'
+pregunta: 'Un proyecto heredado, sin una sola opción explicada. ¿Lo pones en orden?'
+resumen: Reto de la sección 14. Diagnostica configuraciones reales y arregla el código que sale al exigir más.
+ejercicios:
+  - { id: init, tipo: opciones, enunciado: '¿Qué orden enseña la configuración final, con lo heredado?', opciones: ['`tsc --init`', '`tsc --showConfig`', '`tsc --listFilesOnly`'], correcta: 1, bien: 'Y lista los archivos que entran.', mal: 'Una crea, otra enumera archivos.' }
+  - id: salida
+    tipo: opciones
+    enunciado: 'Un programa de Node, con `@types/node` instalado. ¿Qué arregla esto?'
+    texto: |-
+      error TS2591: Cannot find name 'process'.
+    opciones: ['`"types": ["node"]`', '`"lib": ["esnext"]`', '`"module": "nodenext"`']
+    correcta: 0
+    bien: 'Desde la 6, `types` empieza vacío.'
+    mal: '`process` es un nombre global que trae un paquete.'
+  - { id: tarjet, tipo: opciones, enunciado: 'Quieres que `a?.b` funcione en un navegador de 2016. ¿Qué cambias?', opciones: ['`lib`', '`target`', '`strict`'], correcta: 1, bien: 'Es sintaxis: se puede traducir.', mal: '¿Es sintaxis o es una función?' }
+  - { id: lista, tipo: opciones, enunciado: 'La base tiene `"lib": ["esnext", "dom"]`. Escribes `"lib": ["esnext"]`. ¿Qué queda?', opciones: ['`esnext` y `dom`', 'Solo `esnext`'], correcta: 1, bien: 'Las listas se reemplazan.', mal: 'Las opciones se juntan, pero una lista es un solo valor.' }
+  - id: detective
+    tipo: detective
+    enunciado: '`strict` está encendido y no hay errores. ¿Qué línea habría marcado `noUncheckedIndexedAccess`?'
+    codigo: |-
+      const horarios: Record<string, string[]> = { lunes: ['9:00'] };
+      const dia = 'martes';
+      const horas = horarios[dia];
+      const primera = horas.join(', ');
+      console.log(primera);
+    linea: 4
+    salida: "TypeError: Cannot read properties of undefined (reading 'join')"
+    bien: '`horas` no existe para el martes. Con la opción, sería `string[] | undefined`.'
+    mal: 'El valor falta en una línea, y se usa en la siguiente.'
+  - id: compila
+    tipo: compila
+    enunciado: 'El equipo acaba de encender `strict`. Arregla lo que ha salido. Una ciudad sin dato devuelve `Sin dato`, y con la lista vacía la media es 0.'
+    inicio: |-
+      const temperaturas: Record<string, number[] | undefined> = {
+        lima: [20, 24],
+        cusco: [],
+      };
+
+      function media(ciudad) {
+        const lista = temperaturas[ciudad];
+        const suma = lista.reduce((a, b) => a + b, 0);
+        return (suma / lista.length).toFixed(1);
+      }
+    solucion: |-
+      const temperaturas: Record<string, number[] | undefined> = {
+        lima: [20, 24],
+        cusco: [],
+      };
+
+      function media(ciudad: string): string {
+        const lista = temperaturas[ciudad];
+        if (!lista) return 'Sin dato';
+        if (lista.length === 0) return '0.0';
+        const suma = lista.reduce((a, b) => a + b, 0);
+        return (suma / lista.length).toFixed(1);
+      }
+    prueba: "console.log(media('lima'), media('cusco'), media('quito'));"
+    salida: '22.0 0.0 Sin dato'
+    pistas:
+      - 'Falta el tipo de `ciudad`.'
+      - '`lista` puede no estar: devuelve `''Sin dato''`.'
+      - 'Con la lista vacía se divide entre cero. Trátalo aparte y devuelve `''0.0''`.'
+    bien: 'El tercer fallo no lo veía nadie: era una división entre cero.'
+    mal: 'Hay tres casos: con datos, vacía y sin la ciudad.'
+---
+
+## Cómo va este Reto
+
+Cuatro diagnósticos rápidos, un fallo que `strict` no vio y un archivo que hay que arreglar después de encenderlo.
+
+## Lo que ya sabes
+
+- Leer un `tsconfig` por partes.
+- Decidir qué archivos y qué nombres globales entran.
+- Distinguir lo que traduce de lo que solo describe.
+- Compartir una base entre proyectos.
+
+<Resumen>
+
+## Lo que viene
+
+Has visto `module` muchas veces y siempre lo dejábamos para después. La sección 15 es ese después: cómo encuentra TypeScript cada archivo que importas.
+
+<Esquema slot="dibujo" camino={['¿Dónde?', '¿Quién crea?', '¿Cuánto exige?', 'Tu `tsconfig`']} />
+
+</Resumen>

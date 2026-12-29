@@ -1,0 +1,128 @@
+---
+minutos: 9
+cabecera: '`declare` y los globales'
+pregunta: 'Un script de analítica crea `window.analitica`. Existe, lo ves en la consola, y TypeScript lo niega. ¿Cómo se lo cuentas?'
+resumen: Cómo describir variables globales con declare y declare global, y por qué un import lo cambia todo.
+ejercicios:
+  - id: crea
+    tipo: opciones
+    enunciado: '¿Qué JavaScript sale de `declare const VERSION: string;`?'
+    opciones: ['`const VERSION = '''';`', '`let VERSION;`', 'Nada']
+    correcta: 2
+    bien: 'Es una promesa. Si nadie la cumple, falla al ejecutar.'
+    mal: '`declare` habla de algo que está en otro sitio.'
+  - id: import
+    tipo: opciones
+    enunciado: 'Tu `globales.d.ts` funcionaba. Añades un `import` arriba y deja de hacerlo. ¿Por qué?'
+    opciones: ['Está prohibido importar en un `.d.ts`', 'Ahora es un módulo, y sus nombres ya no son globales', 'Hay que reiniciar el editor']
+    correcta: 1
+    bien: 'Mételo en `declare global { … }` y vuelve a funcionar.'
+    mal: 'Recuerda la primera lección de la sección 15.'
+  - id: detective
+    tipo: detective
+    enunciado: '`tsc` está conforme. ¿Qué línea falla al ejecutar?'
+    codigo: |-
+      declare const VERSION: string;
+      const texto = 'Aplicación';
+      const pie = texto + ' ' + VERSION;
+      console.log(pie);
+    linea: 3
+    salida: 'ReferenceError: VERSION is not defined'
+    bien: 'Alguien tenía que poner `VERSION`, y no lo hizo.'
+    mal: '`declare` no se ejecuta. ¿Dónde se usa de verdad?'
+---
+
+export const TC = '{\n  "compilerOptions": { "noEmit": true }\n}';
+export const APP = "window.analitica('compra');\n\nexport {};";
+
+## Míralo
+
+<Proyecto titulo="Contarle algo que no ve" archivos={{ 'app.ts': APP, 'tsconfig.json': TC }} casos={[
+  { v: 'Sin contar', espera: [2339], dice: 'TypeScript conoce `window` por su plano. Ahí no hay ninguna `analitica`.' },
+  { v: 'Contado', archivos: { 'globales.d.ts': 'interface Window {\n  analitica: (evento: string) => void;\n}' }, abre: 'globales.d.ts', dice: 'Una interfaz con el mismo nombre **se suma** a la que ya había.' },
+]} />
+
+## Pruébalo
+
+El mismo archivo, con un `import` de más:
+
+<Proyecto titulo="La trampa del import" archivos={{ 'app.ts': APP, 'tipos.ts': "export type Evento = 'compra' | 'visita';", 'tsconfig.json': TC }} casos={[
+  { v: 'Con import', archivos: { 'globales.d.ts': "import type { Evento } from './tipos';\n\ninterface Window {\n  analitica: (evento: Evento) => void;\n}" }, espera: [2339], abre: 'globales.d.ts', dice: 'El `import` lo convirtió en módulo. Esta `Window` es otra, privada de este archivo.' },
+  { v: 'declare global', archivos: { 'globales.d.ts': "import type { Evento } from './tipos';\n\ndeclare global {\n  interface Window {\n    analitica: (evento: Evento) => void;\n  }\n}" }, abre: 'globales.d.ts', dice: '`declare global` dice «esto sí es para todos», desde dentro de un módulo.' },
+]} />
+
+## La idea
+
+`declare` describe algo que **ya existe en otra parte**: otro `<script>`, el empaquetador, el entorno. No crea nada.
+
+```ts
+declare const VERSION: string;
+declare function avisar(texto: string): void;
+```
+
+### Dónde se escribe
+
+Depende de si el archivo es un módulo:
+
+| El `.d.ts`… | Para hacerlo global |
+|---|---|
+| No importa ni exporta | Escríbelo sin más |
+| Importa o exporta algo | Dentro de `declare global { … }` |
+
+Es el error más repetido de esta sección. Si dudas, usa siempre `declare global`, con un `export {}` al final.
+
+### `window` y `globalThis`
+
+- Para `window.algo`, amplía `interface Window`.
+- Para `algo` a secas, o `globalThis.algo`, usa `declare var algo: …`.
+
+Tiene que ser `var`: en JavaScript, `const` y `let` no se convierten en propiedades de `globalThis`.
+
+### Constantes del empaquetador
+
+Vite, por ejemplo, puede cambiar `VERSION` por un texto al construir. Es un buen uso de `declare const`: al ejecutar, el nombre ya no está.
+
+### Que el archivo entre
+
+Un `.d.ts` de globales no lo importa nadie. Tiene que estar en `include`. Si TypeScript no se entera de tus globales, mira eso primero.
+
+### Pocos
+
+Cada global es un nombre que cualquiera puede usar sin que se vea de dónde sale. Si puedes importarlo, impórtalo.
+
+## El código
+
+Aquí el script de fuera se imita con `globalThis`. Cambia `'compra'` por otro texto.
+
+<Editor archivo="app.ts" codigo={`declare global {\n  var analitica: (evento: 'compra' | 'visita') => void;\n}\n\n// Esto lo haría el script de fuera\nglobalThis.analitica = (evento) => console.log('Enviado:', evento);\n\nanalitica('compra');\n\nexport {};`} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2339]} codigo={`declare global {\n  const tema: string;\n}\n\nconsole.log(globalThis.tema);\n\nexport {};`}>
+  <p><code>tema</code> a secas funcionaría. Pero una <code>const</code> no es una propiedad de <code>globalThis</code>. Con <code>var</code>, sí.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Amplía `Window` en un `.d.ts` que esté en `include`:
+
+```txt
+interface Window {
+  analitica: (evento: string) => void;
+}
+```
+
+Y si el script puede no cargarse, sé honesto: `analitica?:`. Un bloqueador de anuncios basta para que no esté.
+
+<Resumen>
+
+## En resumen
+
+- `declare` promete. No crea nada.
+- Un `import` convierte el `.d.ts` en módulo.
+- Dentro de un módulo, `declare global`.
+- Para `globalThis`, `var`.
+
+<Esquema slot="dibujo" dos={[['Sin `import`', 'Ya es global'], ['Con `import`', '`declare global`']]} />
+
+</Resumen>

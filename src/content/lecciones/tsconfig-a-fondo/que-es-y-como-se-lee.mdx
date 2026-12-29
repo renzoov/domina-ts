@@ -1,0 +1,154 @@
+---
+minutos: 9
+pregunta: 'Clonas un proyecto y su `tsconfig.json` tiene cuarenta líneas. ¿Por cuál empiezas?'
+resumen: Qué es tsconfig.json, qué partes tiene, cómo crear uno y cómo saber qué opciones están activas de verdad.
+ejercicios:
+  - id: falta
+    tipo: opciones
+    enunciado: 'Un `tsconfig.json` que solo contiene `{}`. ¿Qué pasa?'
+    opciones: ['Da error: está vacío', 'Se revisan todos los `.ts` de la carpeta, con los valores de fábrica', 'No se revisa nada']
+    correcta: 1
+    bien: 'Que el archivo exista ya marca la raíz del proyecto.'
+    mal: 'Casi todas las opciones tienen un valor de fábrica.'
+  - id: donde
+    tipo: opciones
+    enunciado: '¿Dónde está mal puesto `include`?'
+    texto: |-
+      {
+        "compilerOptions": {
+          "strict": true,
+          "include": ["src"]
+        }
+      }
+    opciones: ['En ningún sitio', 'Dentro de `compilerOptions`: va fuera', 'Debería ser un texto, no una lista']
+    correcta: 1
+    bien: '`include` elige archivos. Las opciones del compilador van aparte.'
+    mal: '¿Es una opción del compilador, o dice qué archivos mirar?'
+  - id: orden
+    tipo: ordena
+    enunciado: 'Ordena cómo leer un `tsconfig.json` ajeno.'
+    pasos: ['¿Hereda de otro? Mira `extends`', '¿Qué archivos entran? Mira `include`', '¿Dónde se ejecuta? Mira `module`, `target` y `lib`', '¿Cuánto exige? Mira `strict` y las demás']
+    bien: 'De lo grande a lo pequeño.'
+    mal: 'Primero, si hay otro archivo detrás. Al final, los detalles.'
+---
+
+export const ROTO = `{
+  "compilerOptions": {
+    "stric": true,
+    "noEmit": true
+  }
+}`;
+export const BIEN = `{
+  // Qué archivos entran
+  "include": ["src"],
+
+  "compilerOptions": {
+    // Dónde se ejecuta
+    "module": "esnext",
+    "lib": ["esnext", "dom"],
+
+    // Qué se crea
+    "noEmit": true,
+
+    // Cuánto se exige
+    "strict": true
+  }
+}`;
+export const CODIGO = `export function saludar(nombre: string) {
+  return 'Hola, ' + nombre;
+}
+
+saludar(42);`;
+
+## Míralo
+
+Una letra que falta, y el compilador lo nota en el propio archivo de configuración:
+
+<Proyecto titulo="Una opción que no existe" archivos={{ 'tsconfig.json': ROTO, 'app.ts': 'export const listo = true;' }} espera={[5025]} dice="Si no avisara, creerías que `strict` está puesto. La configuración también se revisa." />
+
+## Pruébalo
+
+<Proyecto titulo="Con y sin tsconfig" casos={[
+  { v: 'Vacío', archivos: { 'tsconfig.json': '{}', 'src/saludo.ts': CODIGO }, espera: [2345], dice: 'Con `{}` basta para tener un proyecto. `strict` ya viene encendido.' },
+  { v: 'Ordenado', archivos: { 'tsconfig.json': BIEN, 'src/saludo.ts': CODIGO }, espera: [2345], dice: 'El mismo error, pero ahora está escrito qué se revisa y cómo.' },
+  { v: 'Sin archivos', archivos: { 'tsconfig.json': '{ "include": ["codigo"] }', 'src/saludo.ts': CODIGO }, espera: [18003], abre: 'tsconfig.json', dice: 'La carpeta `codigo` no existe. Un proyecto sin archivos es un error.' },
+]} />
+
+## La idea
+
+`tsconfig.json` hace dos cosas:
+
+1. **Marca la raíz** de un proyecto. `tsc` lo busca en la carpeta donde estás y, si no está, en las de arriba.
+2. **Dice cómo revisarlo.**
+
+El editor lee el mismo archivo. Por eso ves los mismos errores en los dos sitios.
+
+### Tiene pocas partes
+
+| Parte | Dice |
+|---|---|
+| `extends` | De qué otro archivo hereda |
+| `include`, `files`, `exclude` | Qué archivos entran |
+| `compilerOptions` | Cómo se revisan y qué se crea |
+| `references` | De qué otros proyectos depende |
+
+Solo la tercera es larga. Y casi todo lo que tiene responde a una de estas preguntas: **dónde se ejecuta**, **qué se crea** y **cuánto se exige**.
+
+### Admite comentarios
+
+No es JSON estricto: puedes escribir `//` y dejar una coma al final. Aprovéchalo para contar por qué está cada opción rara.
+
+### Crear uno
+
+```txt
+npx tsc --init
+```
+
+Crea un archivo comentado, con opciones más exigentes que las de fábrica. Es un buen comienzo: borra lo que no entiendas y vuelve a ello después.
+
+### Qué vale de verdad
+
+Entre lo heredado y lo que viene de fábrica, no siempre está claro. Pregúntaselo:
+
+```txt
+npx tsc --showConfig
+```
+
+Escribe la configuración final, con la lista de archivos que entran.
+
+### Una trampa
+
+```txt
+npx tsc src/saludo.ts
+```
+
+Si das un archivo a mano y hay un `tsconfig.json`, desde la versión 6 es un error: antes se ignoraba la configuración en silencio. Usa `npx tsc`, sin nada más.
+
+## El código
+
+El compilador revisa las opciones y los archivos. Cambia `strict` por `false` y verás que este error sigue: no depende de él.
+
+<Archivos archivo="saludo.ts" espera={[2345]} config={BIEN} codigo={CODIGO} />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Opciones de otra época" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "target": "es5",\n    "moduleResolution": "node",\n    "baseUrl": "."\n  }\n}', 'app.ts': 'export {};' }} espera={[5108, 5108, 5102]} dice="Es un `tsconfig` copiado de una guía antigua. TypeScript 7 retiró las tres opciones, y dice cuál es el problema en cada línea." />
+
+## Ahora lo entiendes
+
+Por `extends` e `include`: de dónde viene y qué archivos mira. Después busca tres grupos: dónde se ejecuta, qué crea y cuánto exige.
+
+Y si aun así dudas, `npx tsc --showConfig` te da la respuesta final.
+
+<Resumen>
+
+## En resumen
+
+- `tsconfig.json` marca la raíz del proyecto.
+- El editor y `tsc` leen el mismo.
+- `include` va fuera de `compilerOptions`.
+- `--showConfig` enseña lo que vale de verdad.
+
+<Esquema slot="dibujo" pares={[['`include`', 'Qué archivos'], ['`module`, `lib`', 'Dónde se ejecuta'], ['`strict`', 'Cuánto exige']]} />
+
+</Resumen>

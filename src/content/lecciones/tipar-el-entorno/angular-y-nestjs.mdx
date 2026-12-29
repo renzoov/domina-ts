@@ -1,0 +1,159 @@
+---
+minutos: 9
+cabecera: 'Angular y NestJS'
+pregunta: '`constructor(private libros: Libros) {}` y ya funciona. ¿Quién crea ese `Libros`?'
+resumen: Cómo usan los tipos los marcos con decoradores e inyección de dependencias, y qué opciones necesitan en TypeScript 7.
+ejercicios:
+  - id: interfaz
+    tipo: opciones
+    enunciado: '¿Por qué no se puede pedir una **interfaz** en el constructor de NestJS?'
+    opciones: ['Por estilo', 'Porque al ejecutar no existe: no hay nada que buscar', 'Sí se puede']
+    correcta: 1
+    bien: 'Una clase es un tipo y un valor. Una interfaz, solo un tipo.'
+    mal: 'El marco busca algo al ejecutar. ¿Qué queda de una interfaz?'
+  - id: dto
+    tipo: opciones
+    enunciado: 'Un `@Body() datos: CrearLibro` en NestJS, sin nada más. ¿Se comprueba lo que llega?'
+    opciones: ['Sí, por el tipo', 'No: hace falta un validador']
+    correcta: 1
+    bien: 'Un `ValidationPipe`, o un esquema. Los tipos solos no comprueban nada.'
+    mal: 'Es un dato de afuera. Sección 17.'
+  - id: decora
+    tipo: opciones
+    enunciado: '¿Qué opción necesitan los decoradores en los **parámetros** del constructor?'
+    opciones: ['Ninguna', '`experimentalDecorators`', '`erasableSyntaxOnly`']
+    correcta: 1
+    bien: 'Los decoradores estándar no admiten parámetros.'
+    mal: 'Es de los decoradores anteriores al estándar.'
+---
+
+export const MINI = `type Clase<T> = new (...args: any[]) => T;
+
+const recetas = new Map<Clase<unknown>, () => unknown>();
+const hechos = new Map<Clase<unknown>, unknown>();
+
+function registrar<T>(clase: Clase<T>, receta: () => T) {
+  recetas.set(clase, receta);
+}
+
+function inyectar<T>(clase: Clase<T>): T {
+  if (!hechos.has(clase)) {
+    const receta = recetas.get(clase);
+    if (!receta) throw new Error('Nadie sabe crear ' + clase.name);
+    hechos.set(clase, receta());
+  }
+  return hechos.get(clase) as T;
+}`;
+
+## Míralo
+
+El corazón de la inyección de dependencias cabe en una pantalla:
+
+<Editor archivo="inyector.ts" codigo={`${MINI}\n\nclass Libros {\n  todos() { return ['Aura', 'Rayuela']; }\n}\nclass Tienda {\n  private libros = inyectar(Libros);\n  cuantos() { return this.libros.todos().length; }\n}\n\nregistrar(Libros, () => new Libros());\nregistrar(Tienda, () => new Tienda());\n\nconsole.log(inyectar(Tienda).cuantos());`} />
+
+`Tienda` no crea sus `Libros`: los **pide**. En una prueba, registras unos falsos y ella ni se entera.
+
+## Pruébalo
+
+<Recorre titulo="Pedir en vez de crear" codigo={"class Libros {\n  todos() { return ['Aura']; }\n}\n\ndeclare function inyectar<T>(clase: new () => T): T;\n\nclass Tienda {\n  private libros = inyectar(Libros);\n\n  primero() {\n    return this.libros.todos()[0];\n  }\n}"} pasos={[
+  { l: 8, dice: '`Libros` va como **valor**: la clase misma, que existe al ejecutar. Es la llave con la que se busca.' },
+  { l: 5, dice: 'El genérico une la llave con lo que sale: das una clase de `T`, recibes un `T`.' },
+  { l: 11, dice: 'Así que `this.libros` está tipado sin escribir su tipo.' },
+]} />
+
+## La idea
+
+Los dos marcos se parecen: clases, decoradores y alguien que crea los objetos por ti.
+
+### Angular
+
+```txt
+@Component({
+  selector: 'app-tarjeta',
+  template: '<p>{{ titulo() }} {{ total() }}</p>',
+})
+export class Tarjeta {
+  private libros = inject(Libros);
+
+  titulo = input.required<string>();
+  precio = input(0);
+  comprar = output<number>();
+
+  total = computed(() => this.precio() * 1.21);
+}
+```
+
+- `inject(Libros)` es la función que acabas de escribir.
+- `input.required<string>()` es una **señal**: se lee llamándola.
+- Las plantillas las revisa su propio compilador. Con `strictTemplates`, igual de exigente que el código.
+- Los formularios saben su tipo: `new FormControl('')` puede ser `null`, salvo con `nonNullable`.
+
+Usa la versión de TypeScript que **pide tu Angular**. Cada una admite unas pocas, y no conviene adelantarse.
+
+### NestJS
+
+```txt
+@Controller('libros')
+export class LibrosController {
+  constructor(private readonly libros: LibrosService) {}
+
+  @Post()
+  crear(@Body() datos: CrearLibro) {
+    return this.libros.crear(datos);
+  }
+}
+```
+
+Aquí la magia es otra. NestJS lee **el tipo del parámetro** al ejecutar. ¿Cómo, si los tipos se borran? Con dos opciones:
+
+| Opción | Hace |
+|---|---|
+| `experimentalDecorators` | Permite los decoradores de antes, también en parámetros |
+| `emitDecoratorMetadata` | Deja escritos en el JavaScript los tipos que sean clases |
+
+Míralo:
+
+<Proyecto titulo="Un tipo que no se borra" archivos={{ 'app.ts': "function Servicio(clase: Function) {}\n\nexport class Libros {}\n\n@Servicio\nexport class Tienda {\n  constructor(private libros: Libros) {}\n}", 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "experimentalDecorators": true,\n    "emitDecoratorMetadata": true,\n    "outDir": "dist",\n    "rootDir": "."\n  }\n}' }} sale={['dist/app.js']} abre="dist/app.js" dice="Mira la última parte: `design:paramtypes` con la lista `[Libros]`. NestJS lee eso." />
+
+De ahí salen sus reglas:
+
+- Se piden **clases**, no interfaces.
+- No marques ese import con `type`: lo borrarías, y no quedaría nada que leer.
+- Los que solo borran tipos, como esbuild o Node, no crean esa información. NestJS necesita `tsc` o SWC.
+
+### Los datos de fuera, igual que siempre
+
+`@Body() datos: CrearLibro` no comprueba nada. En NestJS se usa `ValidationPipe` con clases decoradas, o un esquema de Zod. Es la frontera de la sección 17.
+
+### Decoradores nuevos y viejos
+
+Los estándar son los de la sección 7. Estos marcos nacieron antes. Angular ya casi no depende de los viejos en tu código; NestJS, sí. No se pueden mezclar en un mismo proyecto.
+
+## El código
+
+Cambiar una pieza por otra, que es para lo que sirve todo esto:
+
+<Editor archivo="prueba.ts" codigo={`${MINI}\n\nclass Reloj {\n  hora() { return new Date().getHours(); }\n}\nclass Saludo {\n  private reloj = inyectar(Reloj);\n  texto() { return this.reloj.hora() < 12 ? 'Buenos días' : 'Buenas tardes'; }\n}\n\n// En la prueba siempre son las nueve\nregistrar(Reloj, () => ({ hora: () => 9 }));\nregistrar(Saludo, () => new Saludo());\n\nconsole.log(inyectar(Saludo).texto());`} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2693]} codigo={`interface Libros {\n  todos(): string[];\n}\ndeclare function inyectar<T>(clase: new () => T): T;\n\nconst libros = inyectar(Libros);`}>
+  <p>Una interfaz no es un valor: no se puede pasar a una función. Usa una clase, aunque sea abstracta, o una llave aparte: en Angular se llama <code>InjectionToken</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+El marco. Mira qué clase pides, busca cómo se crea y te la da. En NestJS lo sabe porque `emitDecoratorMetadata` deja la clase escrita en el JavaScript. En Angular, porque se la pasas tú a `inject`.
+
+<Resumen>
+
+## En resumen
+
+- Inyectar es pedir en vez de crear.
+- La llave es una clase, porque existe al ejecutar.
+- NestJS necesita las opciones de los decoradores antiguos.
+- Lo que llega de fuera se valida igual.
+
+<Esquema slot="dibujo" camino={['`inject(Libros)`', 'Busca la receta', 'Crea o reutiliza', '`Libros`']} />
+
+</Resumen>

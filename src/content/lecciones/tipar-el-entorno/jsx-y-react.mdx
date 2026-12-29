@@ -1,0 +1,121 @@
+---
+minutos: 11
+cabecera: 'JSX y React'
+pregunta: '`<Boton tamano="grnade" />`. En JavaScript, un botón raro. ¿Y aquí?'
+resumen: Cómo comprueba TypeScript el JSX, cómo se escriben las propiedades de un componente y qué tipos usan los hooks.
+ejercicios:
+  - id: props
+    tipo: opciones
+    enunciado: '¿Qué es `<Boton color="rojo" />` para el compilador?'
+    opciones: ['Un texto', 'Una llamada: `Boton({ color: ''rojo'' })`', 'Un elemento del DOM']
+    correcta: 1
+    bien: 'Por eso las propiedades se comprueban como un argumento.'
+    mal: 'JSX es otra forma de escribir algo que ya conoces.'
+  - id: estado
+    tipo: opciones
+    enunciado: '`useState(null)` y después `setUsuario(ana)` da error. ¿Cómo se arregla?'
+    opciones: ['`useState<Usuario | null>(null)`', '`useState(null as any)`', '`setUsuario(ana!)`']
+    correcta: 0
+    bien: 'De `null` solo se deduce `null`. Hay que contar qué más puede ser.'
+    mal: '¿Qué tipo se puede deducir de `null`?'
+  - id: variantes
+    tipo: tipos
+    enunciado: 'Un aviso: si es de tipo `error`, lleva `reintentar`, una función sin nada. Si es `ok`, no lleva nada más. Escribe `Aviso`.'
+    inicio: 'type Aviso = { tipo: string };'
+    solucion: |-
+      type Aviso =
+        | { tipo: 'ok' }
+        | { tipo: 'error'; reintentar: () => void };
+    pruebas:
+      - { si: 'Aviso[''tipo'']', da: '''ok'' | ''error''' }
+      - { si: 'Extract<Aviso, { tipo: ''error'' }>', da: '{ tipo: ''error''; reintentar: () => void }' }
+      - { si: 'Extract<Aviso, { tipo: ''ok'' }>', da: '{ tipo: ''ok'' }' }
+    pistas:
+      - 'Son dos formas: una unión.'
+      - 'Cada una con su `tipo` literal.'
+    bien: 'Nadie podrá pintar un error sin decir cómo reintentar.'
+    mal: '¿Puede un `ok` llevar `reintentar`?'
+---
+
+export const R = ['@types/react', 'csstype'];
+export const B = { 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "jsx": "react-jsx",\n    "noEmit": true\n  }\n}' };
+export const OC = ['tsconfig.json'];
+export const BOTON = "interface Props {\n  texto: string;\n  tamano?: 'normal' | 'grande';\n}\n\nexport function Boton({ texto, tamano = 'normal' }: Props) {\n  return <button className={tamano}>{texto}</button>;\n}";
+
+## Míralo
+
+<Proyecto titulo="Una errata en una etiqueta" enlaza={R} oculta={OC} archivos={{ ...B, 'boton.tsx': BOTON, 'app.tsx': "import { Boton } from './boton';\n\nexport const App = () => <Boton texto=\"Enviar\" tamano=\"grnade\" />;" }} espera={[2820]} dice="Las propiedades son un objeto, y se comprueban como cualquier otro." />
+
+## Pruébalo
+
+<Proyecto titulo="Lo que se escribe a diario" enlaza={R} oculta={OC} archivos={B} casos={[
+  { v: 'Estado', espera: [2345], archivos: { 'app.tsx': "import { useState } from 'react';\n\nexport function Contador() {\n  const [n, setN] = useState(0);\n  return <button onClick={() => setN('uno')}>{n}</button>;\n}" }, dice: 'De `0` deduce `number`. No has escrito ningún tipo.' },
+  { v: 'Estado vacío', abre: 'app.tsx', archivos: { 'app.tsx': "import { useState } from 'react';\n\ninterface Usuario {\n  nombre: string;\n}\n\nexport function Perfil() {\n  const [usuario, setUsuario] = useState<Usuario | null>(null);\n\n  if (!usuario) {\n    return <button onClick={() => setUsuario({ nombre: 'Ana' })}>Entrar</button>;\n  }\n  return <p>{usuario.nombre}</p>;\n}" }, dice: 'Si empieza vacío, di qué puede llegar a ser.' },
+  { v: 'Un campo', abre: 'app.tsx', archivos: { 'app.tsx': "import { useState } from 'react';\n\nexport function Buscador() {\n  const [texto, setTexto] = useState('');\n  return (\n    <input value={texto} onChange={(e) => setTexto(e.currentTarget.value)} />\n  );\n}" }, dice: 'Aquí `currentTarget` sí es un `HTMLInputElement`: React sabe dónde lo pusiste.' },
+  { v: 'Referencia', espera: [18047], archivos: { 'app.tsx': "import { useRef } from 'react';\n\nexport function Campo() {\n  const campo = useRef<HTMLInputElement>(null);\n  const enfocar = () => campo.current.focus();\n  return <input ref={campo} onFocus={enfocar} />;\n}" }, dice: 'Antes de pintarse, la referencia está vacía. Con `campo.current?.focus()` basta.' },
+]} />
+
+## La idea
+
+**JSX es una llamada.** `<Boton texto="Hola" />` crea un elemento a partir de `Boton` y de un objeto con sus propiedades. TypeScript comprueba ese objeto.
+
+- En minúscula, `<button>`, es una etiqueta. Sus propiedades salen de una tabla enorme.
+- En mayúscula, `<Boton>`, es tuyo. Salen de su primer parámetro.
+
+### Preparar
+
+Archivos `.tsx`, `"jsx": "react-jsx"` y `npm install -D @types/react`. Las plantillas ya lo traen.
+
+En un `.tsx`, `<T>` se confunde con una etiqueta. Por eso una flecha genérica se escribe `<T,>(x: T) => x`.
+
+### Las propiedades
+
+Una interfaz y desestructurar. No hace falta `React.FC`: no aporta nada que no dé una función normal.
+
+| Quieres | Tipo |
+|---|---|
+| Lo que va dentro | `children: React.ReactNode` |
+| Una función | `alCerrar: () => void` |
+| Todo lo de un botón | `React.ComponentProps<'button'>` |
+| Estilos | `React.CSSProperties` |
+
+<Proyecto titulo="Un botón que hace de botón" enlaza={R} oculta={OC} archivos={{ ...B, 'boton.tsx': "import type { ComponentProps } from 'react';\n\ntype Props = ComponentProps<'button'> & {\n  tono?: 'claro' | 'fuerte';\n};\n\nexport function Boton({ tono = 'claro', ...resto }: Props) {\n  return <button {...resto} className={tono} />;\n}\n\nexport const ejemplo = (\n  <Boton tono=\"fuerte\" type=\"submit\" disabled onClick={(e) => e.preventDefault()}>\n    Enviar\n  </Boton>\n);" }} dice="Acepta todo lo que acepta un `<button>`, sin enumerarlo." />
+
+### Que no se pueda escribir mal
+
+Dos formas distintas son una unión, no un montón de opcionales. Es la idea de la sección 12:
+
+<Proyecto titulo="Error, con su remedio" enlaza={R} oculta={OC} archivos={{ ...B, 'aviso.tsx': "type Props =\n  | { tipo: 'ok'; texto: string }\n  | { tipo: 'error'; texto: string; reintentar: () => void };\n\nexport function Aviso(props: Props) {\n  return (\n    <p>\n      {props.texto}\n      {props.tipo === 'error' && <button onClick={props.reintentar}>Otra vez</button>}\n    </p>\n  );\n}\n\nexport const mal = <Aviso tipo=\"error\" texto=\"Sin conexión\" />;" }} espera={[2322]} dice="Falta `reintentar`. Un error sin salida no se puede ni escribir." />
+
+### Componentes genéricos
+
+Una lista que sirve para todo, y sabe qué hay dentro:
+
+<Proyecto titulo="Lista<T>" enlaza={R} oculta={OC} archivos={{ ...B, 'lista.tsx': "import type { ReactNode } from 'react';\n\ninterface Props<T> {\n  datos: readonly T[];\n  clave: (dato: T) => string | number;\n  children: (dato: T) => ReactNode;\n}\n\nexport function Lista<T>({ datos, clave, children }: Props<T>) {\n  return <ul>{datos.map((d) => <li key={clave(d)}>{children(d)}</li>)}</ul>;\n}\n\nexport const libros = (\n  <Lista datos={[{ id: 1, titulo: 'Aura' }]} clave={(l) => l.id}>\n    {(l) => l.titulo.toUpperCase()}\n  </Lista>\n);" }} dice="`T` se deduce de `datos`. En los otros dos, `l` ya tiene su tipo." />
+
+## El código
+
+Un `reducer` es una unión con etiqueta y un `switch`. No necesita React para probarse:
+
+<Editor archivo="cesta.ts" codigo={`type Accion =\n  | { tipo: 'añadir'; nombre: string }\n  | { tipo: 'quitar'; nombre: string }\n  | { tipo: 'vaciar' };\n\nfunction cesta(estado: readonly string[], accion: Accion): readonly string[] {\n  switch (accion.tipo) {\n    case 'añadir': return [...estado, accion.nombre];\n    case 'quitar': return estado.filter((n) => n !== accion.nombre);\n    case 'vaciar': return [];\n  }\n}\n\nlet e: readonly string[] = [];\ne = cesta(e, { tipo: 'añadir', nombre: 'taza' });\ne = cesta(e, { tipo: 'añadir', nombre: 'libro' });\ne = cesta(e, { tipo: 'quitar', nombre: 'taza' });\nconsole.log(e);`} />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Un nombre de HTML" enlaza={R} oculta={OC} archivos={{ ...B, 'app.tsx': "export const App = () => <label for=\"correo\">Correo</label>;" }} espera={[2322]} dice="En React es `htmlFor`, porque `for` es una palabra de JavaScript. La tabla de etiquetas lo sabe, y te lo sugiere." />
+
+## Ahora lo entiendes
+
+Un error, con sugerencia: *Did you mean "grande"?* JSX es una llamada, y `tamano` es una unión de dos textos.
+
+<Resumen>
+
+## En resumen
+
+- JSX es una llamada, y las propiedades, un objeto.
+- `useState` deduce, salvo que empiece vacío.
+- `ComponentProps<'button'>` da todo lo de una etiqueta.
+- Dos formas de usarlo son una unión.
+
+<Esquema slot="dibujo" camino={['`<Boton a="x" />`', "`Boton({ a: 'x' })`", 'Se comprueba']} />
+
+</Resumen>

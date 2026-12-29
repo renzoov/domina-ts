@@ -1,0 +1,103 @@
+---
+minutos: 7
+cabecera: 'Módulo o script'
+pregunta: 'Dos archivos que no tienen nada que ver, y uno se queja de que `nombre` ya existe en el otro. ¿Cómo lo sabe?'
+resumen: Qué diferencia un módulo de un script en TypeScript, por qué se mezclan los nombres y cómo evitarlo.
+ejercicios:
+  - id: que
+    tipo: opciones
+    enunciado: '¿Qué convierte un archivo en módulo?'
+    opciones: ['Llamarse `modulo.ts`', 'Tener algún `import` o `export` arriba del todo', 'Estar en `src`']
+    correcta: 1
+    bien: 'Sin ninguno, es un script y comparte sus nombres.'
+    mal: 'Está en el contenido, no en el nombre.'
+  - id: vacio
+    tipo: opciones
+    enunciado: '¿Para qué sirve `export {};`?'
+    opciones: ['Exporta todo', 'No exporta nada, pero hace que el archivo sea un módulo', 'Es un error']
+    correcta: 1
+    bien: 'La forma más corta de decir «soy un módulo».'
+    mal: 'Las llaves están vacías.'
+  - id: detective
+    tipo: detective
+    enunciado: 'Un script de navegador. ¿Qué línea lee una variable que nadie de este archivo creó?'
+    codigo: |-
+      declare const usuario: { nombre: string };
+      const saludo = 'Hola, ';
+      const texto = saludo + usuario.nombre;
+      console.log(texto);
+    linea: 3
+    salida: 'ReferenceError: usuario is not defined'
+    bien: 'Con `declare` prometiste que otro script la habría creado. No fue así.'
+    mal: '`declare` no crea nada: solo promete.'
+---
+
+export const TS = (o) => `{\n  "compilerOptions": {\n    "noEmit": true${o ?? ''}\n  }\n}`;
+
+## Míralo
+
+Dos archivos sueltos. Ninguno importa al otro:
+
+<Proyecto titulo="Se conocen sin haberse visto" archivos={{ 'ana.ts': "const nombre = 'Ana';\n\nconsole.log(nombre);", 'luis.ts': "const nombre = 'Luis';\n\nconsole.log(nombre);", 'tsconfig.json': TS() }} espera={[2451, 2451]} dice="Para TypeScript son dos trozos del **mismo** programa, como dos etiquetas `<script>` en una página." />
+
+## Pruébalo
+
+<Proyecto titulo="Tres formas de separarlos" archivos={{ 'luis.ts': "const nombre = 'Luis';\n\nconsole.log(nombre);\nexport {};" }} casos={[
+  { v: 'export {}', archivos: { 'ana.ts': "const nombre = 'Ana';\n\nconsole.log(nombre);\nexport {};", 'tsconfig.json': TS() }, abre: 'ana.ts', dice: 'Con un `export`, aunque esté vacío, cada archivo guarda lo suyo.' },
+  { v: 'Un export de verdad', archivos: { 'ana.ts': "export const nombre = 'Ana';", 'tsconfig.json': TS() }, abre: 'ana.ts', dice: 'Lo normal: casi todos tus archivos exportan algo.' },
+  { v: 'moduleDetection', archivos: { 'ana.ts': "const nombre = 'Ana';\n\nconsole.log(nombre);", 'luis.ts': "const nombre = 'Luis';\n\nconsole.log(nombre);", 'tsconfig.json': TS(',\n    "moduleDetection": "force"') }, abre: 'tsconfig.json', dice: 'Una opción que dice «aquí todo son módulos». Así son las plantillas de Vite.' },
+]} />
+
+## La idea
+
+JavaScript tiene dos clases de archivo:
+
+| | Script | Módulo |
+|---|---|---|
+| Lo que declaras arriba | Lo ven **todos** | Se queda en el archivo |
+| `import` y `export` | No | Sí |
+| `await` suelto | No | Sí |
+
+TypeScript mira si hay algún `import` o `export` en el primer nivel. Si no hay ninguno, lo trata como **script**, y sus nombres pasan a ser globales.
+
+### Los nombres que ya estaban
+
+Un script comparte también los nombres del navegador. Por eso este archivo de una línea falla:
+
+<Proyecto titulo="Un nombre que ya existe" archivos={{ 'app.ts': "const name = 'Ana';", 'tsconfig.json': TS() }} espera={[2451, 2451]} dice="`name` es una variable global del navegador desde los años noventa. En un módulo no molesta." />
+
+### Hoy, siempre módulos
+
+Los empaquetadores y Node con `"type": "module"` tratan todo como módulos. Si es tu caso, `"moduleDetection": "force"` hace que TypeScript piense lo mismo. Con `"module": "nodenext"` ya viene así.
+
+### Cuándo sí es un script
+
+- Un `.d.ts` que añade nombres globales, a propósito. Está en la sección 16.
+- Código para una etiqueta `<script>` sin `type="module"`.
+
+## El código
+
+En estas páginas, cada editor es un módulo. Por eso `name` no da problemas.
+
+<Editor archivo="ana.ts" codigo={`const name = 'Ana';\nconst status = 'lista';\n\nconst datos = await Promise.resolve({ name, status });\nconsole.log(datos.name, datos.status);`} />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="await en un script" archivos={{ 'app.ts': "const dato = await Promise.resolve(1);\n\nconsole.log(dato);", 'tsconfig.json': TS() }} espera={[1375]} dice="`await` suelto solo vale en un módulo. El propio mensaje propone añadir `export {}`." />
+
+## Ahora lo entiendes
+
+Porque ninguno tenía un `import` ni un `export`: eran scripts, y los scripts comparten sus nombres. Con `"moduleDetection": "force"` se acabó.
+
+<Resumen>
+
+## En resumen
+
+- Sin `import` ni `export`, un archivo es un script.
+- Los scripts comparten sus nombres.
+- `export {}` lo convierte en módulo.
+- `"moduleDetection": "force"` los trata todos así.
+
+<Esquema slot="dibujo" dos={[['Script', 'Nombres de todos'], ['Módulo', 'Nombres propios']]} />
+
+</Resumen>
