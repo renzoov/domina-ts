@@ -6,7 +6,7 @@ import * as ast from 'ts7/ast';
 
 export interface Falla { codigo: number; ini: number; fin: number; linea: number; texto: string }
 export interface Tipo { ini: number; fin: number; nombre: string; tipo: string }
-export interface Revision { errores: Falla[]; tipos?: Tipo[]; js?: string }
+export interface Revision { errores: Falla[]; tipos?: Tipo[]; js?: string; /** Lo mismo que `js`, pero con los decoradores y `using` traducidos: no todos los navegadores los entienden */ correr?: string }
 /** Opciones de tsconfig que puede cambiar una lección. Las demás son siempre las mismas. */
 export type Opciones = Record<string, boolean>;
 export interface Pedido { opciones?: Opciones; tipos?: boolean; js?: boolean }
@@ -41,7 +41,13 @@ export async function crear(modulo: WebAssembly.Module) {
       const ch = foto.getProjects()[0].checker, ts = ch.getTypeAtLocation(ids);
       r.tipos = ids.flatMap((n, i) => { const ini = n.getStart(sf); return ts[i] ? [{ ini, fin: n.end, nombre: n.text, tipo: ch.typeToString(ts[i], n) }] : []; });
     }
-    if (js) r.js = api.transpileModule(codigo, { compilerOptions: { target: 99, module: 99, removeComments: false } }).outputText.replace(/^export \{\};\n?/m, '');
+    if (js) {
+      const sale = (target: number) => api.transpileModule(codigo, { compilerOptions: { target, module: 99, removeComments: false, ...opciones } }).outputText.replace(/^export \{\};\n?/m, '');
+      r.js = sale(99);
+      r.correr = /^\s*@\w|\busing\s+\w+\s*=/m.test(r.js!) ? sale(9) : r.js;
+      // Se ejecuta suelto, sin módulos: `export` sobra
+      r.correr = r.correr!.replace(/^export \{\};?\s*$/gm, '').replace(/^export (?:default )?(?=(?:async |abstract )?(?:function|class|const|let|var)\b)/gm, '');
+    }
     previa?.dispose?.();
     previa = foto;
     return r;

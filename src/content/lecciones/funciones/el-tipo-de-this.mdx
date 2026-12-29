@@ -1,0 +1,179 @@
+---
+minutos: 8
+cabecera: 'El tipo de `this`'
+pregunta: 'Guardas un método en una variable, lo llamas y `this` ya no está. ¿Puede avisar TypeScript?'
+resumen: Cómo declarar el tipo de this en una función de TypeScript, por qué se pierde y qué hacer para conservarlo.
+ejercicios:
+  - id: parametro
+    tipo: opciones
+    enunciado: '¿Cuántos datos hay que mandar a `saludar`?'
+    codigo: |-
+      function saludar(this: { nombre: string }, veces: number) {
+        return ('Hola ' + this.nombre + ' ').repeat(veces);
+      }
+    opciones: ['Uno', 'Dos']
+    correcta: 0
+    bien: '`this` no es un parámetro de verdad: se borra al compilar.'
+    mal: 'Uno de los dos solo existe para el compilador.'
+  - id: detective
+    tipo: detective
+    enunciado: 'Se rompe al ejecutar. ¿En qué línea se perdió el `this`?'
+    codigo: |-
+      class Reloj {
+        hora = '10:30';
+        ver() { return this.hora; }
+      }
+      const reloj = new Reloj();
+      const ver = reloj.ver;
+      console.log(ver());
+    linea: 6
+    salida: "TypeError: Cannot read properties of undefined (reading 'hora')"
+    bien: 'Sacaste la función sin su objeto, y el compilador no dijo nada.'
+    mal: 'La última línea se rompe. ¿Dónde se separaron?'
+  - id: compila
+    tipo: compila
+    enunciado: 'Dentro del callback de `forEach`, `this` se pierde. Arréglalo cambiando la función de dentro.'
+    inicio: |-
+      const timbre = {
+        sonido: 'ring',
+        tocar(hecho: (s: string) => void) {
+          [1].forEach(function () {
+            hecho(this.sonido);
+          });
+        },
+      };
+    solucion: |-
+      const timbre = {
+        sonido: 'ring',
+        tocar(hecho: (s: string) => void) {
+          [1].forEach(() => {
+            hecho(this.sonido);
+          });
+        },
+      };
+    prueba: 'timbre.tocar((s) => console.log(s));'
+    salida: ring
+    pistas:
+      - 'El error dice que `this` es `any` sin que lo digas.'
+      - 'Una función flecha no tiene `this` propio: usa el de fuera.'
+    bien: 'Por eso las flechas son tan cómodas en los callbacks.'
+    mal: 'Cambia `function ()` por otra forma de escribirla.'
+---
+
+export const SUELTA = `function presentar() {
+  return 'Soy ' + this.nombre;
+}`;
+export const CON = `interface Persona { nombre: string }
+
+function presentar(this: Persona) {
+  return 'Soy ' + this.nombre;
+}
+
+const ana = { nombre: 'Ana', presentar };
+console.log(ana.presentar());
+
+const suelta = ana.presentar;
+suelta();`;
+export const EDITOR = `interface Boton {
+  texto: string;
+  pulsar(this: Boton): string;
+}
+
+const enviar: Boton = {
+  texto: 'Enviar',
+  pulsar() { return 'Has pulsado ' + this.texto; },
+};
+
+const conFlecha = () => enviar.pulsar();
+const atado = enviar.pulsar.bind(enviar);
+
+console.log(enviar.pulsar());
+console.log(conFlecha(), '/', atado());`;
+
+## Míralo
+
+<Codigo espera={[2683]} codigo={SUELTA}>
+  <p>«<code>this</code> es <code>any</code> porque no tiene tipo». En una función suelta no se puede saber: depende de <strong>quién la llame</strong>.</p>
+</Codigo>
+
+## Pruébalo
+
+<Recorre titulo="Cómo se pierde `this`" espera={[2684]} codigo={CON} pasos={[
+  { l: 3, dice: 'Un `this` en el primer sitio declara de qué objeto se espera que salga. No es un parámetro: se borra.' },
+  { l: 8, dice: 'Hay un punto: `ana.presentar()`. `this` es `ana`, que tiene nombre.' },
+  { l: 10, dice: 'Se guarda la función. **Sin** su objeto.' },
+  { l: 11, dice: 'No hay punto, así que no hay `this`. Como lo declaraste, el compilador avisa.' },
+]} />
+
+## La idea
+
+En JavaScript, `this` no depende de dónde se escribió la función, sino de **cómo se la llama**. Si hay un punto, es lo que va delante: `ana.presentar()`. Si no lo hay, no es nada.
+
+### Decláralo
+
+TypeScript deja escribirlo como un primer parámetro falso:
+
+```ts
+interface Persona { nombre: string }
+
+function presentar(this: Persona) {
+  return 'Soy ' + this.nombre;
+}
+```
+
+Quien llama no lo manda, y desaparece al compilar. Sirve para que `suelta()` dé error.
+
+### Las flechas no tienen `this`
+
+Una función flecha usa el de su alrededor. Por eso, en callbacks, casi siempre es lo que quieres.
+
+### En las clases, cuidado
+
+Los métodos de una clase conocen su `this`, pero **no avisan** si los sueltas. `const f = reloj.ver` compila y se rompe al ejecutar. Tres salidas:
+
+1. Una flecha: `() => reloj.ver()`.
+2. `reloj.ver.bind(reloj)`.
+3. Declarar `this` en el método: `ver(this: Reloj)`. Es la única que hace hablar al compilador.
+
+### Lo mejor suele ser no usarlo
+
+Una función que recibe `persona` como parámetro no tiene este problema. Deja `this` para clases y para las librerías que lo piden.
+
+## El código
+
+Añade `const suelto = enviar.pulsar; suelto();` al final. Después borra `this: Boton` de la interfaz y mira cómo el aviso desaparece, aunque el fallo siga ahí.
+
+<Editor archivo="boton.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2532]} codigo={`const ana = {\n  nombre: 'Ana',\n  presentar: () => 'Soy ' + this.nombre,\n};`}>
+  <p>«El objeto puede ser <code>undefined</code>». Una flecha usa el <code>this</code> de fuera, no el del objeto, y fuera no hay ninguno. Para un método, escribe <code>{'presentar() { … }'}</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+```ts
+interface Persona { nombre: string }
+
+function presentar(persona: Persona) {
+  return 'Soy ' + persona.nombre;
+}
+
+presentar({ nombre: 'Ana' });
+```
+
+Si puedes elegir, un parámetro normal. No se pierde por el camino.
+
+<Resumen>
+
+## En resumen
+
+- `this` depende de quién llama.
+- Se declara como primer parámetro, y se borra.
+- Las flechas usan el de fuera.
+- Un método suelto pierde su `this`.
+
+<Esquema slot="dibujo" mal dos={[['Se pierde', '`const f = ana.ver`', '`f()`'], ['Se conserva', '`ana.ver()`', '`() => ana.ver()`']]} />
+
+</Resumen>

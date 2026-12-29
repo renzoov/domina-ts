@@ -1,0 +1,163 @@
+---
+minutos: 7
+cabecera: 'Clases abstractas'
+pregunta: 'Todas las figuras se describen igual, pero cada una calcula su área. ¿Cómo dejas un hueco a propósito?'
+resumen: Qué es una clase abstracta en TypeScript, en qué se diferencia de una interfaz y qué queda al ejecutar.
+ejercicios:
+  - id: crear
+    tipo: opciones
+    enunciado: '¿Qué **no** se puede hacer con una clase abstracta?'
+    opciones: ['Extenderla', 'Usarla como tipo', 'Crear un objeto con `new`']
+    correcta: 2
+    bien: 'Está incompleta.'
+    mal: 'Eso sí se puede, y es para lo que sirve.'
+  - id: ejecutar
+    tipo: opciones
+    enunciado: '¿Qué queda de `abstract` en el JavaScript?'
+    opciones: ['Nada: la clase sale normal', 'La clase entera desaparece', 'Un error si haces `new`']
+    correcta: 0
+    bien: 'La clase existe; el cartel de «incompleta» se borra.'
+    mal: 'Es una palabra para el compilador.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Completa `Circulo`. El área es `3` por el radio al cuadrado, para no complicarnos.'
+    inicio: |-
+      abstract class Figura {
+        abstract readonly nombre: string;
+        abstract area(): number;
+        describir() { return this.nombre + ' de ' + this.area() + ' m²'; }
+      }
+
+      class Circulo extends Figura {
+        radio: number;
+        constructor(radio: number) { super(); this.radio = radio; }
+      }
+    solucion: |-
+      abstract class Figura {
+        abstract readonly nombre: string;
+        abstract area(): number;
+        describir() { return this.nombre + ' de ' + this.area() + ' m²'; }
+      }
+
+      class Circulo extends Figura {
+        readonly nombre = 'Círculo';
+        radio: number;
+        constructor(radio: number) { super(); this.radio = radio; }
+        area() { return 3 * this.radio ** 2; }
+      }
+    prueba: 'console.log(new Circulo(2).describir());'
+    salida: 'Círculo de 12 m²'
+    pistas:
+      - 'El error nombra lo que falta: `nombre` y `area`.'
+      - '`nombre = ''Círculo''`, con tilde.'
+    bien: '`describir` ya funcionaba: solo esperaba las piezas.'
+    mal: 'Faltan las dos piezas abstractas.'
+---
+
+export const NUEVA = `abstract class Figura {
+  abstract area(): number;
+  describir() { return 'Mide ' + this.area() + ' m²'; }
+}
+
+const rara = new Figura();`;
+export const EDITOR = `abstract class Informe {
+  abstract titulo(): string;
+  protected abstract lineas(): string[];
+
+  imprimir() {
+    return ['# ' + this.titulo(), ...this.lineas().map((l) => '- ' + l)].join('\\n');
+  }
+}
+
+class Compra extends Informe {
+  #cosas: string[];
+  constructor(cosas: string[]) { super(); this.#cosas = cosas; }
+
+  titulo() { return 'Compra'; }
+  protected lineas() { return this.#cosas; }
+}
+
+const informe: Informe = new Compra(['Pan', 'Leche']);
+console.log(informe.imprimir());`;
+
+## Míralo
+
+<Codigo espera={[2511]} codigo={NUEVA}>
+  <p>«No se puede crear un objeto de una clase abstracta». ¿Qué área tendría? No lo sabe nadie: la clase dejó ese hueco para otras.</p>
+</Codigo>
+
+## Pruébalo
+
+<Lado titulo="Los huecos se borran" codigo={"abstract class Figura {\n  abstract area(): number;\n  describir() { return 'Mide ' + this.area() + ' m²'; }\n}\n\nclass Cuadro extends Figura {\n  lado = 3;\n  area() { return this.lado ** 2; }\n}\n\nconsole.log(new Cuadro().describir());"} />
+
+## La idea
+
+Una **clase abstracta** es una clase a medio hacer, a propósito. Tiene partes terminadas y **huecos**, marcados con `abstract`, que rellenan las clases hijas.
+
+```ts
+abstract class Figura {
+  abstract area(): number;                          // hueco
+  describir() { return 'Mide ' + this.area(); }     // hecho
+}
+```
+
+El compilador vigila dos cosas: que nadie haga `new Figura()`, y que cada hija rellene todos los huecos.
+
+### ¿Clase abstracta o interfaz?
+
+| | Interfaz | Clase abstracta |
+|---|---|---|
+| ¿Lleva código? | No | Sí, el común |
+| ¿Existe al ejecutar? | No | Sí, sirve `instanceof` |
+| ¿Cuántas a la vez? | Varias | Una |
+
+Si solo describes qué debe tener algo, interfaz. Si además hay **código que compartir**, abstracta.
+
+### Una alternativa sin clases
+
+Muchas veces una función que recibe la pieza que falta hace lo mismo con menos ceremonia:
+
+```ts
+const describir = (area: () => number) => 'Mide ' + area() + ' m²';
+console.log(describir(() => 3 ** 2));
+```
+
+## El código
+
+`imprimir` se escribió una vez y sirve para todos los informes. Añade una clase `Tareas` y mira qué te pide.
+
+<Editor archivo="informe.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2515]} codigo={`abstract class Figura {\n  abstract area(): number;\n}\n\nclass Cuadro extends Figura {\n  lado = 3;\n}`}>
+  <p>«<code>Cuadro</code> no rellena <code>area</code>». O lo escribes, o marcas también <code>Cuadro</code> como <code>abstract</code> y dejas el hueco para otra.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Lo común se escribe arriba, y el hueco se marca. Quien venga después no podrá olvidarlo.
+
+```ts
+abstract class Figura {
+  abstract area(): number;
+  describir() { return 'Mide ' + this.area() + ' m²'; }
+}
+
+class Cuadro extends Figura {
+  area() { return 9; }
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- Una clase abstracta tiene huecos a propósito.
+- No se puede crear con `new`.
+- Las hijas rellenan todos los huecos.
+- Si no hay código que compartir, usa una interfaz.
+
+<Esquema slot="dibujo" camino={['`abstract Figura`', '`area(): ?`', '`Cuadro: 9`']} />
+
+</Resumen>

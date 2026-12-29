@@ -1,0 +1,164 @@
+---
+minutos: 8
+cabecera: '`ReturnType`, `Parameters` y `Awaited`'
+pregunta: 'Una librería te da una función, pero no exporta el tipo de lo que devuelve. ¿Lo adivinas?'
+resumen: Cómo sacar los tipos de una función ya escrita, lo que devuelve, lo que recibe y lo que hay dentro de una promesa.
+ejercicios:
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Desmonta la función.'
+    codigo: |-
+      async function buscar(id: number, exacto?: boolean) { return { id, nombre: 'Ana' }; }
+
+      declare const a: Awaited<ReturnType<typeof buscar>>;
+      declare const b: Parameters<typeof buscar>[0];
+      const x = a.nombre, y = b;
+    preguntas:
+      - { nombre: a, vez: 1, opciones: ['{ id: number; nombre: string; }', 'Promise<{ id: number; nombre: string; }>', 'string'] }
+      - { nombre: x, vez: 1, opciones: ['string', 'Promise<string>', "'Ana'"] }
+      - { nombre: y, vez: 1, opciones: ['number', '[number, boolean]', 'boolean'] }
+    bien: '`ReturnType` da la promesa, y `Awaited` la abre.'
+    mal: 'Resuelve de dentro afuera.'
+  - id: typeof
+    tipo: opciones
+    enunciado: '¿Por qué hay que escribir `ReturnType<typeof crear>` y no `ReturnType<crear>`?'
+    opciones: ['Porque `crear` es un valor', 'Porque hay que llamarla', 'Es solo costumbre']
+    correcta: 0
+    bien: '`ReturnType` trabaja con tipos, y `typeof` hace de puente.'
+    mal: '¿En qué mundo vive una función?'
+  - id: compila
+    tipo: compila
+    enunciado: '`conAviso` envuelve a `enviar`. Haz que reciba exactamente lo mismo, sin copiar sus parámetros.'
+    inicio: |-
+      function enviar(para: string, texto: string, urgente = false) {
+        return (urgente ? '¡Ya! ' : '') + para + ': ' + texto;
+      }
+
+      function conAviso(...datos) {
+        return 'Enviado → ' + enviar(...datos);
+      }
+    solucion: |-
+      function enviar(para: string, texto: string, urgente = false) {
+        return (urgente ? '¡Ya! ' : '') + para + ': ' + texto;
+      }
+
+      function conAviso(...datos: Parameters<typeof enviar>) {
+        return 'Enviado → ' + enviar(...datos);
+      }
+    prueba: "console.log(conAviso('Ana', 'Hola'), '/', conAviso('Luis', 'Ven', true));"
+    salida: 'Enviado → Ana: Hola / Enviado → ¡Ya! Luis: Ven'
+    pistas:
+      - '`...datos` es una tupla con lo que recibe `enviar`.'
+      - '`Parameters<typeof enviar>`'
+    bien: 'Si `enviar` cambia, `conAviso` cambia con ella.'
+    mal: 'Falta el tipo de `datos`.'
+---
+
+export const EDITOR = `function crearCarrito(cliente: string, descuento = 0) {
+  const lineas: { producto: string; precio: number }[] = [];
+  return {
+    cliente,
+    agregar(producto: string, precio: number) { lineas.push({ producto, precio }); },
+    total: () => lineas.reduce((t, l) => t + l.precio, 0) * (1 - descuento),
+  };
+}
+
+type Carrito = ReturnType<typeof crearCarrito>;
+type Linea = Parameters<Carrito['agregar']>;
+
+function llenar(carrito: Carrito, lineas: Linea[]) {
+  for (const linea of lineas) carrito.agregar(...linea);
+  return carrito.total();
+}
+
+const mio = crearCarrito('Ana', 0.1);
+console.log(llenar(mio, [['Taza', 8], ['Libro', 12]]));`;
+
+## Míralo
+
+La función devuelve un objeto con todo dentro. No hay ninguna interfaz que lo describa, y hace falta para otra función:
+
+<Codigo espera={[2749]} codigo={`function crearCarrito(cliente: string) {\n  return { cliente, lineas: [] as string[], total: 0 };\n}\n\nfunction vaciar(carrito: crearCarrito) {\n  carrito.lineas.length = 0;\n}`}>
+  <p><code>crearCarrito</code> es una función, no un tipo. Lo que quieres es <strong>lo que devuelve</strong>.</p>
+</Codigo>
+
+## Pruébalo
+
+<Tubo titulo="Desmontar una función" tipos antes={"function crear(nombre: string, edad?: number) { return { nombre, alta: true }; }\nasync function pedir() { return 42; }"} codigo={'type Nada = never'} rotulo="máquina" llamadas={[
+  { v: 'ReturnType<typeof crear>', entra: 'typeof crear', dice: 'Lo que sale.' },
+  { v: 'Parameters<typeof crear>', entra: 'typeof crear', dice: 'Lo que entra, como tupla con nombres.' },
+  { v: 'Parameters<typeof crear>[0]', entra: 'typeof crear', dice: 'Solo el primer parámetro.' },
+  { v: 'ReturnType<typeof pedir>', entra: 'typeof pedir', dice: 'Una función `async` devuelve una promesa.' },
+  { v: 'Awaited<ReturnType<typeof pedir>>', entra: 'Promise<number>', dice: '`Awaited` da lo que saldría con `await`.' },
+]} />
+
+## La idea
+
+| | Da |
+|---|---|
+| `ReturnType<F>` | Lo que devuelve |
+| `Parameters<F>` | Lo que recibe, como tupla |
+| `Awaited<P>` | Lo que hay dentro de la promesa |
+| `ConstructorParameters<C>` | Lo que recibe un `constructor` |
+| `InstanceType<C>` | Lo que crea |
+
+`F` es el **tipo** de la función. Si tienes la función, pon `typeof` delante.
+
+### Cuándo ayudan
+
+- La función es de otro y no exporta sus tipos.
+- La función **es la verdad**: devuelve un objeto complejo y no quieres describirlo dos veces.
+- Envuelves una función y quieres recibir lo mismo que ella.
+
+### Cuándo no
+
+Si la función es tuya y su resultado tiene un nombre claro, escribe la interfaz y ponla en el retorno. `Carrito` se entiende mejor que `ReturnType<typeof crearCarrito>`, y los errores saldrán en su sitio.
+
+### `Awaited` llega hasta el fondo
+
+Si hay una promesa dentro de otra, las abre todas, igual que hace `await`.
+
+### Con sobrecargas
+
+Solo miran la **última** firma. Es un límite conocido.
+
+## El código
+
+`Linea` sale de los parámetros de un método de lo que devuelve una función. Tres piezas encadenadas, y ningún tipo copiado.
+
+<Editor archivo="carrito.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2344]} codigo={`interface Usuario { nombre: string }\n\ntype Mal = ReturnType<Usuario>;`}>
+  <p>«<code>Usuario</code> no cumple <code>(...args: any) =&gt; any</code>». Un objeto no devuelve nada. Hace falta el tipo de una función.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+No lo adivinas: se lo preguntas a la función.
+
+```ts
+function crearCarrito(cliente: string) {
+  return { cliente, total: 0 };
+}
+
+type Carrito = ReturnType<typeof crearCarrito>;
+
+function vaciar(carrito: Carrito) {
+  carrito.total = 0;
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- `ReturnType` y `Parameters` desmontan una función.
+- Con una función de verdad, `typeof` delante.
+- `Awaited` abre las promesas.
+- Si la función es tuya, un nombre suele ser mejor.
+
+<Esquema slot="dibujo" camino={['`typeof pedir`', '`Promise<number>`', '`number`']} />
+
+</Resumen>

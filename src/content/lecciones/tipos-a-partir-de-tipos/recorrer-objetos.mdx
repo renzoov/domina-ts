@@ -1,0 +1,163 @@
+---
+minutos: 9
+cabecera: 'Recorrer objetos: por qué `Object.keys` da `string[]`'
+pregunta: 'El objeto tiene dos claves y tú las ves. ¿Por qué el compilador dice que son «textos cualquiera»?'
+resumen: Por qué Object.keys devuelve string[], cuándo tiene razón y cuatro formas correctas de recorrer un objeto en TypeScript.
+ejercicios:
+  - id: compilador
+    tipo: compilador
+    enunciado: '¿Qué da cada forma de recorrer?'
+    codigo: |-
+      const stock = { taza: 3, libro: 0 };
+
+      const claves = Object.keys(stock);
+      const valores = Object.values(stock);
+      const pares = Object.entries(stock);
+    preguntas:
+      - { nombre: claves, vez: 1, opciones: ['string[]', "('taza' | 'libro')[]", 'any[]'] }
+      - { nombre: valores, vez: 1, opciones: ['number[]', 'unknown[]', 'string[]'] }
+      - { nombre: pares, vez: 1, opciones: ['[string, number][]', "['taza' | 'libro', number][]", 'string[][]'] }
+    bien: 'Las claves son siempre `string`. Los valores sí conservan su tipo.'
+    mal: 'Solo los valores conservan lo que sabes del objeto.'
+  - id: detective
+    tipo: detective
+    enunciado: 'Alguien «arregló» las claves con un `as`. ¿Qué línea hace una promesa falsa?'
+    codigo: |-
+      interface Punto { x: number; y: number }
+      function sumar(p: Punto) {
+        const claves = Object.keys(p) as (keyof Punto)[];
+        return claves.reduce((t, k) => t + p[k], 0);
+      }
+      const p3 = { x: 1, y: 2, nombre: 'A' };
+      console.log(sumar(p3));
+    linea: 3
+    salida: 3A
+    bien: 'El objeto traía una propiedad de más, y es legal. `Object.keys` tenía razón.'
+    mal: '`p3` es un `Punto` válido, aunque traiga más cosas.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Suma las horas usando los valores. Sin `as`.'
+    inicio: |-
+      const horas = { lunes: 8, martes: 6 };
+
+      function total() {
+        let suma = 0;
+        for (const dia of Object.keys(horas)) suma += horas[dia];
+        return suma;
+      }
+    solucion: |-
+      const horas = { lunes: 8, martes: 6 };
+
+      function total() {
+        let suma = 0;
+        for (const n of Object.values(horas)) suma += n;
+        return suma;
+      }
+    prueba: 'console.log(total());'
+    salida: '14'
+    veto: '\bas\b|\bany\b'
+    pistas:
+      - 'La clave no te hace falta para nada.'
+      - '`Object.values(horas)`'
+    bien: 'Muchas veces el problema desaparece al pedir lo que de verdad necesitas.'
+    mal: '¿Para qué querías la clave?'
+---
+
+export const EDITOR = `const dias = ['lunes', 'martes'] as const;
+type Dia = (typeof dias)[number];
+
+const horas: Record<Dia, number> = { lunes: 8, martes: 6 };
+
+// 1. Solo los valores
+const total = Object.values(horas).reduce((a, b) => a + b, 0);
+
+// 2. Clave y valor, si la clave es solo un texto
+for (const [dia, n] of Object.entries(horas)) console.log(dia + ': ' + n);
+
+// 3. Claves exactas: recorre la lista de la que salen
+const dobles = dias.map((dia) => horas[dia] * 2);
+
+console.log(total, dobles);`;
+
+## Míralo
+
+<Codigo espera={[7053]} codigo={`const stock = { taza: 3, libro: 0 };\n\nfor (const nombre of Object.keys(stock)) {\n  console.log(nombre, stock[nombre]);\n}`}>
+  <p>«Un <code>string</code> no sirve para entrar en ese objeto». Es, seguramente, el error que más gente ha maldecido.</p>
+</Codigo>
+
+## Pruébalo
+
+Mira qué objeto es legal aquí:
+
+<Encaja titulo="¿Qué claves puede traer un `Punto`?" tipo="Punto" pide={[['x', 'number'], ['y', 'number']]} casos={[
+  { v: 'Justo', tiene: [['x', '1'], ['y', '2']], dice: 'Las claves son `x` e `y`.' },
+  { v: 'Con más', tiene: [['x', '1'], ['y', '2'], ['nombre', "'A'"]], porVariable: true, dice: 'También es un `Punto`. Y sus claves son **tres**. Si `Object.keys` dijera que solo hay dos, mentiría.' },
+]} />
+
+## La idea
+
+El tipo dice qué propiedades tiene un objeto **como mínimo**. Puede traer más: lo viste con las propiedades de más. Así que nadie puede prometer que sus claves sean exactamente `'x' | 'y'`.
+
+`string[]` es la respuesta honrada. No es un olvido: lo han pedido muchas veces, y siempre se ha dicho que no.
+
+### Cuatro formas correctas
+
+| Quieres… | Usa |
+|---|---|
+| Los valores | `Object.values(o)` |
+| Clave y valor, para mostrar | `Object.entries(o)` |
+| Las claves exactas | Una lista `as const` de la que salga el tipo |
+| Añadir y quitar claves | Un `Map` |
+
+La tercera es la buena cuando necesitas entrar en el objeto. La lista existe, no miente, y además fija el orden.
+
+### ¿Y el `as`?
+
+`Object.keys(o) as (keyof typeof o)[]` se ve mucho. Es una promesa: «este objeto no trae nada más». Si lo acabas de escribir tú en el mismo archivo, es verdad. Si llega por un parámetro, no lo sabes.
+
+Si lo usas, que sea en un solo sitio y con un comentario.
+
+### Ojo con las `interface`
+
+`Object.values` y `Object.entries` dan los valores con su tipo si el objeto viene de un `type` o está escrito a mano. Con una `interface` devuelven `any`, sin avisar: a una interfaz se le pueden sumar propiedades después. Si te pasa, anota el resultado.
+
+### `for…in` es igual
+
+También da `string`, por el mismo motivo, y además recorre lo heredado. Usa `Object.keys`.
+
+## El código
+
+Tres de las cuatro formas. Ninguna necesita `as`.
+
+<Editor archivo="horas.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={`interface Punto { x: number; y: number }\n\nfunction claves(p: Punto): (keyof Punto)[] {\n  return Object.keys(p);\n}`}>
+  <p>«<code>string[]</code> no cabe en <code>(keyof Punto)[]</code>». Prometes que solo hay <code>x</code> e <code>y</code>, y <code>p</code> puede traer más. Devuelve <code>['x', 'y']</code>: es verdad siempre, y no hay que mirar el objeto.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Porque **tú** ves el objeto, y el compilador solo ve su tipo, que admite más cosas. Pide lo que necesitas:
+
+```ts
+const stock = { taza: 3, libro: 0 };
+
+for (const [nombre, unidades] of Object.entries(stock)) {
+  console.log(nombre, unidades);
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- Un objeto puede traer más claves que su tipo.
+- Por eso `Object.keys` da `string[]`.
+- `values` y `entries` resuelven casi todo.
+- Para claves exactas, parte de una lista `as const`.
+
+<Esquema slot="dibujo" pares={[['`Object.keys`', '`string[]`'], ['`Object.values`', 'Los valores'], ['Lista `as const`', 'Claves exactas']]} />
+
+</Resumen>

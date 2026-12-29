@@ -1,0 +1,162 @@
+---
+minutos: 7
+cabecera: '`keyof`: los nombres de las propiedades'
+pregunta: 'Quieres un parámetro que solo admita los nombres de las columnas de tu tabla. ¿Los copias?'
+resumen: Qué da keyof, cómo se une a typeof y qué ocurre con índices, listas y uniones.
+ejercicios:
+  - id: que
+    tipo: opciones
+    enunciado: '¿Qué es `keyof { x: number; y: string }`?'
+    opciones: ['`number | string`', '`''x'' | ''y''`', '`[''x'', ''y'']`']
+    correcta: 1
+    bien: 'Los nombres, unidos con `|`. No es una lista.'
+    mal: 'Da los **nombres**, no lo que hay en ellos.'
+  - id: tipos
+    tipo: tipos
+    enunciado: 'Saca los nombres de los colores a partir del objeto.'
+    inicio: |-
+      const colores = { rojo: '#f00', azul: '#00f' };
+      type NombreColor = string;
+    solucion: |-
+      const colores = { rojo: '#f00', azul: '#00f' };
+      type NombreColor = keyof typeof colores;
+    pruebas:
+      - { si: 'NombreColor', da: "'rojo' | 'azul'" }
+      - { si: '(typeof colores)[NombreColor]', da: 'string' }
+    pistas:
+      - '`keyof` necesita un tipo, y `colores` es un valor.'
+      - 'Primero `typeof`, y delante `keyof`.'
+    bien: 'Se lee de derecha a izquierda: el tipo de `colores`, y sus claves.'
+    mal: 'Son dos palabras seguidas.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Haz que `cabecera` solo admita columnas de `Libro`.'
+    inicio: |-
+      interface Libro { titulo: string; autor: string; paginas: number }
+
+      function cabecera(columnas: string[]) {
+        return columnas.map((c) => c.toUpperCase()).join(' | ');
+      }
+
+      // @ts-expect-error: no hay una columna «precio»
+      cabecera(['precio']);
+    solucion: |-
+      interface Libro { titulo: string; autor: string; paginas: number }
+
+      function cabecera(columnas: (keyof Libro)[]) {
+        return columnas.map((c) => c.toUpperCase()).join(' | ');
+      }
+
+      // @ts-expect-error: no hay una columna «precio»
+      cabecera(['precio']);
+    prueba: "console.log(cabecera(['titulo', 'paginas']));"
+    salida: 'TITULO | PAGINAS'
+    pistas:
+      - 'Una lista de claves de `Libro`.'
+      - 'Los paréntesis importan: `(keyof Libro)[]`.'
+    bien: 'Y el editor te sugiere las tres.'
+    mal: '`keyof Libro[]` sería otra cosa: las claves de una lista.'
+---
+
+export const EDITOR = `interface Libro {
+  titulo: string;
+  autor: string;
+  paginas: number;
+}
+
+const nombres: Record<keyof Libro, string> = {
+  titulo: 'Título',
+  autor: 'Autor',
+  paginas: 'Páginas',
+};
+
+function fila(libro: Libro, columnas: (keyof Libro)[]) {
+  return columnas.map((c) => nombres[c] + ': ' + libro[c]).join(', ');
+}
+
+const aura: Libro = { titulo: 'Aura', autor: 'Carlos', paginas: 80 };
+console.log(fila(aura, ['titulo', 'paginas']));`;
+
+## Míralo
+
+<Codigo espera={[2345]} codigo={`interface Libro { titulo: string; autor: string }\n\nfunction ordenarPor(columna: keyof Libro) {\n  return 'Por ' + columna;\n}\n\nordenarPor('titulos');`}>
+  <p>«<code>"titulos"</code> no cabe en <code>keyof Libro</code>». Sobra una letra. Y nadie escribió la lista de columnas: la sacó <code>keyof</code> de la interfaz.</p>
+</Codigo>
+
+## Pruébalo
+
+<Tubo titulo="La máquina `keyof`" tipos antes={"interface Libro { titulo: string; paginas: number }\ntype Punto = { x: number; y: number };\ntype Precios = Record<string, number>;"} codigo={'type Claves<T> = keyof T'} rotulo="keyof T" llamadas={[
+  { v: 'keyof Libro', entra: '{ titulo: string; paginas: number }', hueco: 'Libro', dice: 'Los nombres, unidos con `|`.' },
+  { v: 'keyof Punto', entra: '{ x: number; y: number }', hueco: 'Punto', dice: 'Los tipos de las propiedades dan igual.' },
+  { v: 'keyof Precios', entra: 'Record<string, number>', hueco: 'Precios', dice: 'Si vale cualquier clave, sale `string`. Y `number`, porque `precios[0]` también se permite en JavaScript.' },
+  { v: 'keyof (Libro | Punto)', entra: 'Libro | Punto', hueco: '(Libro | Punto)', dice: 'De una unión, solo las claves comunes. No hay ninguna: `never`.' },
+]} />
+
+## La idea
+
+`keyof T` da **los nombres de las propiedades de `T`**, como unión de textos literales.
+
+```ts
+interface Libro { titulo: string; autor: string; paginas: number }
+type Columna = keyof Libro; // 'titulo' | 'autor' | 'paginas'
+```
+
+Si añades una propiedad a `Libro`, `Columna` crece sola.
+
+### Con un objeto: `keyof typeof`
+
+`keyof` trabaja con tipos. Si lo que tienes es un valor, pasa antes por `typeof`:
+
+```ts
+const rutas = { inicio: '/', ayuda: '/ayuda' };
+type Ruta = keyof typeof rutas; // 'inicio' | 'ayuda'
+```
+
+Verás esta pareja por todas partes.
+
+### Para qué se usa
+
+- Parámetros que son el nombre de una propiedad: ordenar, filtrar, mostrar.
+- `Record<keyof Libro, string>`: una entrada **obligatoria** por cada propiedad. Es perfecto para traducciones y cabeceras de tabla.
+- Como base de casi todo lo que viene en esta sección y la siguiente.
+
+### Uniones: solo lo común
+
+`keyof (A | B)` da las claves que están **en los dos**. Tiene sentido: son las únicas que puedes leer sin saber cuál te tocó.
+
+## El código
+
+Añade `editorial: string` a `Libro`. `nombres` te pedirá su texto.
+
+<Editor archivo="tabla.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2749]} codigo={`const rutas = { inicio: '/', ayuda: '/ayuda' };\n\ntype Ruta = keyof rutas;`}>
+  <p><code>rutas</code> es un valor, y <code>keyof</code> quiere un tipo. Falta la otra mitad: <code>keyof typeof rutas</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+No los copias: se los pides a la tabla.
+
+```ts
+interface Libro { titulo: string; autor: string }
+
+function ordenarPor(columna: keyof Libro) {
+  return 'Por ' + columna;
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- `keyof T` son los nombres de sus propiedades.
+- Con un objeto, `keyof typeof objeto`.
+- `Record<keyof T, X>` obliga a cubrirlas todas.
+- De una unión, solo salen las comunes.
+
+<Esquema slot="dibujo" camino={['`Libro`', '`keyof`', "`'titulo' | 'autor'`"]} />
+
+</Resumen>

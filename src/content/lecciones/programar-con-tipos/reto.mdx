@@ -1,0 +1,78 @@
+---
+minutos: 18
+cabecera: 'Reto: programar con tipos'
+pregunta: 'Mapeados, condicionales, `infer`, plantillas y recursión. ¿Montas una pieza con todos?'
+resumen: Reto de la sección 12. Escribe tus propios tipos de utilidad y resuelve uno que lee textos.
+ejercicios:
+  - { id: mapea, tipo: opciones, enunciado: '¿Qué hace una clave que se vuelve `never` en un tipo mapeado?', opciones: ['Da error', 'Desaparece', 'Se queda vacía'], correcta: 1, bien: 'Así se filtran propiedades.', mal: '`never` es «ninguna».' }
+  - { id: reparte, tipo: opciones, enunciado: '`type L<T> = T extends unknown ? T[] : never`. ¿Qué da `L<1 | 2>`?', opciones: ['`(1 | 2)[]`', '`1[] | 2[]`', '`never`'], correcta: 1, bien: 'Una pregunta por opción.', mal: 'La unión se reparte.' }
+  - { id: inf, tipo: opciones, enunciado: '¿Dónde vale lo que sacas con `infer`?', opciones: ['En las dos ramas', 'Solo en la rama del sí', 'En todo el archivo'], correcta: 1, bien: 'Si no encajó, no hay nada.', mal: '¿Qué valdría si no encaja?' }
+  - { id: para, tipo: opciones, enunciado: 'Tu tipo necesita quince líneas y se usa una vez. ¿Qué haces primero?', opciones: ['Añadirle pruebas', 'Buscar cómo no necesitarlo', 'Pasarlo a una librería'], correcta: 1, bien: 'Lo más barato es no tenerlo.', mal: 'Hay algo antes que eso.' }
+  - id: utiles
+    tipo: tipos
+    enunciado: 'Escribe tus versiones de tres tipos que ya usas: `Exclude`, `Omit` y `Awaited`.'
+    inicio: |-
+      type Quita<U, X> = U;
+      type Sin<T, K extends keyof T> = T;
+      type Abre<P> = P;
+    solucion: |-
+      type Quita<U, X> = U extends X ? never : U;
+      type Sin<T, K extends keyof T> = { [P in keyof T as P extends K ? never : P]: T[P] };
+      type Abre<P> = P extends Promise<infer D> ? Abre<D> : P;
+    veto: '\b(Exclude|Extract|Omit|Pick|Awaited|any)\b'
+    pruebas:
+      - { si: "Quita<'a' | 'b' | 'c', 'b'>", da: "'a' | 'c'" }
+      - { si: "Sin<{ id: 1; readonly n: 2; x?: 3 }, 'id'>", da: '{ readonly n: 2; x?: 3 }' }
+      - { si: 'Abre<Promise<Promise<number>>>', da: 'number' }
+      - { si: 'Abre<string>', da: 'string' }
+    pistas:
+      - '`Quita`: una pregunta que se reparte. Lo que sí encaja, `never`.'
+      - '`Sin`: un mapeado con `as` que convierte en `never` las claves de `K`.'
+      - '`Abre`: `infer` para sacar lo de dentro, y se llama otra vez por si hay más.'
+    bien: 'Ya no son cajas negras.'
+    mal: 'Hazlos de uno en uno: las pruebas dicen cuál falta.'
+  - id: consulta
+    tipo: tipos
+    enunciado: 'El grande. `Consulta<''tono=azul&talla=m''>` tiene que dar `{ tono: ''azul''; talla: ''m'' }`.'
+    inicio: |-
+      type Par<S extends string> = S;
+      type Consulta<S extends string> = Par<S>;
+    solucion: |-
+      type Par<S extends string> = S extends `${string}&${string}`
+        ? S extends `${infer A}&${infer B}` ? Par<A> | Par<B> : never
+        : S extends `${infer C}=${infer V}` ? [C, V] : never;
+      type Consulta<S extends string> = { [P in Par<S> as P[0]]: P[1] };
+    pruebas:
+      - { si: "Consulta<'tono=azul'>", da: "{ tono: 'azul' }" }
+      - { si: "Consulta<'tono=azul&talla=m'>", da: "{ tono: 'azul'; talla: 'm' }" }
+      - { si: "Consulta<'a=1&b=2&c=3'>['c']", da: "'3'" }
+    pistas:
+      - 'Primero parte por `&`: `S extends `…${infer A}&${infer B}…``. Cada trozo se resuelve llamándose otra vez, y se unen con `|`.'
+      - 'Cada trozo se parte por `=` y se guarda como una tupla: `[Clave, Valor]`.'
+      - 'Al final, un mapeado que recorre esa unión: `{ [P in Par<S> as P[0]]: P[1] }`.'
+    bien: 'Recursión, `infer`, plantillas y mapeados. Has escrito un programa entero que se ejecuta antes que el programa.'
+    mal: 'Consigue primero que `Par` funcione con un solo `clave=valor`.'
+---
+
+## Cómo va este Reto
+
+Repaso, tres tipos conocidos hechos por ti y un tipo que lee un texto. El último es difícil: tómate tu tiempo y usa las pistas.
+
+Es un ejercicio para entrenar. En un proyecto de verdad, ya sabes qué preguntarte antes de escribirlo.
+
+## Lo que ya sabes
+
+- Recorrer propiedades, renombrarlas y quitarlas.
+- Preguntar, repartir y sacar piezas.
+- Desmontar textos y tuplas.
+- Probar un tipo, y saber cuándo soltarlo.
+
+<Resumen>
+
+## Lo que viene
+
+La sección 13 cierra la ruta. Menos trucos y más criterio: cómo diseñar tipos para que los errores no se puedan escribir.
+
+<Esquema slot="dibujo" camino={["`'a=1&b=2'`", "`['a', '1'] | …`", "`{ a: '1' }`"]} />
+
+</Resumen>

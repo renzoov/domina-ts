@@ -1,0 +1,159 @@
+---
+minutos: 8
+cabecera: 'Ensanchamiento y tipos que evolucionan'
+pregunta: 'Escribes `''sol''` y el tipo dice `string`. ¿Quién decidió hacerlo más grande?'
+resumen: Cuándo TypeScript ensancha un tipo literal, cómo evitarlo y por qué algunas variables cambian de tipo línea a línea.
+ejercicios:
+  - id: compilador
+    tipo: compilador
+    enunciado: '¿Dónde se ensancha?'
+    codigo: |-
+      const uno = 'sol';
+      let dos = 'sol';
+      const tres = { astro: 'sol' };
+      const astro = tres.astro;
+    preguntas:
+      - { nombre: uno, vez: 1, opciones: ["'sol'", 'string', 'any'] }
+      - { nombre: dos, vez: 1, opciones: ["'sol'", 'string', 'any'] }
+      - { nombre: astro, vez: 2, opciones: ["'sol'", 'string', 'any'] }
+    bien: 'Todo lo que puede cambiar se ensancha.'
+    mal: '¿Puede cambiar más tarde? También las propiedades cambian.'
+  - id: evoluciona
+    tipo: compilador
+    enunciado: '`let x;` va cambiando. ¿Qué es en cada punto?'
+    codigo: |-
+      let x;
+      x = 'sol';
+      const a = x;
+      x = 7;
+      const b = x;
+    preguntas:
+      - { nombre: a, vez: 1, opciones: ['string', 'any', 'string | number'] }
+      - { nombre: b, vez: 1, opciones: ['number', 'any', 'string | number'] }
+    bien: 'Una variable sin tipo ni valor toma el de lo último que recibió.'
+    mal: 'Mira qué se le dio justo antes.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Devuelve siempre `''si''` o `''no''`, pero el tipo se ensancha por el camino. Arréglalo anotando una sola variable.'
+    inicio: |-
+      function votar(edad: number): 'si' | 'no' {
+        let voto = { valor: 'no' };
+        if (edad >= 18) voto.valor = 'si';
+        return voto.valor;
+      }
+    solucion: |-
+      function votar(edad: number): 'si' | 'no' {
+        let voto: { valor: 'si' | 'no' } = { valor: 'no' };
+        if (edad >= 18) voto.valor = 'si';
+        return voto.valor;
+      }
+    prueba: 'console.log(votar(20), votar(10));'
+    salida: 'si no'
+    pistas:
+      - 'La propiedad `valor` es `string`.'
+      - 'Dile a `voto` qué valores admite: `{ valor: ''si'' | ''no'' }`.'
+    bien: 'Aquí no valía `as const`, porque el valor cambia.'
+    mal: 'La anotación va en `voto`.'
+---
+
+export const EDITOR = `const fijo = 'sol';
+let movil = 'sol';
+const objeto = { astro: 'sol', dias: [1, 2] };
+const exacto = { astro: 'sol', dias: [1, 2] } as const;
+
+const lista = [];
+lista.push('a');
+lista.push(1);
+const final = lista;
+
+console.log(fijo, movil, objeto.astro, exacto.dias.length, final);`;
+
+## Míralo
+
+Nada ha cambiado de valor. Y no compila:
+
+<Codigo espera={[2322]} codigo={`type Astro = 'sol' | 'luna';\n\nconst cielo = { astro: 'sol' };\nconst hoy: Astro = cielo.astro;`}>
+  <p>Escribiste <code>'sol'</code>. El compilador apuntó <code>string</code>.</p>
+</Codigo>
+
+## Pruébalo
+
+<Prueba titulo="Cinco maneras de guardar `'sol'`" mira="astro" opciones={[
+  { v: 'const', codigo: "const astro = 'sol';", dice: 'No puede cambiar: exacto.' },
+  { v: 'let', codigo: "let astro = 'sol';", dice: 'Puede cambiar: se ensancha.' },
+  { v: 'as const', codigo: "let astro = 'sol' as const;", dice: '«Tal como está»: exacto, aunque sea `let`.' },
+  { v: 'En una lista', codigo: "const [astro] = ['sol'];", dice: 'Los elementos de una lista pueden cambiar.' },
+  { v: 'let sin valor', codigo: "let astro;\nastro = 'sol';", dice: 'Nació sin tipo. Todavía es `any`, y lo que se lea después dependerá de lo último que recibió.' },
+]} />
+
+## La idea
+
+**Ensanchar** es elegir un tipo más grande que el valor exacto. TypeScript lo hace cuando algo **puede cambiar**, porque supone que querrás cambiarlo.
+
+| Se escribe | Queda |
+|---|---|
+| `const x = 'sol'` | `'sol'` |
+| `let x = 'sol'` | `string` |
+| `const o = { x: 'sol' }` | `{ x: string }` |
+| `const l = ['sol']` | `string[]` |
+
+### Tres formas de evitarlo
+
+1. **`as const`**: si no va a cambiar.
+2. **Una anotación**: si puede cambiar entre unos pocos.
+3. **`satisfies`**: si quieres comprobar y mantener.
+
+### Tipos que evolucionan
+
+Hay dos casos en los que el tipo **cambia línea a línea**: una variable sin tipo ni valor, y una lista vacía sin tipo.
+
+```ts
+const lista = [];
+lista.push('a'); // ahora es string[]
+lista.push(1);   // ahora es (string | number)[]
+const final = lista;
+```
+
+Funciona mientras se quede en la misma función y sigas metiendo cosas antes de leerla. Es cómodo, pero nadie está comprobando que metas lo que toca. Si sabes qué va a llevar, anótala.
+
+## El código
+
+Toca `fijo`, `movil`, `objeto` y `exacto`. Y luego `final`: ha ido creciendo.
+
+<Editor archivo="cielo.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="¿Compila?" opciones={['Sí', 'No: `x` se ensancha a `string`']} correcta={0} codigo={`type Astro = 'sol' | 'luna';\n\nconst x = 'sol';\nlet y: Astro = x;`}>
+  <p><code>x</code> es <code>const</code>, así que sigue siendo <code>'sol'</code>. Cabe sin problemas.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[7034, 7005]} codigo={`function juntar() {\n  const lista = [];\n  const leer = () => lista;\n  lista.push('a');\n  return leer();\n}`}>
+  <p>La lista estaba creciendo, y otra función la lee por su cuenta. Ya no se sabe en qué momento, así que el compilador se rinde y pide el tipo: <code>const lista: string[] = []</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Lo decidió el compilador, porque una propiedad se puede cambiar. Dile que no, o entre cuáles:
+
+```ts
+type Astro = 'sol' | 'luna';
+
+const cielo: { astro: Astro } = { astro: 'sol' };
+const hoy: Astro = cielo.astro;
+```
+
+<Resumen>
+
+## En resumen
+
+- Lo que puede cambiar se ensancha.
+- También las propiedades de un objeto `const`.
+- `as const`, una anotación o `satisfies` lo evitan.
+- Una lista vacía sin tipo va creciendo sola.
+
+<Esquema slot="dibujo" camino={["`'sol'`", '`let`', '`string`']} />
+
+</Resumen>

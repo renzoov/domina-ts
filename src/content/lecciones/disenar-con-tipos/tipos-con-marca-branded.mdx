@@ -1,0 +1,175 @@
+---
+minutos: 9
+cabecera: 'Tipos con marca (*branded*)'
+pregunta: 'El id de un usuario y el de un pedido son números. ¿Quién evita que los cruces?'
+resumen: Cómo distinguir dos tipos que por dentro son iguales, con una marca que no existe al ejecutar, y dónde crearla.
+ejercicios:
+  - id: ejecuta
+    tipo: opciones
+    enunciado: '¿Qué hay en la marca cuando el programa se ejecuta?'
+    opciones: ['El nombre de la marca', 'Nada: es un número normal', 'Un símbolo']
+    correcta: 1
+    bien: 'Solo la ve el compilador. No cuesta nada.'
+    mal: 'Los tipos se borran.'
+  - id: detective
+    tipo: detective
+    enunciado: 'Se borra el pedido equivocado y todo compila. ¿En qué línea están cruzados los datos?'
+    codigo: |-
+      function borrar(usuario: number, pedido: number) {
+        return 'usuario ' + usuario + ', pedido ' + pedido;
+      }
+      const usuario = 7;
+      const pedido = 300;
+      const hecho = borrar(pedido, usuario);
+      console.log(hecho);
+    linea: 6
+    salida: usuario 300, pedido 7
+    bien: 'Dos `number` en mal orden. Con marcas, no compila.'
+    mal: 'Compara el orden de los parámetros con el de la llamada.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Crea `Correo`, un texto con marca, y haz que `crearCorreo` sea la única forma de conseguirlo.'
+    inicio: |-
+      declare const marca: unique symbol;
+      type Correo = string;
+
+      function crearCorreo(texto: string): Correo | null {
+        return texto.includes('@') ? texto : null;
+      }
+
+      function enviar(a: Correo) { return 'Enviado a ' + a; }
+
+      // @ts-expect-error: un texto cualquiera no es un Correo
+      const falla = () => enviar('hola');
+    solucion: |-
+      declare const marca: unique symbol;
+      type Correo = string & { readonly [marca]: 'correo' };
+
+      function crearCorreo(texto: string): Correo | null {
+        return texto.includes('@') ? (texto as Correo) : null;
+      }
+
+      function enviar(a: Correo) { return 'Enviado a ' + a; }
+
+      // @ts-expect-error: un texto cualquiera no es un Correo
+      const falla = () => enviar('hola');
+    prueba: |-
+      const c = crearCorreo('ana@correo.es');
+      console.log(c ? enviar(c) : 'mal', crearCorreo('hola'));
+    salida: 'Enviado a ana@correo.es null'
+    veto: '\bany\b|\bunknown\b'
+    pistas:
+      - 'La marca se añade con `&`: `string & { readonly [marca]: ''correo'' }`.'
+      - 'Dentro de `crearCorreo`, después de comprobarlo, hace falta un `as Correo`. Es el único.'
+    bien: 'Si tienes un `Correo`, es que alguien lo comprobó.'
+    mal: 'Aquí el `as` está permitido, en un solo sitio.'
+---
+
+export const MARCA = `declare const marca: unique symbol;
+type Marca<T, Nombre extends string> = T & { readonly [marca]: Nombre };
+`;
+export const EDITOR = `${MARCA}
+type Euros = Marca<number, 'euros'>;
+type Dolares = Marca<number, 'dolares'>;
+
+const euros = (n: number) => n as Euros;
+const dolares = (n: number) => n as Dolares;
+
+const sumar = (a: Euros, b: Euros): Euros => euros(a + b);
+const cambiar = (d: Dolares, tasa: number): Euros => euros(d * tasa);
+
+const sueldo = euros(1000);
+const extra = dolares(200);
+
+console.log(sumar(sueldo, cambiar(extra, 0.5)));`;
+
+## Míralo
+
+<Prueba titulo="Dos ids cruzados" opciones={[
+  { v: 'Números', codigo: "type IdUsuario = number;\ntype IdPedido = number;\n\ndeclare function borrarUsuario(id: IdUsuario): void;\ndeclare const pedido: IdPedido;\n\nborrarUsuario(pedido);", dice: 'Los nombres son distintos, pero son **apodos** del mismo tipo. Compila, y borras a quien no era.' },
+  { v: 'Con marca', codigo: MARCA + "\ntype IdUsuario = Marca<number, 'usuario'>;\ntype IdPedido = Marca<number, 'pedido'>;\n\ndeclare function borrarUsuario(id: IdUsuario): void;\ndeclare const pedido: IdPedido;\n\nborrarUsuario(pedido);", espera: [2345], dice: 'Ahora no caben uno en el otro. Al ejecutar siguen siendo números.' },
+]} />
+
+## Pruébalo
+
+<Cabe titulo="¿Quién entra en `Euros`?" antes={MARCA + "type Euros = Marca<number, 'euros'>;\ntype Dolares = Marca<number, 'dolares'>;\ndeclare const sueldo: Euros;\ndeclare const extra: Dolares;"} tipos={[
+  { v: 'number', dice: 'Aquí entra todo: con marca o sin ella, son números.' },
+  { v: 'Euros', dice: 'Solo lo que lleva **esa** marca. Un número suelto se queda fuera.' },
+]} valores={['5', 'sueldo', 'extra', 'sueldo + 1']} />
+
+## La idea
+
+TypeScript compara por la forma. Dos `number` son lo mismo, se llamen como se llamen. A veces eso no conviene: un id de usuario y otro de pedido **no son intercambiables**.
+
+La solución es añadir una propiedad inventada, que solo existe en el tipo:
+
+```ts
+declare const marca: unique symbol;
+type Marca<T, Nombre extends string> = T & { readonly [marca]: Nombre };
+
+type IdUsuario = Marca<number, 'usuario'>;
+```
+
+- El valor es un número normal: se suma, se compara y se guarda igual.
+- Un `IdUsuario` vale donde se pida un `number`. Al revés, no.
+- La marca **miente** un poco: esa propiedad no existe. Nadie la va a leer.
+
+### La marca se pone en un solo sitio
+
+Hace falta un `as`, porque nadie más puede crear el valor. Mételo en una función. Y si puedes, que **compruebe**:
+
+```ts
+declare const marca: unique symbol;
+type Correo = string & { readonly [marca]: 'correo' };
+
+function crearCorreo(texto: string): Correo | null {
+  return /^\S+@\S+$/.test(texto) ? (texto as Correo) : null;
+}
+```
+
+Ahora `Correo` significa «un texto que ya pasó el control». Es un sello.
+
+### Las cuentas pierden la marca
+
+`sueldo + 1` es un `number`. Tiene sentido: el compilador no sabe si el resultado siguen siendo euros. Vuelve a marcarlo tú.
+
+### Cuándo compensa
+
+Con ids que se cruzan, monedas, unidades y textos comprobados. No marques cada `string`: cada marca obliga a pasar por una puerta.
+
+## El código
+
+Prueba `sumar(sueldo, extra)`: euros con dólares.
+
+<Editor archivo="dinero.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={MARCA + "\ntype IdUsuario = Marca<number, 'usuario'>;\n\nconst ana: IdUsuario = 7;"}>
+  <p>Un <code>7</code> escrito a mano no lleva marca. Es justo lo que se busca: obliga a pasar por la función que los crea.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Nadie, hasta que los marcas:
+
+```ts
+declare const marca: unique symbol;
+type IdUsuario = number & { readonly [marca]: 'usuario' };
+type IdPedido = number & { readonly [marca]: 'pedido' };
+
+const idUsuario = (n: number) => n as IdUsuario;
+```
+
+<Resumen>
+
+## En resumen
+
+- Dos tipos con la misma forma son intercambiables.
+- Una marca los separa, solo en el compilador.
+- Se crea en una función, con el único `as`.
+- Si esa función comprueba, la marca es un sello.
+
+<Esquema slot="dibujo" camino={['`number`', '`idUsuario(7)`', '`IdUsuario`']} />
+
+</Resumen>

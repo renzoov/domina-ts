@@ -1,0 +1,180 @@
+---
+minutos: 9
+cabecera: 'Describir un objeto'
+pregunta: 'Una función recibe `usuario`. ¿Qué lleva dentro? En JavaScript hay que ir a mirarlo.'
+resumen: Cómo describir la forma de un objeto en TypeScript, con propiedades, objetos dentro de objetos y métodos.
+ejercicios:
+  - id: falta
+    tipo: opciones
+    enunciado: '¿Qué le falta a este objeto para ser un `Libro`?'
+    codigo: |-
+      interface Libro { titulo: string; autor: { nombre: string }; paginas: number }
+
+      const mio: Libro = { titulo: 'Rayuela', autor: { nombre: 'Julio' } };
+    espera: [2741]
+    opciones: ['Nada', '`paginas`', '`autor.apellido`']
+    correcta: 1
+    bien: 'Una propiedad sin `?` es obligatoria.'
+    mal: 'Repasa las tres propiedades de la interfaz.'
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Entra en el objeto y di qué hay.'
+    codigo: |-
+      interface Cancion { titulo: string; artista: { nombre: string; discos: string[] } }
+      declare const cancion: Cancion;
+
+      const artista = cancion.artista;
+      const primero = artista.discos[0];
+      const letras = cancion.titulo.length;
+    preguntas:
+      - { nombre: artista, vez: 2, opciones: ['{ nombre: string; discos: string[]; }', 'string', 'Cancion'] }
+      - { nombre: primero, vez: 1, opciones: ['string[]', 'string', 'any'] }
+      - { nombre: letras, vez: 1, opciones: ['string', 'number', 'Cancion'] }
+    bien: 'El compilador baja contigo por cada punto.'
+    mal: 'Sigue los puntos de izquierda a derecha.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Describe `Mascota`: un `nombre`, una `edad` y un `duenio` con su `telefono`.'
+    inicio: |-
+      interface Mascota {
+        nombre: string;
+      }
+
+      function ficha(m: Mascota) {
+        return `${m.nombre}, ${m.edad} años. Llamar al ${m.duenio.telefono}`;
+      }
+    solucion: |-
+      interface Mascota {
+        nombre: string;
+        edad: number;
+        duenio: { telefono: string };
+      }
+
+      function ficha(m: Mascota) {
+        return `${m.nombre}, ${m.edad} años. Llamar al ${m.duenio.telefono}`;
+      }
+    prueba: "console.log(ficha({ nombre: 'Luna', edad: 3, duenio: { telefono: '600123' } }));"
+    salida: 'Luna, 3 años. Llamar al 600123'
+    pistas:
+      - 'Los errores te dicen qué propiedades faltan en la interfaz.'
+      - '`duenio` es otro objeto: `duenio: { telefono: string }`.'
+    bien: 'Quien use `ficha` sabrá qué tiene que mandar.'
+    mal: 'Añade las propiedades que usa la función.'
+---
+
+export const CIEGO = `interface Usuario {
+  nombre: string;
+  direccion: { ciudad: string };
+}
+
+function enviar(usuario: Usuario) {
+  return 'Paquete para ' + usuario.ciudad;
+}`;
+export const EDITOR = `interface Usuario {
+  nombre: string;
+  edad: number;
+  direccion: { calle: string; ciudad: string };
+  saludar(): string;
+}
+
+const ana: Usuario = {
+  nombre: 'Ana',
+  edad: 30,
+  direccion: { calle: 'Sol 4', ciudad: 'Quito' },
+  saludar() { return 'Hola, soy ' + this.nombre; },
+};
+
+const ciudad = ana.direccion.ciudad;
+console.log(ana.saludar(), 'de', ciudad);`;
+
+## Míralo
+
+La función quiere la ciudad. ¿Dónde está?
+
+<Codigo espera={[2339]} codigo={CIEGO}>
+  <p>«<code>ciudad</code> no existe en <code>Usuario</code>». Está un nivel más adentro: <code>usuario.direccion.ciudad</code>. JavaScript habría escrito «Paquete para undefined».</p>
+</Codigo>
+
+## Pruébalo
+
+<Encaja titulo="¿Es un `Producto`?" tipo="Producto" pide={[['nombre', 'string'], ['precio', 'number']]} casos={[
+  { v: 'Completo', tiene: [['nombre', "'Taza'"], ['precio', '8']], dice: 'Las dos propiedades están y son del tipo pedido.' },
+  { v: 'Falta una', tiene: [['nombre', "'Taza'"]], espera: [2741], dice: 'El mensaje dice cuál falta y quién la pide.' },
+  { v: 'Otro tipo', tiene: [['nombre', "'Taza'"], ['precio', "'8'"]], espera: [2322], dice: 'La propiedad está, pero lleva un texto.' },
+]} />
+
+## La idea
+
+El tipo de un objeto es la **lista de sus propiedades**, cada una con su tipo. Se separan con punto y coma:
+
+```ts
+interface Producto {
+  nombre: string;
+  precio: number;
+}
+```
+
+`interface` le pone nombre a esa lista. También puedes escribirla sin nombre, donde haga falta: `(p: { nombre: string })`.
+
+### Objetos dentro de objetos
+
+Una propiedad puede ser otro objeto, y así hasta donde quieras. Si el de dentro se usa en más sitios, sácalo aparte:
+
+```ts
+interface Direccion { calle: string; ciudad: string }
+interface Usuario { nombre: string; direccion: Direccion }
+```
+
+### Métodos
+
+Una función dentro de un objeto se escribe con paréntesis: `saludar(): string`. Se lee «`saludar`, sin parámetros, devuelve un texto».
+
+### Lo que se deduce, no se escribe
+
+`const taza = { nombre: 'Taza', precio: 8 }` ya tiene tipo. Escribe la interfaz cuando otra parte del programa necesite saber qué esperar: los parámetros, sobre todo.
+
+## El código
+
+Toca `direccion` y `saludar`. Borra `edad` del objeto y mira qué mensaje sale y en qué línea.
+
+<Editor archivo="usuario.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="El objeto tiene todo, pero en otro orden. ¿Compila?" opciones={['Sí', 'No']} correcta={0} codigo={`interface Punto { x: number; y: number }\n\nconst p: Punto = { y: 2, x: 1 };`}>
+  <p>En un objeto, el orden de las propiedades no importa. En una tupla, sí.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[18046]} codigo={`function precio(producto: unknown) {\n  return producto.precio;\n}`}>
+  <p>«<code>producto</code> es <code>unknown</code>»: no se sabe qué es, así que no se puede entrar. Describe lo que esperas: <code>{'producto: { precio: number }'}</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+```ts
+interface Usuario {
+  nombre: string;
+  direccion: { ciudad: string };
+}
+
+function enviar(usuario: Usuario) {
+  return 'Paquete para ' + usuario.direccion.ciudad;
+}
+```
+
+La interfaz es el mapa del objeto. Al escribir `usuario.`, el editor te lo enseña.
+
+<Resumen>
+
+## En resumen
+
+- El tipo de un objeto es su lista de propiedades.
+- Sin `?`, todas son obligatorias.
+- Los objetos pueden ir unos dentro de otros.
+- El orden no importa.
+
+<Esquema slot="dibujo" cajas={['`Usuario`', '`direccion`', '`ciudad: string`']} />
+
+</Resumen>

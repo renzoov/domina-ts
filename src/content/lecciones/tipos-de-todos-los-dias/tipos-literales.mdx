@@ -1,0 +1,167 @@
+---
+minutos: 8
+cabecera: 'Tipos literales: `let` frente a `const`'
+pregunta: '¿Puede un tipo ser la palabra `''rojo''` y ninguna otra?'
+resumen: Qué es un tipo literal en TypeScript, por qué const y let dan tipos distintos y cómo limitar un texto a unas pocas opciones.
+ejercicios:
+  - id: compilador
+    tipo: compilador
+    enunciado: 'El mismo valor, distintas palabras. ¿Qué tipo queda?'
+    codigo: |-
+      const fijo = 'rojo';
+      let movil = 'rojo';
+      const dado = 6;
+    preguntas:
+      - { nombre: fijo, vez: 1, opciones: ['string', "'rojo'", 'any'] }
+      - { nombre: movil, vez: 1, opciones: ['string', "'rojo'", 'any'] }
+      - { nombre: dado, vez: 1, opciones: ['number', '6', 'string'] }
+    bien: 'Lo que no puede cambiar se recuerda exacto.'
+    mal: '¿Puede esa variable valer otra cosa más tarde?'
+  - id: cabe
+    tipo: opciones
+    enunciado: 'Un parámetro pide `''izquierda'' | ''derecha''`. ¿Qué le puedes pasar?'
+    codigo: |-
+      const a = 'izquierda';
+      let b = 'izquierda';
+    opciones: ['Solo `a`', 'Solo `b`', 'Las dos']
+    correcta: 0
+    bien: '`b` es `string`: mañana podría valer «arriba».'
+    mal: 'Las dos valen lo mismo ahora. Pero, ¿y después?'
+  - id: compila
+    tipo: compila
+    enunciado: 'Haz que `mover` acepte solo `''norte''` y `''sur''`, para que el resultado sea seguro.'
+    inicio: |-
+      const pasos = { norte: 1, sur: -1 };
+
+      function mover(hacia: string) {
+        return pasos[hacia];
+      }
+    solucion: |-
+      const pasos = { norte: 1, sur: -1 };
+
+      function mover(hacia: 'norte' | 'sur') {
+        return pasos[hacia];
+      }
+    prueba: "console.log(mover('norte') + mover('norte') + mover('sur'));"
+    salida: '1'
+    pistas:
+      - 'Con `string` se podría pedir `pasos[''este'']`, que no existe.'
+      - 'Une dos literales con `|`.'
+    bien: 'Con el tipo exacto, el compilador sabe que la clave existe.'
+    mal: 'Cambia el tipo del parámetro.'
+---
+
+export const PONER = `function ponerTema(tema: 'claro' | 'oscuro') {
+  return 'Tema: ' + tema;
+}
+
+let elegido = 'oscuro';
+ponerTema(elegido);`;
+export const LETV = `let color = 'rojo';`;
+export const CONSTV = `const color = 'rojo';`;
+export const LETT = `let color: 'rojo' | 'azul' = 'rojo';`;
+export const EDITOR = `type Tema = 'claro' | 'oscuro';
+
+function ponerTema(tema: Tema) {
+  return tema === 'claro' ? 'Fondo blanco' : 'Fondo negro';
+}
+
+const elegido = 'oscuro';
+let guardado: Tema = 'claro';
+
+console.log(ponerTema(elegido));
+console.log(ponerTema(guardado));`;
+export const OBJ = `function ponerTema(tema: 'claro' | 'oscuro') {}
+
+const ajustes = { tema: 'oscuro' };
+ponerTema(ajustes.tema);`;
+
+## Míralo
+
+La función acepta `'oscuro'`. La variable vale `'oscuro'`. Y no compila:
+
+<Codigo espera={[2345]} codigo={PONER}>
+  <p>«Un <code>string</code> no cabe en <code>'claro' | 'oscuro'</code>». El compilador no mira lo que <code>elegido</code> vale ahora, sino lo que <strong>podría</strong> valer.</p>
+</Codigo>
+
+## Pruébalo
+
+Cambia solo la primera palabra.
+
+<Prueba titulo="¿Qué tipo tiene `color`?" mira="color" opciones={[
+  { v: 'let', codigo: LETV, dice: 'Con `let` puede cambiar. TypeScript lo ensancha a `string`: cualquier texto.' },
+  { v: 'const', codigo: CONSTV, dice: 'Con `const` no puede cambiar. El tipo es exactamente `"rojo"`.' },
+  { v: 'let con tipo', codigo: LETT, dice: 'Puede cambiar, pero solo entre los que tú dijiste. El tipo que se ve ahora es el del valor que acaba de recibir.' },
+]} />
+
+## La idea
+
+`string` incluye todos los textos posibles. Un **tipo literal** incluye uno solo. `'rojo'`, escrito donde va un tipo, quiere decir «este texto y ningún otro».
+
+Solo, sirve de poco. Unidos con `|`, forman una **lista de opciones**:
+
+```ts
+type Talla = 'S' | 'M' | 'L';
+type Dado = 1 | 2 | 3 | 4 | 5 | 6;
+```
+
+El editor te las ofrece al escribir, y un `'XL'` no compila.
+
+### Por qué `let` se ensancha
+
+Nadie escribe `let color = 'rojo'` para que solo pueda ser rojo. TypeScript lo supone y elige un tipo amplio. Con `const` no hay duda: el valor es ese y será ese.
+
+<Cabe titulo="De lo amplio a lo exacto" tipos={[
+  { v: 'string', dice: 'Todos los textos.' },
+  { v: "'S' | 'M' | 'L'", dice: 'Tres textos. Ni siquiera `\'s\'` en minúscula.' },
+  { v: "'M'", dice: 'Uno.' },
+]} valores={["'S'", "'M'", "'L'", "'s'", "'XL'", "''"]} />
+
+### En los objetos, también se ensancha
+
+`const ajustes = { tema: 'oscuro' }` da `{ tema: string }`. El `const` protege la variable, no lo que lleva dentro: `ajustes.tema = 'otro'` está permitido. La lección que viene lo arregla.
+
+## El código
+
+`elegido` funciona por ser `const`. `guardado` puede cambiar y funciona porque tiene su tipo. Quita `: Tema` y mira el error.
+
+<Editor archivo="tema.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="`ajustes` es `const`. ¿Compila?" espera={[2345]} opciones={['Sí', 'No']} correcta={1} codigo={OBJ}>
+  <p>La propiedad <code>tema</code> se puede cambiar, así que su tipo es <code>string</code>.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2820]} codigo={`type Talla = 'S' | 'M' | 'L';\nconst mia: Talla = 'm';`}>
+  <p>«<code>'m'</code> no cabe en <code>Talla</code>. ¿Querías decir <code>'M'</code>?». Los literales distinguen mayúsculas. Si el dato viene de fuera, pásalo antes por <code>toUpperCase()</code> y compruébalo.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Hay dos arreglos, según lo que necesites:
+
+```ts
+type Tema = 'claro' | 'oscuro';
+function ponerTema(tema: Tema) {}
+
+const fijo = 'oscuro';       // no va a cambiar
+let puede: Tema = 'oscuro';  // puede, entre dos
+ponerTema(fijo);
+ponerTema(puede);
+```
+
+<Resumen>
+
+## En resumen
+
+- Un tipo literal es un solo valor.
+- `const` lo guarda exacto; `let` lo ensancha.
+- Unidos con `|`, son una lista de opciones.
+- Dentro de un objeto también se ensanchan.
+
+<Esquema slot="dibujo" cajas={['`string`', "`'S' | 'M' | 'L'`", "`'M'`"]} />
+
+</Resumen>

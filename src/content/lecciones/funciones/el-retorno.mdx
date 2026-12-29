@@ -1,0 +1,165 @@
+---
+minutos: 8
+cabecera: 'El retorno: inferirlo o escribirlo'
+pregunta: 'El compilador ya sabe lo que devuelve tu función. ¿Merece la pena escribirlo?'
+resumen: Cuándo dejar que se deduzca el tipo de retorno y cuándo escribirlo para que el error salga en su sitio.
+ejercicios:
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Nadie escribió los retornos. ¿Qué sale de cada una?'
+    codigo: |-
+      const doble = (n: number) => n * 2;
+      const buscar = (id: number) => (id === 1 ? 'Ana' : null);
+
+      const a = doble(4);
+      const b = buscar(2);
+    preguntas:
+      - { nombre: a, vez: 1, opciones: ['number', '8', 'any'] }
+      - { nombre: b, vez: 1, opciones: ["'Ana' | null", 'string', 'null'] }
+    bien: 'Se juntan todas las salidas posibles.'
+    mal: 'Mira todos los caminos por los que puede salir la función.'
+  - id: donde
+    tipo: opciones
+    enunciado: 'Una función sin retorno escrito cambia y devuelve otra cosa. ¿Dónde sale el error?'
+    opciones: ['En la función', 'En quien la usa, quizá en otro archivo', 'No sale']
+    correcta: 1
+    bien: 'Por eso conviene escribirlo en lo que usan otros.'
+    mal: 'La función está de acuerdo consigo misma. ¿Quién nota el cambio?'
+  - id: compila
+    tipo: compila
+    enunciado: 'El retorno está escrito y ha cazado un camino olvidado. Complétalo: si no es ninguno, devuelve 0.'
+    inicio: |-
+      function envio(zona: string): number {
+        if (zona === 'local') return 3;
+        if (zona === 'lejos') return 12;
+      }
+    solucion: |-
+      function envio(zona: string): number {
+        if (zona === 'local') return 3;
+        if (zona === 'lejos') return 12;
+        return 0;
+      }
+    prueba: "console.log(envio('local'), envio('lejos'), envio('luna'));"
+    salida: '3 12 0'
+    pistas:
+      - 'Si no entra en ningún `if`, la función termina sin devolver nada.'
+      - 'Falta un `return` al final.'
+    bien: 'Sin la anotación, habría devuelto `undefined` y lo notarías más tarde.'
+    mal: 'No cambies el tipo: falta un camino.'
+---
+
+export const LEJOS = `function precio(cantidad: number) {
+  if (cantidad > 10) return 'Consultar';
+  return cantidad * 5;
+}
+
+// … cien líneas más abajo
+const total = precio(3) * 2;`;
+export const CERCA = `function precio(cantidad: number): number {
+  if (cantidad > 10) return 'Consultar';
+  return cantidad * 5;
+}
+
+// … cien líneas más abajo
+const total = precio(3) * 2;`;
+export const EDITOR = `interface Usuario { id: number; nombre: string }
+
+const usuarios: Usuario[] = [{ id: 1, nombre: 'Ana' }];
+
+export function buscar(id: number): Usuario | undefined {
+  return usuarios.find((u) => u.id === id);
+}
+
+const inicial = (nombre: string) => nombre.charAt(0);
+
+const ana = buscar(1);
+console.log(ana ? inicial(ana.nombre) : 'No está');`;
+
+## Míralo
+
+Alguien añadió una línea a `precio`. ¿Dónde está el fallo, y dónde lo señala?
+
+<Prueba titulo="El mismo cambio" opciones={[
+  { v: 'Sin retorno', codigo: LEJOS, espera: [2362], dice: 'El error sale en la multiplicación, lejos de la causa. La función es, sin querer, `number | string`.' },
+  { v: 'Con retorno', codigo: CERCA, espera: [2322], dice: 'El error sale en la línea que se cambió: «prometiste un número».' },
+]} />
+
+## Pruébalo
+
+<Tubo titulo="Lo que se deduce" codigo={"const largo = (t: string) => t.length;\nconst partir = (t: string) => t.split(' ');\nconst primera = (t: string) => t.split(' ').at(0);\nconst espera = async (t: string) => t;"} rotulo="función" llamadas={[
+  { v: "largo('sol')", entra: "'sol'", dice: '`length` es un número, así que sale un número.' },
+  { v: "partir('a b')", entra: "'a b'", dice: '`split` da una lista de textos.' },
+  { v: "primera('a b')", entra: "'a b'", dice: '`at` puede no encontrar nada, y se nota en el resultado.' },
+  { v: "espera('hola')", entra: "'hola'", dice: 'Una función `async` siempre devuelve una promesa.' },
+]} />
+
+## La idea
+
+El compilador mira todos los `return` y junta sus tipos. Rara vez se equivoca. Escribirlo no es para ayudarle: es para **comprometerte**.
+
+### Escríbelo cuando…
+
+- **La función se exporta** o la usa otra gente. El tipo es tu promesa.
+- **Tiene varios caminos.** Así no se te olvida uno.
+- **Se llama a sí misma.** A veces, si no, el compilador no puede deducirlo.
+
+### Déjalo cuando…
+
+- Es corta y su resultado se ve: `(n: number) => n * 2`.
+- Va dentro de `map`, `filter` y parecidas.
+
+### Se escribe después del paréntesis
+
+```ts
+function doble(n: number): number { return n * 2; }
+const triple = (n: number): number => n * 3;
+async function leer(): Promise<string> { return 'hola'; }
+```
+
+Una función `async` devuelve `Promise<…>`, nunca el valor suelto.
+
+### Cuidado: también puede empeorar
+
+Un retorno escrito a mano puede decir **menos** de lo que se sabría. Si pones `: object`, quien la use no podrá leer ninguna propiedad.
+
+## El código
+
+`buscar` está exportada y promete `Usuario | undefined`. `inicial` es de andar por casa y no promete nada.
+
+<Editor archivo="buscar.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="¿Compila?" espera={[1064]} opciones={['Sí', 'No: `async` devuelve una promesa']} correcta={1} codigo={`async function leer(): string {\n  return 'hola';\n}`}>
+  <p>«El retorno de una función <code>async</code> tiene que ser <code>Promise&lt;T&gt;</code>. ¿Querías decir <code>Promise&lt;string&gt;</code>?».</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[7023]} codigo={`function cuenta(n: number) {\n  return n === 0 ? 0 : cuenta(n - 1);\n}`}>
+  <p>Para saber qué devuelve <code>cuenta</code> hay que saber qué devuelve <code>cuenta</code>. Es un círculo. Con <code>: number</code> lo rompes tú.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+```ts
+function precio(cantidad: number): number | null {
+  if (cantidad > 10) return null; // a consultar
+  return cantidad * 5;
+}
+```
+
+Si de verdad puede no haber precio, la promesa lo dice. Quien la use tendrá que pensar en ese caso.
+
+<Resumen>
+
+## En resumen
+
+- El retorno casi siempre se puede deducir.
+- Escribirlo pone el error en su sitio.
+- Hazlo en lo que exportas y en lo que tiene varios caminos.
+- `async` devuelve siempre `Promise<…>`.
+
+<Esquema slot="dibujo" dos={[['Escribe', 'Lo exportado', 'Varios caminos'], ['Deja', 'Lo corto', 'Dentro de `map`']]} />
+
+</Resumen>

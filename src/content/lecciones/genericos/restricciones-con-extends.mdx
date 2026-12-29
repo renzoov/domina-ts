@@ -1,0 +1,140 @@
+---
+minutos: 9
+cabecera: 'Restricciones con `extends`'
+pregunta: '`T` puede ser cualquier cosa. Entonces, ¿por qué no te deja leer `x.length`?'
+resumen: Cómo pedirle algo a un parámetro de tipo con extends, y por qué no puedes devolver un objeto cualquiera como T.
+ejercicios:
+  - id: cual
+    tipo: opciones
+    enunciado: '`<T extends { id: number }>`. ¿Qué cabe en `T`?'
+    opciones: ['Solo `{ id: number }`', 'Cualquier objeto con un `id` numérico', 'Cualquier clase que use `extends`']
+    correcta: 1
+    bien: 'Como mínimo, eso. Puede llevar más.'
+    mal: 'Aquí `extends` quiere decir «cabe en».'
+  - id: conserva
+    tipo: compilador
+    enunciado: 'Una función con hueco y otra sin él. ¿Qué se pierde?'
+    codigo: |-
+      const con = <T extends { id: number }>(x: T) => x;
+      const sin = (x: { id: number }) => x;
+      const ana = { id: 1, nombre: 'Ana' };
+
+      const a = con(ana);
+      const b = sin(ana);
+    preguntas:
+      - { nombre: a, vez: 1, opciones: ['{ id: number; nombre: string; }', '{ id: number; }', 'any'] }
+      - { nombre: b, vez: 1, opciones: ['{ id: number; nombre: string; }', '{ id: number; }', 'any'] }
+    bien: 'El hueco conserva todo lo que entró. La otra solo recuerda lo que pidió.'
+    mal: '¿Qué dice cada una que devuelve?'
+  - id: compila
+    tipo: compila
+    enunciado: 'Escribe la restricción: `masBarato` necesita que los elementos tengan `precio`, y debe devolver el elemento entero.'
+    inicio: |-
+      function masBarato<T>(lista: T[]): T {
+        return lista.reduce((a, b) => (b.precio < a.precio ? b : a));
+      }
+    solucion: |-
+      function masBarato<T extends { precio: number }>(lista: T[]): T {
+        return lista.reduce((a, b) => (b.precio < a.precio ? b : a));
+      }
+    prueba: "console.log(masBarato([{ precio: 8, nombre: 'Taza' }, { precio: 5, nombre: 'Lápiz' }]).nombre);"
+    salida: Lápiz
+    pistas:
+      - 'A `T` hay que pedirle algo: `T extends …`.'
+      - '`{ precio: number }`'
+    bien: 'Pide un precio y devuelve también el nombre.'
+    mal: 'La restricción va dentro de `<…>`.'
+---
+
+export const EDITOR = `interface ConFecha { fecha: string }
+
+function masReciente<T extends ConFecha>(lista: T[]): T | undefined {
+  return [...lista].sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
+}
+
+const fotos = [
+  { fecha: '2026-03-01', lugar: 'Quito' },
+  { fecha: '2026-11-20', lugar: 'Lima' },
+];
+
+const ultima = masReciente(fotos);
+console.log(ultima?.lugar);`;
+
+## Míralo
+
+<Codigo espera={[2339, 2339]} codigo={`function mayor<T>(a: T, b: T): T {\n  return a.length >= b.length ? a : b;\n}`}>
+  <p>«<code>length</code> no existe en <code>T</code>». <code>T</code> podría ser un número. Dentro de la función solo puedes hacer lo que valga para <strong>todos</strong> los tipos posibles, y eso es casi nada.</p>
+</Codigo>
+
+## Pruébalo
+
+<Tubo titulo="Un hueco con condiciones" codigo={'function mayor<T extends { length: number }>(a: T, b: T): T {\n  return a.length >= b.length ? a : b;\n}'} rotulo="T, con length" llamadas={[
+  { v: "mayor([1, 2], [3])", entra: '[1, 2], [3]', hueco: 'number[]', dice: 'Las listas tienen `length`.' },
+  { v: "mayor({ length: 3, tono: 'azul' }, { length: 1, tono: 'rojo' })", entra: '{ length: 3, tono: … }', hueco: '{ length: number; tono: string }', dice: 'Un objeto con `length` también. Y conserva su `tono`.' },
+  { v: 'mayor(10, 20)', entra: '10, 20', espera: [2345], dice: 'Un número no tiene `length`: no cumple la condición.' },
+]} />
+
+## La idea
+
+`T extends Algo` pone una condición al hueco: **`T` tiene que caber en `Algo`**. A cambio, dentro de la función puedes usar lo que `Algo` tenga.
+
+```ts
+function mayor<T extends { length: number }>(a: T, b: T): T {
+  return a.length >= b.length ? a : b;
+}
+```
+
+No tiene que ver con las clases. Es la misma palabra para decir «es un caso de».
+
+### ¿Por qué no pedir `{ length: number }` y ya?
+
+Porque perderías el resto. Con el hueco sale **lo mismo que entró**, con todas sus propiedades. Sin él, sale solo lo que pediste.
+
+Si no vas a devolver ni relacionar el tipo, entonces sí: no hace falta un genérico.
+
+### Pide lo mínimo
+
+`T extends { fecha: string }` acepta fotos, facturas y mensajes. `T extends Foto` solo fotos. Cuanto menos pidas, más útil es la función.
+
+### Lo que no puedes hacer
+
+`T` es un tipo concreto que elige **quien llama**. No puedes fabricar uno tú:
+
+<Codigo espera={[2322]} codigo={`function copiar<T extends { nombre: string }>(x: T): T {\n  return { nombre: x.nombre };\n}`}>
+  <p>«Cabe en la condición, pero <code>T</code> podría ser un tipo más concreto». Si mandan un usuario con edad, prometiste devolver uno con edad. Con <code>{'{ ...x }'}</code> sí la conserva.</p>
+</Codigo>
+
+## El código
+
+La función solo sabe de fechas. `ultima` sabe también de lugares.
+
+<Editor archivo="reciente.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="¿Compila?" espera={[2741]} opciones={['Sí', 'No: a la segunda le falta `lugar`']} correcta={1} codigo={`function juntar<T extends { fecha: string }>(a: T, b: T): T[] {\n  return [a, b];\n}\n\nconst foto = { fecha: '2026-01-01', lugar: 'Quito' };\njuntar(foto, { fecha: '2026-02-01' });`}>
+  <p>Con <code>foto</code>, <code>T</code> quedó fijado: fecha <strong>y</strong> lugar. El segundo cumple la condición, pero no es del mismo <code>T</code>.</p>
+</Predice>
+
+## Ahora lo entiendes
+
+Justo por eso. Si puede ser cualquier cosa, no puedes suponer nada. Dile qué necesitas:
+
+```ts
+function mayor<T extends { length: number }>(a: T, b: T): T {
+  return a.length >= b.length ? a : b;
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- `T extends Algo`: `T` tiene que caber en `Algo`.
+- Dentro puedes usar lo que pediste.
+- Fuera se conserva el tipo entero.
+- Pide lo mínimo que necesites.
+
+<Esquema slot="dibujo" dos={[['`T`', 'No sabes nada'], ['`T extends { fecha }`', 'Tiene `fecha`', 'Y quizá más']]} />
+
+</Resumen>

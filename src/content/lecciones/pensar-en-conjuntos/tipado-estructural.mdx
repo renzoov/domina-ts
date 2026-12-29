@@ -1,0 +1,156 @@
+---
+minutos: 8
+cabecera: 'Tipado estructural'
+pregunta: 'Un `Barco` entra donde se pide un `Avion`. ¿Cómo es posible?'
+resumen: Por qué en TypeScript manda la forma y no el nombre, qué ventajas tiene y en qué casos sorprende.
+ejercicios:
+  - id: cabe
+    tipo: opciones
+    enunciado: '¿Compila?'
+    codigo: |-
+      interface Persona { nombre: string }
+      interface Ciudad { nombre: string; habitantes: number }
+
+      const lima: Ciudad = { nombre: 'Lima', habitantes: 10 };
+      const alguien: Persona = lima;
+    opciones: ['Sí', 'No: una ciudad no es una persona']
+    correcta: 0
+    bien: 'Se pide un nombre, y lo tiene.'
+    mal: 'El compilador no lee los nombres de las interfaces.'
+  - id: vacia
+    tipo: opciones
+    enunciado: '¿Qué cabe en `interface Marca {}`?'
+    opciones: ['Solo objetos vacíos', 'Casi cualquier cosa', 'Nada']
+    correcta: 1
+    bien: 'No pide nada, así que casi todo cumple.'
+    mal: '¿Qué propiedades exige?'
+  - id: compila
+    tipo: compila
+    enunciado: 'Haz que un `Barco` ya no entre en `despegar`, añadiendo a los dos una propiedad `tipo` que los distinga.'
+    inicio: |-
+      interface Avion { velocidad: number }
+      interface Barco { velocidad: number }
+
+      function despegar(a: Avion) { return 'A volar a ' + a.velocidad; }
+
+      const jet = { velocidad: 900 };
+      const velero = { velocidad: 20 };
+
+      // @ts-expect-error: un barco no despega
+      const prueba = (b: Barco) => despegar(b);
+    solucion: |-
+      interface Avion { tipo: 'avion'; velocidad: number }
+      interface Barco { tipo: 'barco'; velocidad: number }
+
+      function despegar(a: Avion) { return 'A volar a ' + a.velocidad; }
+
+      const jet: Avion = { tipo: 'avion', velocidad: 900 };
+      const velero: Barco = { tipo: 'barco', velocidad: 20 };
+
+      // @ts-expect-error: un barco no despega
+      const prueba = (b: Barco) => despegar(b);
+    prueba: 'console.log(despegar(jet), velero.velocidad);'
+    salida: 'A volar a 900 20'
+    pistas:
+      - 'Un literal distinto en cada uno: `tipo: ''avion''` y `tipo: ''barco''`.'
+      - 'Los objetos de abajo también tienen que llevarlo. Anótalos para que no se ensanche.'
+    bien: 'Con formas distintas, ya son tipos distintos.'
+    mal: 'Cambia las dos interfaces y los dos objetos.'
+---
+
+export const EDITOR = `interface ConLargo { length: number }
+
+function masLargo(a: ConLargo, b: ConLargo) {
+  return a.length >= b.length ? a : b;
+}
+
+const texto = masLargo('hola', 'adios');
+const lista = masLargo([1, 2, 3], 'si');
+const mio = masLargo({ length: 7 }, []);
+
+console.log(texto, lista, mio);`;
+
+## Míralo
+
+Dos interfaces que no saben nada la una de la otra:
+
+```ts
+interface Avion { velocidad: number }
+interface Barco { velocidad: number }
+
+function despegar(avion: Avion) {
+  return 'A ' + avion.velocidad + ' km/h';
+}
+
+const velero: Barco = { velocidad: 20 };
+despegar(velero); // y despega
+```
+
+## Pruébalo
+
+<Encaja titulo="¿Qué despega?" tipo="Avion" pide={[['velocidad', 'number'], ['alas', 'number']]} casos={[
+  { v: 'Jet', tiene: [['velocidad', '900'], ['alas', '2']], dice: 'Tiene todo lo que se pide.' },
+  { v: 'Barco', tiene: [['velocidad', '20'], ['velas', '3']], porVariable: true, espera: [2741], dice: 'Le faltan las alas. No importa que se llame `Barco`: importa lo que **no** tiene.' },
+  { v: 'Mariposa', tiene: [['velocidad', '8'], ['alas', '4'], ['color', "'azul'"]], porVariable: true, dice: 'Nadie dijo que fuera un avión. Tiene velocidad y alas: entra.' },
+]} />
+
+## La idea
+
+TypeScript compara **formas**, no nombres. Si un valor tiene lo que se pide, con los tipos que se piden, encaja. A esto se le llama **tipado estructural**.
+
+En C#, Java o Swift manda el nombre: algo es un `Avion` si se declaró como tal. Se llama tipado nominal.
+
+### ¿Por qué se hizo así?
+
+Porque JavaScript ya funcionaba así. La mayoría de objetos se escriben sobre la marcha, sin clase. Y muchas funciones solo miran si está lo que necesitan: «si tiene `length`, me vale».
+
+### Lo bueno
+
+- Puedes describir lo justo: `ConLargo` acepta textos, listas y objetos tuyos.
+- Dos librerías que no se conocen se entienden, si sus formas coinciden.
+- Montar un objeto de prueba es escribir un objeto.
+
+### Lo que sorprende
+
+- **Dos cosas distintas con la misma forma son intercambiables.** Un `IdUsuario` y un `IdPedido`, si los dos son `number`, se mezclan sin aviso.
+- **Una interfaz vacía acepta casi todo.**
+
+### Cómo separarlas
+
+Con una propiedad que las distinga: `tipo: 'avion'`. Es la misma etiqueta de las uniones discriminadas. Para primitivos hay un truco, los tipos con marca, en la sección 13.
+
+## El código
+
+`masLargo` no nombra ni textos ni listas. Prueba a pasarle un número.
+
+<Editor archivo="largo.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2345]} codigo={`interface ConLargo { length: number }\nfunction medir(x: ConLargo) { return x.length; }\n\nmedir(42);`}>
+  <p>«<code>number</code> no cabe en <code>ConLargo</code>». Un número no tiene <code>length</code>. No es cuestión de permisos: le falta la pieza.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+El barco despega porque nadie pidió alas. El tipo solo comprueba lo que escribes en él:
+
+```ts
+interface Avion { tipo: 'avion'; velocidad: number }
+interface Barco { tipo: 'barco'; velocidad: number }
+```
+
+Con esa etiqueta, ya no comparten forma, y el barco se queda en el agua.
+
+<Resumen>
+
+## En resumen
+
+- Manda la forma, no el nombre.
+- Si tiene lo que se pide, encaja.
+- Pide solo lo que vas a usar.
+- Para separar dos formas iguales, ponles una etiqueta.
+
+<Esquema slot="dibujo" dos={[['C# o Java', '«¿Te llamas `Avion`?»'], ['TypeScript', '«¿Tienes `alas`?»']]} />
+
+</Resumen>

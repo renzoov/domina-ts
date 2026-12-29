@@ -16,4 +16,4 @@ export function tipoDe(r: Revision, nombre: string, vez = 1) {
   return t;
 }
 /** Variables que vale la pena tocar: sin repetir el nombre de lo que ya se ve escrito como tipo. */
-export const tocables = (r: Revision, codigo: string) => r.tipos!.filter((t) => t.tipo !== t.nombre && !new RegExp(`\\b(interface|type|class)\\s+${t.nombre}\\b`).test(codigo));
+export const tocables = (r: Revision, codigo: string) => r.tipos!.filter((t) => !['console', 'log'].includes(t.nombre) && t.tipo !== t.nombre && !new RegExp(`\\b(interface|type|class)\\s+${t.nombre}\\b`).test(codigo));

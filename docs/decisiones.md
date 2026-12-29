@@ -152,8 +152,8 @@ TypeScript 7.1.2 (`typescript/wasm`) frente a 6.0.3, dentro de un Worker, en Chr
 
 - [x] **1. Prueba técnica:** motor y ejecución aislada. Hecha el 2026-12-28, con un Android real.
 - [x] **2. Diseño**, por rondas. Cerrado el 2026-12-28.
-- [ ] **3. Muestra:** la estructura y las lecciones 5.3, 12.3 y 14.3. Construida el 2026-12-28; falta la revisión del usuario.
-- [ ] **4. Rutas 1, 2 y 3**, con revisión del usuario al terminar cada una.
+- [x] **3. Muestra:** la estructura y las lecciones 5.3, 12.3 y 14.3. Revisada el 2026-12-28.
+- [ ] **4. Rutas 1, 2 y 3**, con revisión del usuario al terminar cada una. Ruta 1 escrita el 2026-12-28 (14 secciones, 111 lecciones y 14 Retos); falta su revisión.
 - [ ] **5. Rayos TS, chuleta y generador de `tsconfig`.**
 - [ ] **6. Proyectos.**
 - [ ] **7. Revisión final y publicación.**
@@ -162,3 +162,10 @@ TypeScript 7.1.2 (`typescript/wasm`) frente a 6.0.3, dentro de un Worker, en Chr
 
 - **Botones de las rutas:** propuesta 3 de `docs/bocetos/rutas.html`, «Trayectoria». Un cohete viaja por una línea de puntos hasta la ruta en la que estás.
 - **Reportar un error:** el enlace a GitHub va antes de «Marcar como leída».
+
+## Lo que se añadió con la ruta 1
+
+- **Gráficos** (`src/components/grafico`): `Cabe`, `Conjuntos`, `Encaja`, `Estados`, `Lado`, `Linea`, `Mapa`, `Recorre` y `Tubo`, más `Esquema` para el dibujo de cada resumen. Los que enseñan tipos o errores los sacan del compilador al construir.
+- **Ejercicios:** nuevo tipo `ordena`; las preguntas de opciones admiten dos respuestas o más.
+- **Orden de trabajo:** primero todo el contenido. README, licencias, prueba en un iPhone real y publicación, al final.
+- **Comprobaciones:** `pruebas/lecciones.mjs [seccion]` abre las lecciones en desarrollo; `pruebas/recorrido.mjs [ancho]` recorre la web compilada, pulsa los gráficos y busca desbordes, textos encimados y enlaces rotos.

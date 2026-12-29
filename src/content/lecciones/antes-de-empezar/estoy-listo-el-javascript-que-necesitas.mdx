@@ -1,0 +1,156 @@
+---
+minutos: 8
+cabecera: '¿Estoy listo? El JavaScript que necesitas'
+pregunta: 'TypeScript da por hecho que ya sabes JavaScript. ¿Cuánto hace falta de verdad?'
+resumen: Las siete ideas de JavaScript que conviene tener claras antes de aprender TypeScript, con ejemplos cortos para comprobarlo.
+ejercicios:
+  - id: desestructura
+    tipo: opciones
+    enunciado: '¿Qué escribe este código?'
+    codigo: |-
+      const libro = { titulo: 'Rayuela', autor: { nombre: 'Julio' } };
+      const { titulo, autor: { nombre } } = libro;
+      console.log(titulo, nombre);
+    opciones: ['`Rayuela Julio`', '`Rayuela { nombre: ''Julio'' }`', '`undefined Julio`']
+    correcta: 0
+    bien: 'Sacaste dos valores de un objeto en una línea. En TypeScript se usa todo el tiempo.'
+    mal: '`autor: { nombre }` entra en `autor` y saca `nombre`.'
+  - id: funciones
+    tipo: opciones
+    enunciado: '¿Qué contiene `largos`?'
+    codigo: |-
+      const palabras = ['sol', 'luna', 'mar'];
+      const largos = palabras.filter((p) => p.length === 3).map((p) => p.length);
+    opciones: ['`[3, 4, 3]`', '`[''sol'', ''mar'']`', '`[3, 3]`']
+    correcta: 2
+    bien: 'Primero se filtran las palabras y después se cambia cada una por su largo.'
+    mal: 'Haz un paso y luego el otro.'
+  - id: detective
+    tipo: detective
+    enunciado: 'Se quería copiar la lista, pero las dos cambian a la vez. Toca la línea culpable.'
+    codigo: |-
+      const original = [1, 2];
+      const copia = original;
+      copia.push(3);
+      console.log(original.length);
+    linea: 2
+    salida: '3'
+    bien: 'Esa línea no copia: las dos variables apuntan a la misma lista. La copia es `[...original]`.'
+    mal: 'La lista cambia en la tercera, pero ¿dónde se debió hacer una distinta?'
+---
+
+export const LIBRO = `const libros = [
+  { titulo: 'Rayuela', paginas: 600 },
+  { titulo: 'Pedro Paramo', paginas: 130 },
+];
+
+const cortos = libros
+  .filter((libro) => libro.paginas < 200)
+  .map(({ titulo }) => titulo.toUpperCase());
+
+console.log(cortos);`;
+export const COMA = `const hora = 9;
+const saludo = hora < 12 ? 'Buenos días' : 'Buenas tardes';
+const usuario = { nombre: 'Ana' };
+console.log(\`\${saludo}, \${usuario.nombre}\`);`;
+export const COPIA = `const base = { tema: 'oscuro', letra: 16 };
+const mio = { ...base, letra: 20 };
+console.log(base.letra, mio.letra);`;
+export const VACIO = `const usuario: { nombre: string; ciudad?: string } = { nombre: 'Ana' };
+const ciudad = usuario.ciudad ?? 'Sin ciudad';
+console.log(ciudad);`;
+export const ESPERA = `async function cargar() {
+  return 'listo';
+}
+const resultado = cargar();
+resultado.toUpperCase();`;
+
+## Míralo
+
+Si lees este código sin tropezar, puedes seguir. Todo es JavaScript: no hay ni un tipo escrito.
+
+```ts
+const libros = [
+  { titulo: 'Rayuela', paginas: 600 },
+  { titulo: 'Pedro Paramo', paginas: 130 },
+];
+
+const cortos = libros
+  .filter((libro) => libro.paginas < 200)
+  .map(({ titulo }) => titulo.toUpperCase());
+```
+
+`cortos` vale `['PEDRO PARAMO']`. ¿Alguna línea te costó? Abajo está cada pieza por separado.
+
+## Pruébalo
+
+Tres ideas que vas a ver en casi todas las lecciones.
+
+<Prueba titulo="¿Qué escribe?" corre opciones={[
+  { v: 'Plantillas', codigo: COMA, dice: 'Las comillas inversas dejan meter valores con `${ }`. El `? :` elige entre dos.' },
+  { v: 'Copiar', codigo: COPIA, dice: 'Los tres puntos copian lo que hay dentro. `base` no cambia.' },
+  { v: 'Lo que falta', codigo: VACIO, dice: '`??` da un valor de repuesto cuando algo es `null` o `undefined`.' },
+]} />
+
+## La idea
+
+TypeScript describe JavaScript. Si no sabes qué hace una función flecha, su tipo tampoco te dirá mucho. No hace falta ser experto: basta con estas siete cosas.
+
+| Idea | Se ve así |
+|---|---|
+| `const` y `let` | `const` no se puede reasignar |
+| Objetos y listas | `usuario.nombre`, `lista[0]` |
+| Funciones flecha | `(n) => n * 2` |
+| `map`, `filter` y `find` | `lista.map((x) => x.id)` |
+| Desestructurar | `const { nombre } = usuario` |
+| Módulos | `import { suma } from './suma'` |
+| Promesas | `await fetch(url)` |
+
+### Dos que se confunden
+
+**Asignar no copia.** Con objetos y listas, `const b = a` hace que las dos variables apunten al mismo sitio. TypeScript no avisa de eso: para él, las dos son una lista correcta.
+
+**Una función `async` devuelve una promesa**, aunque dentro escribas un texto. De esto sí avisa. Lo ves más abajo.
+
+### Si algo te falta
+
+En [domina.js](https://domina-js.pages.dev/) están todas, explicadas con dibujos. Vuelve cuando `map` y `async` no te frenen. No hace falta terminar el curso.
+
+## El código
+
+Lee, toca los nombres y mira sus tipos. Después cambia `filter` para quedarte con los libros largos.
+
+<Editor archivo="libros.ts" codigo={LIBRO} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2339]} codigo={ESPERA}>
+  <p>«La propiedad <code>toUpperCase</code> no existe en <code>Promise&lt;string&gt;</code>». <code>cargar</code> es <code>async</code>: entrega una promesa de texto, no el texto.</p>
+  <p>Falta esperar: <code>const resultado = await cargar();</code></p>
+</Codigo>
+
+`Promise<string>` se lee «una promesa que, cuando termine, da un `string`». Lo que va entre `< >` completa al tipo de fuera.
+
+## Ahora lo entiendes
+
+El código del principio, contado paso a paso:
+
+<Recorre titulo="De libros a títulos" codigo={LIBRO} pasos={[
+  { l: 1, ve: ['libros'], dice: 'Una lista de objetos. Los dos tienen la misma forma.' },
+  { l: 7, ve: ['libro'], dice: '`filter` pasa los libros de uno en uno. Se queda con los de menos de 200 páginas.' },
+  { l: 8, ve: ['titulo', 3], dice: '`map` saca el `titulo` de cada objeto y lo pone en mayúsculas.' },
+  { l: 10, ve: ['cortos', 2], dice: 'Queda una lista de textos. El compilador lo dedujo siguiendo cada paso.' },
+]} />
+
+<Resumen>
+
+## En resumen
+
+- TypeScript describe JavaScript: primero va JavaScript.
+- Con objetos, funciones flecha, `map` y `async` ya puedes empezar.
+- Asignar un objeto no lo copia.
+- Una función `async` siempre da una promesa.
+
+<Esquema slot="dibujo" cajas={['TypeScript: los tipos', 'JavaScript: lo que se ejecuta', 'Lo que ya sabes']} />
+
+</Resumen>

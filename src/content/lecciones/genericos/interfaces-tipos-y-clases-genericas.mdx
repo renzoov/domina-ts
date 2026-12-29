@@ -1,0 +1,165 @@
+---
+minutos: 9
+cabecera: 'Interfaces, tipos y clases genéricas'
+pregunta: 'La respuesta de un servidor siempre trae lo mismo, menos los datos. ¿Un tipo para cada una?'
+resumen: Cómo poner huecos en interfaces, alias y clases de TypeScript, y qué diferencia hay entre un hueco en el tipo y uno en el método.
+ejercicios:
+  - id: falta
+    tipo: opciones
+    enunciado: '¿Qué falla?'
+    codigo: |-
+      interface Pagina<T> { elementos: T[]; total: number }
+
+      const inicio: Pagina = { elementos: ['a'], total: 1 };
+    espera: [2314]
+    opciones: ['Falta decir de qué es la página: `Pagina<string>`', 'Falta una propiedad', '`elementos` tiene que estar vacío']
+    correcta: 0
+    bien: 'En un tipo, el hueco no se deduce solo.'
+    mal: 'Compara cómo se declara y cómo se usa.'
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Una clase recuerda su hueco.'
+    codigo: |-
+      class Pila<T> {
+        #cosas: T[] = [];
+        poner(x: T) { this.#cosas.push(x); return this; }
+        quitar() { return this.#cosas.pop(); }
+      }
+
+      const pila = new Pila<number>().poner(5);
+      const cima = pila.quitar();
+    preguntas:
+      - { nombre: pila, vez: 1, opciones: ['Pila<number>', 'Pila<T>', 'Pila<unknown>'] }
+      - { nombre: cima, vez: 1, opciones: ['number', 'number | undefined', 'T | undefined'] }
+    bien: 'El hueco se rellena al crearla, y vale para todos sus métodos.'
+    mal: '`pop` puede encontrar la pila vacía.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Pon un hueco en `Resultado` para que sirva con cualquier dato.'
+    inicio: |-
+      type Resultado = { ok: true; datos: string } | { ok: false; error: string };
+
+      function o<T>(r: Resultado<T>, repuesto: T): T {
+        return r.ok ? r.datos : repuesto;
+      }
+    solucion: |-
+      type Resultado<T> = { ok: true; datos: T } | { ok: false; error: string };
+
+      function o<T>(r: Resultado<T>, repuesto: T): T {
+        return r.ok ? r.datos : repuesto;
+      }
+    prueba: "console.log(o({ ok: true, datos: 7 }, 0), o({ ok: false, error: 'x' }, 'nada'));"
+    salida: '7 nada'
+    pistas:
+      - 'El hueco se declara después del nombre: `Resultado<T>`.'
+      - 'Solo cambia lo que va en `datos`.'
+    bien: 'Lo volverás a ver en la sección 13.'
+    mal: 'El error siempre es un texto. Los datos, no.'
+---
+
+export const EDITOR = `interface Respuesta<Datos> {
+  estado: number;
+  datos: Datos;
+}
+
+type Lista<T> = Respuesta<{ elementos: T[]; total: number }>;
+
+class Cache<Valor> {
+  #guardado = new Map<string, Valor>();
+  poner(clave: string, valor: Valor) { this.#guardado.set(clave, valor); }
+  leer(clave: string) { return this.#guardado.get(clave); }
+}
+
+const usuarios: Lista<string> = {
+  estado: 200,
+  datos: { elementos: ['Ana', 'Luis'], total: 2 },
+};
+
+const cache = new Cache<Lista<string>>();
+cache.poner('/usuarios', usuarios);
+
+const leido = cache.leer('/usuarios');
+console.log(leido?.datos.elementos.join(', '));`;
+
+## Míralo
+
+Dos interfaces que solo se diferencian en una línea:
+
+```ts
+interface RespuestaUsuario { estado: number; mensaje: string; datos: { nombre: string } }
+interface RespuestaPrecio { estado: number; mensaje: string; datos: number }
+```
+
+Y mañana, otra para los pedidos.
+
+## Pruébalo
+
+Un tipo con un hueco es como una función: le das un tipo y te devuelve otro.
+
+<Tubo titulo="La máquina `Respuesta`" tipos codigo={'interface Respuesta<T> { estado: number; datos: T }'} rotulo="{ estado: number; datos: T }" llamadas={[
+  { v: 'Respuesta<number>', entra: 'number', hueco: 'number', dice: 'Donde había una `T`, un número.' },
+  { v: 'Respuesta<{ nombre: string }>', entra: '{ nombre: string }', hueco: '{ nombre: string }', dice: 'Puede ser un objeto entero.' },
+  { v: 'Respuesta<string[]>', entra: 'string[]', hueco: 'string[]', dice: 'O una lista.' },
+  { v: 'Respuesta<Respuesta<number>>', entra: 'Respuesta<number>', hueco: 'Respuesta<number>', dice: 'U otro genérico. Se pueden meter unos en otros.' },
+]} />
+
+## La idea
+
+El hueco se declara **después del nombre**:
+
+```ts
+interface Respuesta<T> { estado: number; datos: T }
+type Pareja<A, B> = [A, B];
+class Cache<T> { guardado: T[] = []; }
+```
+
+### En los tipos no se deduce
+
+Una función deduce sus huecos de lo que le mandas. Un tipo no recibe nada, así que hay que escribirlos: `Respuesta<number>`. Con las clases hay suerte: `new Set(['a'])` lo deduce del constructor.
+
+### ¿En la clase o en el método?
+
+- **En la clase**, si el tipo se fija al crearla y vale para toda su vida: `Cache<Usuario>`.
+- **En el método**, si cambia en cada llamada: `convertir<B>(cambio: (x: T) => B)`.
+
+### Un buen uso
+
+Los genéricos brillan en **envoltorios**: respuestas, páginas, cajas, resultados. Lo de fuera es siempre igual y lo de dentro cambia.
+
+Si te salen tres o cuatro huecos en una interfaz tuya, para y piensa. Suele ser señal de que hace demasiado.
+
+## El código
+
+`Lista<T>` se apoya en `Respuesta`, y `Cache` guarda listas. Toca `leido`.
+
+<Editor archivo="respuestas.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2302]} codigo={`class Caja<T> {\n  valor: T;\n  static vacia: T;\n  constructor(valor: T) { this.valor = valor; }\n}`}>
+  <p>«Lo estático no puede usar el hueco de la clase». Lo <code>static</code> es uno para todas, y cada <code>Caja</code> tiene su <code>T</code>. ¿De cuál sería?</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Un solo tipo, con el hueco en lo que cambia:
+
+```ts
+interface Respuesta<T> { estado: number; mensaje: string; datos: T }
+
+type DeUsuario = Respuesta<{ nombre: string }>;
+type DePrecio = Respuesta<number>;
+```
+
+<Resumen>
+
+## En resumen
+
+- El hueco va después del nombre.
+- Un tipo genérico es una función de tipos.
+- En los tipos, los huecos se escriben.
+- Van muy bien para envoltorios.
+
+<Esquema slot="dibujo" camino={['`number`', '`Respuesta<T>`', '`{ datos: number }`']} />
+
+</Resumen>

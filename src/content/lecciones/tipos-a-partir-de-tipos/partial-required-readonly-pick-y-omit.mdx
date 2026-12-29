@@ -1,0 +1,177 @@
+---
+minutos: 10
+cabecera: '`Partial`, `Required`, `Readonly`, `Pick` y `Omit`'
+pregunta: 'Para crear un usuario no hay `id`. Para editarlo, todo es opcional. ¿Tres interfaces casi iguales?'
+resumen: Los cinco tipos de utilidad para objetos de TypeScript, qué hace cada uno y qué trampas tienen.
+ejercicios:
+  - id: cual
+    tipo: opciones
+    enunciado: 'Quieres `Usuario` sin la propiedad `id`. ¿Cuál usas?'
+    opciones: ['`Pick<Usuario, ''id''>`', '`Omit<Usuario, ''id''>`', '`Partial<Usuario>`']
+    correcta: 1
+    bien: '`Omit` quita. `Pick` se queda solo con lo que nombras.'
+    mal: '¿Quieres quedarte con `id`, o quitarlo?'
+  - id: tipos
+    tipo: tipos
+    enunciado: 'Escribe `Cambios`: todo opcional menos el `id`, que es obligatorio.'
+    inicio: |-
+      interface Nota { id: number; titulo: string; texto: string }
+      type Cambios = Partial<Nota>;
+    solucion: |-
+      interface Nota { id: number; titulo: string; texto: string }
+      type Cambios = Partial<Omit<Nota, 'id'>> & Pick<Nota, 'id'>;
+    pruebas:
+      - { si: "Cambios['id']", da: 'number' }
+      - { si: "Cambios['titulo']", da: 'string | undefined' }
+      - { si: '{ id: 1 } extends Cambios ? 1 : 2', da: '1' }
+    pistas:
+      - 'Parte en dos: el `id`, y todo lo demás.'
+      - 'Lo demás: `Partial<Omit<Nota, ''id''>>`.'
+      - 'Únelo con `&` a `Pick<Nota, ''id''>`.'
+    bien: 'Se combinan como piezas.'
+    mal: 'El `id` no puede faltar.'
+  - id: compila
+    tipo: compila
+    enunciado: '`actualizar` debe aceptar solo lo que cambia, y nunca el `id`.'
+    inicio: |-
+      interface Usuario { id: number; nombre: string; correo: string }
+
+      function actualizar(u: Usuario, cambios: Usuario): Usuario {
+        return { ...u, ...cambios };
+      }
+
+      const ana: Usuario = { id: 1, nombre: 'Ana', correo: 'ana@correo.es' };
+      const nueva = actualizar(ana, { nombre: 'Eva' });
+
+      // @ts-expect-error: el id no se cambia
+      actualizar(ana, { id: 2 });
+    solucion: |-
+      interface Usuario { id: number; nombre: string; correo: string }
+
+      function actualizar(u: Usuario, cambios: Partial<Omit<Usuario, 'id'>>): Usuario {
+        return { ...u, ...cambios };
+      }
+
+      const ana: Usuario = { id: 1, nombre: 'Ana', correo: 'ana@correo.es' };
+      const nueva = actualizar(ana, { nombre: 'Eva' });
+
+      // @ts-expect-error: el id no se cambia
+      actualizar(ana, { id: 2 });
+    prueba: 'console.log(nueva.id, nueva.nombre, nueva.correo);'
+    salida: '1 Eva ana@correo.es'
+    pistas:
+      - 'Primero quita el `id`; después haz opcional el resto.'
+      - 'Uno dentro de otro: `Partial<Omit<…>>`.'
+    bien: 'Un patrón que usarás en casi todos los formularios.'
+    mal: 'Cambia el tipo de `cambios`.'
+---
+
+export const U = `interface Usuario { readonly id: number; nombre: string; edad?: number }
+`;
+export const EDITOR = `interface Usuario {
+  id: number;
+  nombre: string;
+  correo: string;
+  clave: string;
+}
+
+type Nuevo = Omit<Usuario, 'id'>;
+type Publico = Pick<Usuario, 'id' | 'nombre'>;
+
+let siguiente = 1;
+function crear(datos: Nuevo): Usuario { return { id: siguiente++, ...datos }; }
+function publicar({ id, nombre }: Usuario): Readonly<Publico> { return { id, nombre }; }
+
+const ana = crear({ nombre: 'Ana', correo: 'ana@correo.es', clave: 'x1' });
+const visible = publicar(ana);
+
+console.log(visible);`;
+
+## Míralo
+
+Tres veces casi lo mismo. Y en la tercera ya hay una diferencia que nadie quería:
+
+```ts
+interface Usuario { id: number; nombre: string; correo: string }
+interface UsuarioNuevo { nombre: string; correo: string }
+interface CambiosUsuario { nombre?: string; email?: string }
+```
+
+## Pruébalo
+
+Entra un tipo y sale otro. El original no se toca.
+
+<Tubo titulo="Cinco máquinas" tipos antes={U} codigo={'type Ver<T> = { [K in keyof T]: T[K] }'} rotulo="máquina" llamadas={[
+  { v: 'Ver<Partial<Usuario>>', entra: 'Partial<Usuario>', dice: '**Todo opcional.** Para cambios y filtros.' },
+  { v: 'Ver<Required<Usuario>>', entra: 'Required<Usuario>', dice: '**Todo obligatorio.** Para después de poner los valores por defecto.' },
+  { v: 'Ver<Readonly<Usuario>>', entra: 'Readonly<Usuario>', dice: '**Todo de solo lectura.** Solo el primer nivel.' },
+  { v: "Ver<Pick<Usuario, 'nombre'>>", entra: "Pick<Usuario, 'nombre'>", dice: '**Solo lo que nombras.**' },
+  { v: "Ver<Omit<Usuario, 'id'>>", entra: "Omit<Usuario, 'id'>", dice: '**Todo menos lo que nombras.**' },
+]} />
+
+## La idea
+
+Son **tipos de utilidad**: genéricos que vienen con TypeScript. Le das un tipo y te devuelven otro.
+
+| | Hace |
+|---|---|
+| `Partial<T>` | Todo opcional |
+| `Required<T>` | Quita los `?` |
+| `Readonly<T>` | Todo `readonly` |
+| `Pick<T, 'a' \| 'b'>` | Solo esas propiedades |
+| `Omit<T, 'a' \| 'b'>` | Todas menos esas |
+
+Se combinan: `Partial<Omit<Usuario, 'id'>>` es «algunos cambios, y nunca el `id`».
+
+### Trampas
+
+- **Solo llegan al primer nivel.** En `Partial<Pedido>`, lo de dentro de `cliente` sigue siendo obligatorio.
+- **`Omit` no comprueba la clave.** `Omit<Usuario, 'correoo'>` compila y no quita nada. `Pick` sí avisa.
+- **`Omit` con una unión la aplasta.** Se queda solo con las propiedades comunes. La sección 12 enseña a evitarlo.
+- **Solo es el tipo.** `Pick` no borra nada del objeto. Si mandas un `Usuario` como `Publico`, la clave viaja igual.
+
+### No abuses
+
+`Pick<Omit<Partial<Usuario>, 'a'>, 'b'>` no se entiende. Si te sale una cadena así, ponle un nombre a cada paso, o escribe la interfaz.
+
+## El código
+
+`publicar` elige las propiedades **de verdad**, no solo en el tipo. Cambia su cuerpo por `return u` (y recibe `u: Usuario`): compila, y enseña la clave.
+
+<Editor archivo="usuarios.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="Hay una errata en la clave. ¿Compila?" opciones={['Sí', 'No: `correoo` no existe']} correcta={0} codigo={`interface Usuario { id: number; correo: string }\n\ntype SinCorreo = Omit<Usuario, 'correoo'>;\nconst u: SinCorreo = { id: 1, correo: 'ana@correo.es' };`}>
+  <p><code>Omit</code> acepta cualquier texto, y no quitó nada. Es una decisión antigua que ya no se puede cambiar.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2344]} codigo={`interface Usuario { id: number; correo: string }\n\ntype Contacto = Pick<Usuario, 'correoo'>;`}>
+  <p>«<code>"correoo"</code> no cumple <code>keyof Usuario</code>». <code>Pick</code> sí lo comprueba. Cuando puedas elegir entre los dos, es más seguro.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Una sola interfaz, y las demás salen de ella:
+
+```ts
+interface Usuario { id: number; nombre: string; correo: string }
+
+type UsuarioNuevo = Omit<Usuario, 'id'>;
+type CambiosUsuario = Partial<UsuarioNuevo>;
+```
+
+<Resumen>
+
+## En resumen
+
+- `Partial`, `Required` y `Readonly` cambian todas las propiedades.
+- `Pick` elige y `Omit` quita.
+- Solo tocan el primer nivel.
+- `Omit` no avisa si te equivocas de nombre.
+
+<Esquema slot="dibujo" pares={[['`Partial`', 'Todo con `?`'], ['`Pick`', 'Solo esas'], ['`Omit`', 'Menos esas']]} />
+
+</Resumen>

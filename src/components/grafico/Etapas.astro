@@ -27,7 +27,7 @@ const vistas = preguntas
   : await (async () => { const r = await revisa(codigo!, { donde: 'Etapas' }); return pasos!.map((p) => ({ tipo: orden(tipoDe(r, 'dato', p.vez).tipo), linea: p.linea, dice: p.dice, rotulo: '', html: '' })); })();
 ---
 <div class:list={['panel', 'et', { modo: preguntas }]} data-etapas={JSON.stringify(vistas.map((x) => ({ v: v(x.tipo), tipo: x.tipo, linea: 'linea' in x ? x.linea : 0, dice: enLinea(x.dice), html: x.html })))} data-solo={solo || undefined}>
-  {titulo && <div class="cab"><b>{titulo}</b>{pasos && <span data-cual></span>}</div>}
+  {titulo && <div class="cab"><b set:html={enLinea(titulo)} />{pasos && <span data-cual></span>}</div>}
   {preguntas && <div class="seg" role="group" aria-label="Elige una pregunta">{vistas.map((x, i) => <button type="button" aria-pressed={i === 0 ? 'true' : 'false'}>{x.rotulo}</button>)}</div>}
   <div class="dib"><canvas aria-hidden="true"></canvas></div>
   <p class="queda" aria-live="polite"><span>dato:</span> <b data-tipo>{vistas[0].tipo}</b></p>

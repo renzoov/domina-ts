@@ -1,0 +1,155 @@
+---
+minutos: 8
+cabecera: 'Decoradores antiguos: los de Angular y NestJS'
+pregunta: 'Abres un proyecto de NestJS y está lleno de `@`. ¿Son los de la lección anterior?'
+resumen: Cómo reconocer los decoradores antiguos de TypeScript, qué cambia respecto a los estándar y qué opciones necesitan.
+ejercicios:
+  - id: reconocer
+    tipo: opciones
+    enunciado: '¿Qué pista dice que son decoradores antiguos?'
+    opciones: ['Hay un `@` en un parámetro del constructor', 'Hay un `@` en un método', 'El decorador recibe un dato: `@Ruta(''/'')`']
+    correcta: 0
+    bien: 'El estándar no permite decorar parámetros.'
+    mal: 'Eso lo hacen los dos.'
+  - id: recibe
+    tipo: opciones
+    enunciado: 'Un decorador **antiguo** de método, ¿qué recibe?'
+    opciones: ['El método y un contexto', 'El objeto, el nombre y una descripción', 'Nada']
+    correcta: 1
+    bien: 'Tres cosas, y se cambia la descripción por dentro.'
+    mal: 'Eso es lo del estándar.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Con decoradores antiguos, completa `Ruta`: apunta el camino en la lista `rutas` junto al nombre de la clase.'
+    opcionesTs: { experimentalDecorators: true }
+    inicio: |-
+      const rutas: string[] = [];
+
+      function Ruta(camino: string) {
+        return (clase: Function) => {
+        };
+      }
+
+      @Ruta('/usuarios')
+      class Usuarios {}
+    solucion: |-
+      const rutas: string[] = [];
+
+      function Ruta(camino: string) {
+        return (clase: Function) => {
+          rutas.push(camino + ' → ' + clase.name);
+        };
+      }
+
+      @Ruta('/usuarios')
+      class Usuarios {}
+    prueba: 'console.log(rutas[0]);'
+    salida: '/usuarios → Usuarios'
+    pistas:
+      - 'El nombre de una clase es `clase.name`.'
+      - '`rutas.push(camino + '' → '' + clase.name)`'
+    bien: 'Así funcionan por dentro los controladores de NestJS: apuntan cosas para leerlas después.'
+    mal: 'Tiene que quedar `/usuarios → Usuarios`.'
+---
+
+export const NEST = `function Controlador(camino: string) {
+  return (clase: Function) => { console.log('Clase', clase.name, 'en', camino); };
+}
+function Get(camino: string) {
+  return (objeto: object, nombre: string, _: PropertyDescriptor) => { console.log('GET', camino, '→', nombre); };
+}
+
+@Controlador('/libros')
+class Libros {
+  @Get('/')
+  todos() { return ['Rayuela']; }
+
+  @Get('/:id')
+  uno() { return 'Rayuela'; }
+}`;
+export const PARAM = `function Inyecta(objeto: object, nombre: string | undefined, puesto: number) {}
+
+class Libros {
+  constructor(@Inyecta base: string) {}
+}`;
+
+## Míralo
+
+Esto es, en pequeño, un controlador de NestJS:
+
+<Prueba titulo="Los mismos `@`, otras reglas" corre opciones={[
+  { v: 'Con la opción', codigo: NEST, opciones: { experimentalDecorators: true }, dice: 'Se ejecuta al crear la clase, y **apunta** qué método responde a cada dirección. Nadie ha llamado todavía a ningún método.' },
+  { v: 'Sin la opción', codigo: NEST, espera: [1241, 1241], dice: 'Sin `experimentalDecorators` se usan las reglas del estándar, y estos decoradores esperan otra cosa.' },
+]} />
+
+## Pruébalo
+
+<Prueba titulo="Un `@` en un parámetro" opciones={[
+  { v: 'Antiguos', codigo: PARAM, opciones: { experimentalDecorators: true }, dice: 'Se permite. Angular y NestJS lo usan para saber qué darle a cada constructor.' },
+  { v: 'Estándar', codigo: PARAM, espera: [1206], dice: '«Los decoradores no valen aquí». El estándar no los tiene.' },
+]} />
+
+## La idea
+
+En 2015, TypeScript añadió decoradores por su cuenta, a petición del equipo de Angular. La propuesta de JavaScript aún no estaba madura, y acabó siendo distinta. Hoy conviven los dos.
+
+| | Antiguos | Estándar |
+|---|---|---|
+| Opción | `experimentalDecorators` | Ninguna |
+| Reciben | Objeto, nombre, descripción | La pieza y un contexto |
+| ¿En parámetros? | Sí | No |
+| Los usan | Angular, NestJS, TypeORM | Librerías nuevas |
+
+### La segunda opción: `emitDecoratorMetadata`
+
+Guarda en el JavaScript el tipo de cada parámetro decorado, para leerlo al ejecutar. Es la excepción a «los tipos se borran», y así sabe NestJS qué objeto crear para cada constructor.
+
+Por eso estos proyectos necesitan que alguien **compile** de verdad. Una herramienta que solo borre los tipos no puede generar esa información.
+
+### ¿Qué hago yo?
+
+- Si tu framework los pide, **úsalos** y deja las opciones como vengan. No mezcles.
+- Si escribes algo nuevo sin framework, los estándar.
+- No enciendas `experimentalDecorators` «por si acaso»: cambia las reglas de todo el proyecto.
+
+## El código
+
+Un decorador antiguo de método: cambia la descripción por dentro, en vez de devolver una función.
+
+<Editor archivo="antiguo.ts" opciones={{ experimentalDecorators: true }} codigo={"function gritar(objeto: object, nombre: string, descripcion: PropertyDescriptor) {\n  const original = descripcion.value;\n  descripcion.value = function (...datos: unknown[]) {\n    return String(original.apply(this, datos)).toUpperCase();\n  };\n}\n\nclass Saludo {\n  @gritar\n  hola(nombre: string) { return 'Hola, ' + nombre; }\n}\n\nconsole.log(new Saludo().hola('Ana'));"} />
+
+## ¿Por qué no compila?
+
+Un decorador de los antiguos, en un proyecto con las reglas nuevas:
+
+<Codigo espera={[1241]} codigo={`function gritar(objeto: object, nombre: string, descripcion: PropertyDescriptor) {}\n\nclass Saludo {\n  @gritar\n  hola() { return 'Hola'; }\n}`}>
+  <p>El estándar manda dos datos y este espera tres. Si copiaste el ejemplo de un tutorial de Angular o Nest, o enciendes la opción, o buscas la versión estándar.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+No son los mismos, aunque se escriban igual. Mira el `tsconfig.json`:
+
+```json
+{
+  "compilerOptions": {
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true
+  }
+}
+```
+
+Si ves la primera línea, estás en el sistema antiguo.
+
+<Resumen>
+
+## En resumen
+
+- Hay dos sistemas de decoradores, incompatibles.
+- Angular y NestJS usan el antiguo.
+- `experimentalDecorators` elige cuál se aplica.
+- En los parámetros, solo el antiguo.
+
+<Esquema slot="dibujo" dos={[['Antiguos', 'Objeto, nombre, descripción', 'Angular, NestJS'], ['Estándar', 'Pieza y contexto', 'JavaScript']]} />
+
+</Resumen>

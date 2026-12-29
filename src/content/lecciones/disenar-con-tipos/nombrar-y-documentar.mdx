@@ -1,0 +1,173 @@
+---
+minutos: 8
+cabecera: 'Nombrar y documentar: TSDoc'
+pregunta: '`duracion: number`. ¿Segundos, minutos o días?'
+resumen: Cómo elegir nombres para tus tipos y escribir comentarios TSDoc que aparecen en el editor sin repetir lo que ya dice el tipo.
+ejercicios:
+  - id: sobra
+    tipo: opciones
+    enunciado: '¿Cuál de estos comentarios aporta algo?'
+    opciones: ['`/** El nombre del usuario. */ nombre: string`', '`/** En milisegundos. */ espera: number`', '`/** Es un number. */ total: number`']
+    correcta: 1
+    bien: 'El tipo no podía decirlo.'
+    mal: 'Dos repiten lo que ya se lee.'
+  - id: nombre
+    tipo: opciones
+    enunciado: 'Un tipo para los datos con los que se crea un usuario. ¿Qué nombre dice más?'
+    opciones: ['`IUsuario2`', '`DatosType`', '`UsuarioNuevo`']
+    correcta: 2
+    bien: 'Dice qué es, no que es un tipo.'
+    mal: '¿Cuál se entiende sin abrir el archivo?'
+  - id: compila
+    tipo: compila
+    enunciado: 'La documentación dice que `tipo` es uno de tres, pero el tipo no lo comprueba. Pásalo al tipo, con el nombre `TipoAviso`.'
+    inicio: |-
+      /** Muestra un aviso. `tipo` puede ser 'info', 'ok' o 'error'. */
+      function avisar(texto: string, tipo: TipoAviso): string {
+        return '[' + tipo + '] ' + texto;
+      }
+
+      // @ts-expect-error: no existe ese tipo
+      avisar('Hola', 'errror');
+    solucion: |-
+      type TipoAviso = 'info' | 'ok' | 'error';
+
+      /** Muestra un aviso. */
+      function avisar(texto: string, tipo: TipoAviso): string {
+        return '[' + tipo + '] ' + texto;
+      }
+
+      // @ts-expect-error: no existe ese tipo
+      avisar('Hola', 'errror');
+    prueba: "console.log(avisar('Guardado', 'ok'));"
+    salida: '[ok] Guardado'
+    pistas:
+      - 'Falta declarar `TipoAviso`.'
+      - 'Una unión con los tres textos.'
+    bien: 'Un comentario se queda viejo. Un tipo, no.'
+    mal: 'Declara `type TipoAviso = …`.'
+---
+
+export const EDITOR = `/**
+ * Repite una tarea hasta que salga bien.
+ *
+ * @param tarea - Se llama con el número de intento, desde 1.
+ * @param opciones - Cuántas veces y cada cuánto.
+ * @returns Lo que devuelva el primer intento bueno.
+ * @throws El último error, si fallan todos.
+ *
+ * @example
+ * repetir((n) => leer(n), { veces: 3 });
+ */
+function repetir<T>(tarea: (intento: number) => T, opciones: Opciones): T {
+  for (let n = 1; ; n++) {
+    try { return tarea(n); } catch (error) { if (n >= opciones.veces) throw error; }
+  }
+}
+
+interface Opciones {
+  /** Contando el primero. Mínimo 1. */
+  veces: number;
+}
+
+/** @deprecated Usa {@link repetir}. */
+const reintentar = repetir;
+
+const dato = repetir((n) => {
+  if (n < 3) throw new Error('Todavía no');
+  return 'Al intento ' + n;
+}, { veces: 5 });
+
+console.log(dato);`;
+
+## Míralo
+
+Las dos compilan. ¿Cuál puedes usar sin abrir el archivo?
+
+<Prueba titulo="La misma función" mira="espera" opciones={[
+  { v: 'Sin contexto', codigo: "function hacer(d: number, f: boolean): void {}\n\nconst espera = 5;\nhacer(espera, true);", dice: '¿Cinco qué? ¿`true` a qué? El tipo está, y no ayuda.' },
+  { v: 'Con nombres', codigo: "interface Opciones {\n  /** En segundos. */\n  duracion: number;\n  conSonido: boolean;\n}\nfunction mostrarAviso(opciones: Opciones): void {}\n\nconst espera = 5;\nmostrarAviso({ duracion: espera, conSonido: true });", dice: 'Un nombre, una unidad y una propiedad por dato. No hace falta más.' },
+]} />
+
+## Pruébalo
+
+<Recorre titulo="Un comentario que se ve en el editor" codigo={EDITOR} pasos={[
+  { l: 1, dice: 'Empieza con `/**`, **dos** asteriscos. Con uno, el editor lo ignora.' },
+  { l: 2, dice: 'La primera frase es la que más se lee: qué hace.' },
+  { l: 4, dice: '`@param`: solo lo que el tipo no dice. Aquí, que empieza en 1.' },
+  { l: 7, dice: '`@throws`: el único sitio donde contarlo, porque ningún tipo lo dice.' },
+  { l: 9, dice: '`@example`: lo que mira casi todo el mundo.' },
+  { l: 19, dice: 'Las propiedades también tienen su comentario.' },
+  { l: 23, dice: '`@deprecated`: el editor **tacha** el nombre allí donde se use.' },
+]} />
+
+## La idea
+
+### Nombres
+
+- **Lo que es**, sin decir que es un tipo: `Usuario`, y no `IUsuario`, `UsuarioType` ni `TUsuario`.
+- **En singular**: `Pedido`, y `Pedido[]` para varios.
+- **Una variante, su diferencia**: `UsuarioNuevo`, `UsuarioPublico`.
+- **La misma palabra en todas partes.** Si es `cliente`, que no sea `comprador` en otro archivo.
+- **Los huecos**, una letra si es evidente. Si hay tres, con nombre: `<Entrada, Salida>`.
+
+### TSDoc
+
+**TSDoc** es la forma acordada de escribir comentarios para TypeScript. Se ven al pasar el cursor, y con ellos se generan páginas de documentación.
+
+| Etiqueta | Para |
+|---|---|
+| `@param nombre - texto` | Un parámetro |
+| `@returns` | Lo que devuelve |
+| `@throws` | Lo que puede lanzar |
+| `@example` | Un ejemplo |
+| `@deprecated` | Que se deje de usar, y qué usar |
+| `{@link otro}` | Un enlace a otro nombre |
+
+**No escribas los tipos en el comentario.** En JavaScript se hacía, con `@param {string}`. Aquí ya están al lado, y comprobados.
+
+### Qué contar
+
+Lo que el tipo **no** puede decir: unidades, límites, por qué es así, qué pasa en los casos raros. Si un comentario repite el nombre, bórralo.
+
+Y si algo de lo que escribes se puede pasar al tipo, pásalo. «Puede ser `a` o `b`» es una unión. «No lo modifiques» es `readonly`.
+
+## El código
+
+Pasa el cursor por `repetir` y mira su tipo. En tu editor verás también el comentario.
+
+<Editor archivo="repetir.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+Al revés: esto **sí** compila, y la documentación miente.
+
+<Codigo codigo={`/**\n * @param espera - En segundos.\n * @returns El nombre del usuario.\n */\nfunction cargar(id: number): string[] {\n  return ['Ana', 'nivel ' + id];\n}`}>
+  <p>Ni existe <code>espera</code>, ni devuelve un nombre. El compilador no lee los comentarios. Por eso, cuanto más esté en el tipo y menos en el texto, mejor.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+El tipo no puede saberlo. El nombre y el comentario, sí:
+
+```ts
+interface Video {
+  /** En segundos. */
+  duracion: number;
+}
+```
+
+O con una marca, `Segundos`, si se mezclan a menudo.
+
+<Resumen>
+
+## En resumen
+
+- El nombre dice qué es, sin prefijos.
+- `/** … */` se ve en el editor.
+- Comenta lo que el tipo no puede decir.
+- Lo que quepa en el tipo, al tipo.
+
+<Esquema slot="dibujo" pares={[['El nombre', 'Qué es'], ['El tipo', 'Qué admite'], ['El comentario', 'Por qué, y en qué unidad']]} />
+
+</Resumen>

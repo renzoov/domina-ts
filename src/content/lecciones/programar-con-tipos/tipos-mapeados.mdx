@@ -1,0 +1,169 @@
+---
+minutos: 10
+cabecera: 'Tipos mapeados: un bucle de propiedades'
+pregunta: '`Partial` pone un `?` en todas las propiedades. ¿Cómo está hecho por dentro?'
+resumen: Qué es un tipo mapeado en TypeScript, cómo se lee y cómo crear los tuyos a partir de otro tipo o de una unión.
+ejercicios:
+  - id: leer
+    tipo: opciones
+    enunciado: '¿Qué hace `{ [K in keyof T]: boolean }`?'
+    opciones: ['Las mismas claves que `T`, todas con `boolean`', 'Un objeto con una clave `K`', 'Convierte `T` en `boolean`']
+    correcta: 0
+    bien: 'Recorre las claves y pone lo mismo en todas.'
+    mal: '`in` recorre, como en un bucle.'
+  - id: anulable
+    tipo: tipos
+    enunciado: 'Escribe `Anulable<T>`: las mismas propiedades, y cada una puede ser también `null`.'
+    inicio: 'type Anulable<T> = T;'
+    solucion: 'type Anulable<T> = { [K in keyof T]: T[K] | null };'
+    pruebas:
+      - { si: 'Anulable<{ x: number }>', da: '{ x: number | null }' }
+      - { si: "Anulable<{ a: string; b: Date }>['b']", da: 'Date | null' }
+    pistas:
+      - 'Recorre las claves: `[K in keyof T]`.'
+      - 'Lo que había en cada una es `T[K]`. Añádele `| null`.'
+    bien: 'Un tipo de utilidad hecho por ti.'
+    mal: 'La forma es `{ [K in keyof T]: … }`.'
+  - id: miparcial
+    tipo: tipos
+    enunciado: 'Escribe tu propio `Pick`. No vale usar el que ya existe.'
+    inicio: 'type MiPick<T, K extends keyof T> = T;'
+    solucion: 'type MiPick<T, K extends keyof T> = { [P in K]: T[P] };'
+    veto: '\bPick\b|\bOmit\b|\bany\b'
+    pruebas:
+      - { si: "MiPick<{ a: 1; b: 2; c: 3 }, 'a' | 'c'>", da: '{ a: 1; c: 3 }' }
+      - { si: "MiPick<{ a: 1; b?: 2 }, 'b'>", da: '{ b?: 2 }' }
+    pistas:
+      - 'No recorras todas las claves: solo las de `K`.'
+      - '`[P in K]: T[P]`'
+    bien: 'Es, letra por letra, el que trae TypeScript.'
+    mal: '¿Qué claves tienes que recorrer?'
+---
+
+export const EDITOR = `interface Formulario {
+  nombre: string;
+  edad: number;
+  correo: string;
+}
+
+type Errores<T> = { [K in keyof T]?: string };
+type Reglas<T> = { [K in keyof T]: (valor: T[K]) => string | undefined };
+
+const reglas: Reglas<Formulario> = {
+  nombre: (n) => (n === '' ? 'Falta el nombre' : undefined),
+  edad: (n) => (n < 18 ? 'Tienes que ser mayor de edad' : undefined),
+  correo: (c) => (c.includes('@') ? undefined : 'Falta la @'),
+};
+
+function revisar(datos: Formulario): Errores<Formulario> {
+  return {
+    nombre: reglas.nombre(datos.nombre),
+    edad: reglas.edad(datos.edad),
+    correo: reglas.correo(datos.correo),
+  };
+}
+
+console.log(revisar({ nombre: 'Ana', edad: 15, correo: 'ana' }));`;
+
+## Míralo
+
+El formulario creció. Los errores, no:
+
+<Codigo espera={[2339]} codigo={`interface Formulario { nombre: string; edad: number; correo: string }\ninterface Errores { nombre?: string; edad?: string }\n\nfunction ver(errores: Errores) {\n  return errores.correo;\n}`}>
+  <p>Los nombres son los mismos en los dos sitios. Lo único que cambia es <strong>qué hay en cada uno</strong>. Eso se puede calcular.</p>
+</Codigo>
+
+## Pruébalo
+
+<Tubo titulo="Un bucle sobre las propiedades" tipos antes={"interface Punto { x: number; y: number }\ntype Copia<T> = { [K in keyof T]: T[K] };\ntype Textos<T> = { [K in keyof T]: string };\ntype Preguntas<T> = { [K in keyof T]: (x: T[K]) => boolean };"} codigo={'type Nada = never'} rotulo="[K in keyof T]" llamadas={[
+  { v: 'Copia<Punto>', entra: '{ x: number; y: number }', hueco: 'Punto', dice: '`T[K]`: lo que hubiera. Sale igual.' },
+  { v: 'Textos<Punto>', entra: '{ x: number; y: number }', hueco: 'Punto', dice: 'Las mismas claves, y un texto en cada una.' },
+  { v: 'Preguntas<Punto>', entra: '{ x: number; y: number }', hueco: 'Punto', dice: 'Una función por propiedad, que recibe lo que había en ella.' },
+]} />
+
+## La idea
+
+Un **tipo mapeado** recorre una lista de claves y crea una propiedad por cada una. Es el `map` de las listas, para objetos y en los tipos.
+
+```ts
+type Textos<T> = { [K in keyof T]: string };
+```
+
+Se lee: «por cada clave `K` de `T`, una propiedad `K` de tipo `string`».
+
+### Las tres piezas
+
+| Pieza | Qué es |
+|---|---|
+| `K` | La clave de esta vuelta |
+| `in keyof T` | De dónde salen las claves |
+| `T[K]` | Lo que había en esa clave |
+
+### No tiene que ser `keyof`
+
+Después de `in` cabe cualquier unión de claves:
+
+```ts
+type Dias = { [D in 'lunes' | 'martes']: number };
+```
+
+¿Te suena? Es `Record<'lunes' | 'martes', number>`. Así está hecho.
+
+### `Partial`, por dentro
+
+Es una línea:
+
+```ts
+type MiPartial<T> = { [K in keyof T]?: T[K] };
+```
+
+Recorre, copia y añade un `?`. No hay magia en los tipos de utilidad.
+
+### Solo con `type`
+
+Una `interface` no puede tener un tipo mapeado. Hay que usar `type`.
+
+## El código
+
+Añade `telefono: string` a `Formulario`. ¿Quién te lo pide y quién se entera solo?
+
+<Editor archivo="formulario.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="`T` tenía una propiedad opcional. ¿Compila?" opciones={['Sí: el `?` se conserva', 'No: falta `b`']} correcta={0} codigo={`type Textos<T> = { [K in keyof T]: string };\n\nconst x: Textos<{ a: number; b?: number }> = { a: 'uno' };`}>
+  <p>Al recorrer con <code>keyof T</code>, los <code>?</code> y los <code>readonly</code> se copian. La próxima lección enseña a quitarlos.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2536]} codigo={`type Copia<T, Claves extends string> = {\n  [K in Claves]: T[K];\n};`}>
+  <p>«<code>K</code> no sirve para entrar en <code>T</code>». <code>Claves</code> puede ser cualquier texto. Pide que sean de <code>T</code>: <code>Claves extends keyof T</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+```ts
+interface Formulario { nombre: string; edad: number; correo: string }
+
+type Errores = { [K in keyof Formulario]?: string };
+
+function ver(errores: Errores) {
+  return errores.correo;
+}
+```
+
+Recorre las claves y pone un `?`: es lo que hace `Partial`, con `string` en cada propiedad.
+
+<Resumen>
+
+## En resumen
+
+- `[K in Claves]` crea una propiedad por clave.
+- `T[K]` es lo que había en ella.
+- `Partial`, `Pick` y `Record` están hechos así.
+- Los `?` y `readonly` se conservan.
+
+<Esquema slot="dibujo" camino={['`keyof T`', '`K in …`', '`T[K]`', 'Tipo nuevo']} />
+
+</Resumen>

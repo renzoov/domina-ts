@@ -1,0 +1,123 @@
+---
+minutos: 16
+cabecera: 'Reto: uniones y estrechamiento'
+pregunta: 'Llegan notificaciones de cuatro tipos y algunas vienen rotas. ¿Las lees todas sin que nada se caiga?'
+resumen: Reto de la sección 5. Uniones discriminadas, exhaustividad, guardas y null en un lector de notificaciones.
+ejercicios:
+  - { id: comun, tipo: opciones, enunciado: 'Con un `string | number`, ¿qué puedes hacer sin comprobar?', opciones: ['Lo que valga para los dos', 'Lo que valga para alguno', 'Nada'], correcta: 0, bien: 'Lo común a todas las opciones.', mal: 'Tiene que funcionar toque lo que toque.' }
+  - { id: cero, tipo: opciones, enunciado: '`const n: number | undefined`. ¿Qué pregunta conserva el `0`?', opciones: ['`if (n)`', '`if (n !== undefined)`', '`if (!!n)`'], correcta: 1, bien: 'Las otras dos lo tratan como si faltara.', mal: '`0` cuenta como falso.' }
+  - { id: nada, tipo: opciones, enunciado: 'Has tratado todos los casos de una unión. ¿Qué queda?', opciones: ['`undefined`', '`unknown`', '`never`'], correcta: 2, bien: 'Y se aprovecha para no olvidar ninguno.', mal: 'No queda ningún valor.' }
+  - { id: closure, tipo: opciones, enunciado: 'Compruebas `u.nombre` y lo usas en un `setTimeout`. ¿Se conserva?', opciones: ['Sí', 'No'], correcta: 1, bien: 'Una propiedad puede cambiar mientras tanto. Guárdala en una `const`.', mal: '¿Puede alguien cambiarla antes de que pase el tiempo?' }
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Baja por la función y di qué queda en cada punto.'
+    codigo: |-
+      type Aviso = { tipo: 'texto'; cuerpo: string } | { tipo: 'foto'; url: string | null };
+
+      function leer(a: Aviso) {
+        if (a.tipo === 'texto') return a.cuerpo;
+        const url = a.url;
+        if (!url) return 'Sin foto';
+        return url;
+      }
+    preguntas:
+      - { nombre: a, vez: 4, opciones: ['Aviso', "{ tipo: 'texto'; cuerpo: string; }", "{ tipo: 'foto'; url: string | null; }"] }
+      - { nombre: url, vez: 2, opciones: ['string', 'string | null', 'null'] }
+      - { nombre: url, vez: 5, opciones: ['string', 'string | null', 'never'] }
+    bien: 'Cada `return` deja menos dudas.'
+    mal: 'Fíjate en qué casos ya han salido de la función.'
+  - id: avisos
+    tipo: compila
+    enunciado: 'Completa el lector. `esAviso` tiene que ser una guarda, faltan dos casos en `leer`, y `leerTodos` descarta lo que no sea un aviso.'
+    inicio: |-
+      type Aviso =
+        | { tipo: 'mensaje'; de: string; texto: string }
+        | { tipo: 'megusta'; de: string; veces: number }
+        | { tipo: 'sistema'; codigo: number | null };
+
+      const tipos = ['mensaje', 'megusta', 'sistema'];
+
+      function nunca(x: never): never {
+        throw new Error('Aviso sin tratar: ' + JSON.stringify(x));
+      }
+
+      function esAviso(x: unknown): boolean {
+        return typeof x === 'object' && x !== null && 'tipo' in x && tipos.includes(String(x.tipo));
+      }
+
+      function leer(a: Aviso): string {
+        switch (a.tipo) {
+          case 'mensaje': return `${a.de}: ${a.texto}`;
+          default: return nunca(a);
+        }
+      }
+
+      function leerTodos(datos: unknown[]) {
+        return datos.filter(esAviso).map(leer);
+      }
+    solucion: |-
+      type Aviso =
+        | { tipo: 'mensaje'; de: string; texto: string }
+        | { tipo: 'megusta'; de: string; veces: number }
+        | { tipo: 'sistema'; codigo: number | null };
+
+      const tipos = ['mensaje', 'megusta', 'sistema'];
+
+      function nunca(x: never): never {
+        throw new Error('Aviso sin tratar: ' + JSON.stringify(x));
+      }
+
+      function esAviso(x: unknown): x is Aviso {
+        return typeof x === 'object' && x !== null && 'tipo' in x && tipos.includes(String(x.tipo));
+      }
+
+      function leer(a: Aviso): string {
+        switch (a.tipo) {
+          case 'mensaje': return `${a.de}: ${a.texto}`;
+          case 'megusta': return `A ${a.de} le gusta (${a.veces})`;
+          case 'sistema': return `Código ${a.codigo ?? 'desconocido'}`;
+          default: return nunca(a);
+        }
+      }
+
+      function leerTodos(datos: unknown[]) {
+        return datos.filter(esAviso).map(leer);
+      }
+    prueba: |-
+      console.log(leerTodos([
+        { tipo: 'mensaje', de: 'Ana', texto: 'Hola' },
+        null,
+        { tipo: 'megusta', de: 'Luis', veces: 0 },
+        { tipo: 'sistema', codigo: 0 },
+        { tipo: 'otro' },
+        { tipo: 'sistema', codigo: null },
+      ]).join('\n'));
+    salida: "Ana: Hola\nA Luis le gusta (0)\nCódigo 0\nCódigo desconocido"
+    pistas:
+      - 'El retorno de `esAviso` es `x is Aviso`.'
+      - 'El me gusta se escribe: `A Luis le gusta (0)`.'
+      - 'El de sistema: `Código 0`, y si es `null`, `Código desconocido`. Cuidado con el cero.'
+    bien: 'Uniones, guardas, `never` y un cero bien tratado. Es la mitad de TypeScript.'
+    mal: 'Tres cosas: la guarda y los dos casos. Mira bien cómo se escribe cada uno.'
+---
+
+## Cómo va este Reto
+
+Repaso, una función para recorrer rama a rama y un lector de notificaciones a medias. Entre los datos hay un `null`, un tipo que no existe y un cero con muy mala idea.
+
+## Lo que ya sabes
+
+- Qué se puede hacer con una unión, y qué hay que preguntar.
+- Tratar `null` y `undefined` sin confundirlos con `0`.
+- Modelar estados con una etiqueta.
+- Pedirle al compilador que encuentre lo que falta.
+
+<Resumen>
+
+## Lo que viene
+
+La sección 6 presenta los tipos que no se parecen a ninguno: `any`, `unknown`, `never`, y las formas de llevar la contraria al compilador.
+
+<Esquema slot="dibujo" camino={['`unknown`', '`Aviso`', "`'megusta'`", '`string`']} />
+
+</Resumen>

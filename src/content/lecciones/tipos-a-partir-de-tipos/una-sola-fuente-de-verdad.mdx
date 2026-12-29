@@ -1,0 +1,177 @@
+---
+minutos: 8
+cabecera: 'Una sola fuente de verdad'
+pregunta: 'Añades una moneda y hay que tocar cinco archivos. ¿Cuál se te olvidará?'
+resumen: Cómo organizar tipos y valores para que cada dato se escriba una vez y lo demás se derive de él.
+ejercicios:
+  - id: manda
+    tipo: opciones
+    enunciado: 'Los idiomas se eligen en un menú **y** se comprueban como tipo. ¿Qué escribes primero?'
+    opciones: ['El tipo: `type Idioma = ''es'' | ''en''`', 'La lista: `[''es'', ''en''] as const`', 'Los dos, con cuidado']
+    correcta: 1
+    bien: 'De la lista sale el tipo. Al revés no se puede.'
+    mal: 'Uno se borra al compilar, y el menú lo necesita.'
+  - id: tipos
+    tipo: tipos
+    enunciado: 'Todo sale de `rutas`: el nombre, la dirección y el título.'
+    inicio: |-
+      const rutas = {
+        inicio: { url: '/', titulo: 'Inicio' },
+        ayuda: { url: '/ayuda', titulo: 'Ayuda' },
+      } as const;
+      type Nombre = string;
+      type Url = string;
+    solucion: |-
+      const rutas = {
+        inicio: { url: '/', titulo: 'Inicio' },
+        ayuda: { url: '/ayuda', titulo: 'Ayuda' },
+      } as const;
+      type Nombre = keyof typeof rutas;
+      type Url = (typeof rutas)[Nombre]['url'];
+    pruebas:
+      - { si: 'Nombre', da: "'inicio' | 'ayuda'" }
+      - { si: 'Url', da: "'/' | '/ayuda'" }
+    pistas:
+      - 'Los nombres son las claves: `keyof typeof rutas`.'
+      - 'Para las direcciones, entra con todas las claves y después en `url`.'
+    bien: 'Un objeto y dos tipos que no se pueden quedar atrás.'
+    mal: '`(typeof rutas)[Nombre]` es una de las entradas. Falta un paso más.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Hay tres listas de lo mismo y ya no coinciden. Déjalo todo saliendo de `monedas`.'
+    inicio: |-
+      const monedas = { EUR: '€', USD: '$', PEN: 'S/' };
+
+      type Moneda = 'EUR' | 'USD';
+      const codigos = ['EUR', 'USD'];
+
+      function formatear(n: number, m: Moneda) { return monedas[m] + ' ' + n; }
+      const enSoles = formatear(5, 'PEN');
+    solucion: |-
+      const monedas = { EUR: '€', USD: '$', PEN: 'S/' };
+
+      type Moneda = keyof typeof monedas;
+      const codigos = Object.keys(monedas);
+
+      function formatear(n: number, m: Moneda) { return monedas[m] + ' ' + n; }
+      const enSoles = formatear(5, 'PEN');
+    prueba: "console.log(enSoles, codigos.join(' '));"
+    salida: 'S/ 5 EUR USD PEN'
+    pistas:
+      - 'El tipo son las claves del objeto.'
+      - 'La lista también: `Object.keys(monedas)`.'
+    bien: 'La próxima moneda será una sola línea.'
+    mal: '`monedas` es la buena. Las otras dos, copias.'
+---
+
+export const ANTES = `type Moneda = 'EUR' | 'USD' | 'PEN';
+
+const simbolos: Record<string, string> = { EUR: '€', USD: '$' };
+const nombres: Record<string, string> = { EUR: 'Euro', USD: 'Dólar', PEN: 'Sol' };
+
+function formatear(cantidad: number, moneda: Moneda) {
+  return simbolos[moneda] + ' ' + cantidad;
+}
+
+console.log(formatear(5, 'PEN'));`;
+export const EDITOR = `const monedas = {
+  EUR: { simbolo: '€', nombre: 'Euro', decimales: 2 },
+  USD: { simbolo: '$', nombre: 'Dólar', decimales: 2 },
+  CLP: { simbolo: '$', nombre: 'Peso chileno', decimales: 0 },
+} as const satisfies Record<string, { simbolo: string; nombre: string; decimales: number }>;
+
+type Moneda = keyof typeof monedas;
+type Simbolo = (typeof monedas)[Moneda]['simbolo'];
+
+const esMoneda = (texto: string): texto is Moneda => Object.hasOwn(monedas, texto);
+
+function formatear(cantidad: number, moneda: Moneda) {
+  const { simbolo, decimales } = monedas[moneda];
+  return simbolo + ' ' + cantidad.toFixed(decimales);
+}
+
+const elegida = 'CLP';
+if (esMoneda(elegida)) console.log(formatear(1500, elegida));
+console.log(Object.values(monedas).map((m) => m.nombre).join(', '));`;
+
+## Míralo
+
+La moneda nueva está en el tipo y en los nombres. En los símbolos, no:
+
+<Prueba titulo="Tres listas de monedas" corre opciones={[
+  { v: 'Separadas', codigo: ANTES, dice: 'Compila, y escribe «undefined 5». El `Record<string, …>` no sabía qué monedas había.' },
+  { v: 'Una sola', codigo: "const monedas = {\n  EUR: { simbolo: '€', nombre: 'Euro' },\n  USD: { simbolo: '$', nombre: 'Dólar' },\n  PEN: { simbolo: 'S/', nombre: 'Sol' },\n};\ntype Moneda = keyof typeof monedas;\n\nfunction formatear(cantidad: number, moneda: Moneda) {\n  return monedas[moneda].simbolo + ' ' + cantidad;\n}\n\nconsole.log(formatear(5, 'PEN'));", dice: 'Una moneda es una línea. No puede tener nombre y no tener símbolo.' },
+]} />
+
+## Pruébalo
+
+<Recorre titulo="Todo sale del mismo sitio" codigo={EDITOR} pasos={[
+  { l: 1, dice: '**La fuente.** Aquí, y solo aquí, se escriben las monedas.' },
+  { l: 5, dice: '`as const` recuerda los valores. `satisfies` comprueba que ninguna esté a medias.' },
+  { l: 7, dice: 'Los códigos, sacados del objeto.' },
+  { l: 10, dice: 'La comprobación para datos de fuera también usa el objeto.' },
+  { l: 19, dice: 'Y la lista para un menú. Cero copias.' },
+]} />
+
+## La idea
+
+Cuando la misma información está en dos sitios, un día dejan de coincidir. La solución no es tener más cuidado: es **escribirla una vez** y sacar lo demás de ahí.
+
+### ¿Cuál es la fuente?
+
+Hazte una pregunta: **¿hace falta al ejecutar?**
+
+| Si… | La fuente es | Lo demás |
+|---|---|---|
+| Hay que recorrerla o mostrarla | Un valor: objeto o lista `as const` | `typeof`, `keyof`, `[number]` |
+| Solo describe una forma | Una interfaz | `Pick`, `Omit`, `Partial` |
+| La define una función | La función | `ReturnType`, `Parameters` |
+| Hay que comprobar datos de fuera | Un esquema (Zod y similares) | El tipo que da el esquema |
+
+La última es de la ruta 3, y es la misma idea llevada más lejos.
+
+### Si no se puede derivar, que se comprueben
+
+A veces hay dos listas de verdad: una es tuya y otra no. Entonces ata una a la otra con `Record<Clave, …>` o `satisfies`. No evitas la copia, pero si dejan de coincidir, no compila.
+
+### El límite
+
+Derivar tiene un precio: para saber qué es `Simbolo` hay que ir a mirar. Dos o tres pasos se siguen bien. Si hacen falta seis, vale más repetir una línea.
+
+## El código
+
+Añade `PEN` con una línea. Quítale `decimales` y mira quién protesta.
+
+<Editor archivo="monedas.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2741]} codigo={`type Moneda = 'EUR' | 'USD' | 'PEN';\n\nconst simbolos: Record<Moneda, string> = {\n  EUR: '€',\n  USD: '$',\n};`}>
+  <p>Aquí hay dos listas, pero atadas. Falta <code>PEN</code>, y se nota al momento. Es la segunda mejor opción.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+El que esté más lejos. Por eso, mejor que solo haya uno:
+
+```ts
+const monedas = {
+  EUR: { simbolo: '€' },
+  PEN: { simbolo: 'S/' },
+} as const;
+
+type Moneda = keyof typeof monedas;
+```
+
+<Resumen>
+
+## En resumen
+
+- Escribe cada dato una sola vez.
+- Si hace falta al ejecutar, la fuente es un valor.
+- Si no se puede derivar, átalo con `Record`.
+- Derivar en exceso también se paga.
+
+<Esquema slot="dibujo" camino={['`monedas`', '`Moneda`', '`formatear`', 'Menú']} />
+
+</Resumen>

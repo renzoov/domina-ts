@@ -1,0 +1,165 @@
+---
+minutos: 9
+cabecera: '`void`, `undefined` y `never`'
+pregunta: 'Tres maneras de decir «aquí no sale nada». ¿Por qué tres?'
+resumen: Qué significa que una función devuelva void, undefined o never y por qué void deja pasar valores en los callbacks.
+ejercicios:
+  - id: cual
+    tipo: opciones
+    enunciado: 'Una función que **siempre** lanza un error. ¿Qué devuelve?'
+    opciones: ['`void`', '`undefined`', '`never`']
+    correcta: 2
+    bien: 'Nunca llega al final: no devuelve ni `undefined`.'
+    mal: '¿Llega a terminar alguna vez?'
+  - id: compilador
+    tipo: compilador
+    enunciado: '¿Qué hay en cada variable?'
+    codigo: |-
+      const saluda = () => console.log('Hola');
+      const falla = () => { throw new Error('No'); };
+      const lista = [1, 2].forEach((n) => n * 2);
+      const r = saluda();
+    preguntas:
+      - { nombre: r, vez: 1, opciones: ['void', 'undefined', 'string'] }
+      - { nombre: lista, vez: 1, opciones: ['number[]', 'void', 'never'] }
+      - { nombre: falla, vez: 1, opciones: ['() => void', '() => never', '() => Error'] }
+    bien: '`forEach` tira los resultados. Si los quieres, `map`.'
+    mal: '¿Termina? Y si termina, ¿alguien debe mirar lo que devuelve?'
+  - id: compila
+    tipo: compila
+    enunciado: '`fallo` siempre lanza, pero su tipo dice `void` y el compilador cree que se puede seguir. Corrige el tipo.'
+    inicio: |-
+      function fallo(mensaje: string): void {
+        throw new Error(mensaje);
+      }
+
+      function edad(texto: string): number {
+        const n = Number(texto);
+        return Number.isNaN(n) ? fallo('No es un número') : n;
+      }
+    solucion: |-
+      function fallo(mensaje: string): never {
+        throw new Error(mensaje);
+      }
+
+      function edad(texto: string): number {
+        const n = Number(texto);
+        return Number.isNaN(n) ? fallo('No es un número') : n;
+      }
+    prueba: "console.log(edad('30'));"
+    salida: '30'
+    pistas:
+      - '`void` no cabe en `number`.'
+      - 'Hay un tipo para lo que no vuelve nunca, y cabe en todos.'
+    bien: '`never` desaparece al unirse: `number | never` es `number`.'
+    mal: 'Cambia solo el retorno de `fallo`.'
+---
+
+export const MIRA = `type Aviso = (texto: string) => void;
+
+const lista: string[] = [];
+const guardar: Aviso = (texto) => lista.push(texto);`;
+export const EDITOR = `type Aviso = (texto: string) => void;
+
+const recibidos: string[] = [];
+const guardar: Aviso = (texto) => recibidos.push(texto);
+const pintar: Aviso = (texto) => { console.log('>', texto); };
+
+function fallo(motivo: string): never {
+  throw new Error(motivo);
+}
+
+function enviar(texto: string, avisos: Aviso[]) {
+  const limpio = texto.trim() || fallo('Mensaje vacío');
+  for (const avisar of avisos) avisar(limpio);
+}
+
+enviar(' Hola ', [guardar, pintar]);
+console.log(recibidos.length);`;
+
+## Míralo
+
+El tipo dice que no devuelve nada. `push` devuelve un número. Y compila:
+
+```ts
+type Aviso = (texto: string) => void;
+
+const lista: string[] = [];
+const guardar: Aviso = (texto) => lista.push(texto);
+```
+
+¿Está mintiendo?
+
+## Pruébalo
+
+<Cabe titulo="¿Qué función cabe en cada tipo?" tipos={[
+  { v: '() => void', dice: '«Lo que devuelvas me da igual». Vale cualquier función.' },
+  { v: '() => undefined', dice: '«Tienes que devolver `undefined`». Es una exigencia.' },
+  { v: '() => never', dice: '«No puedes terminar». Solo vale la que siempre lanza un error o no acaba nunca.' },
+]} valores={['() => {}', '() => undefined', '() => 5', "() => { throw new Error('No'); }"]} />
+
+## La idea
+
+### `void`: no mires el resultado
+
+Es para funciones que se llaman por lo que **hacen**: escribir, guardar, avisar. No promete que devuelva `undefined`. Dice que nadie debe usar lo que salga.
+
+Por eso `lista.push(texto)` vale como `Aviso`. Si no, cosas tan normales como `nombres.forEach((n) => lista.push(n))` darían error.
+
+### Un matiz
+
+La manga ancha es al **asignar** una función a un tipo. Si escribes tú `: void` en la función, sí te impide devolver algo:
+
+<Codigo espera={[2322]} codigo={`function avisar(): void {\n  return 5;\n}`} />
+
+### `undefined`: un valor concreto
+
+Se usa poco como retorno solo. Lo normal es verlo en una unión: `Usuario | undefined`, «lo encontré o no».
+
+### `never`: no se llega
+
+Una función `never` no termina: lanza un error siempre, o da vueltas sin fin. El compilador entiende que lo que hay después no se ejecuta.
+
+`never` cabe en cualquier tipo y desaparece en las uniones. Por eso sirve en medio de una expresión: `precio ?? fallo('Sin precio')`.
+
+| | ¿Termina? | ¿Miro el resultado? |
+|---|---|---|
+| `void` | Sí | No |
+| `undefined` | Sí | Sí, y no hay nada |
+| `never` | No | No hay ocasión |
+
+## El código
+
+Toca `limpio`. Es `string`: la parte de `fallo` no añade nada. Manda un texto vacío y mira el resultado.
+
+<Editor archivo="avisos.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[1345]} codigo={`function guardar(texto: string) {\n  console.log(texto);\n}\n\nif (guardar('hola')) console.log('Guardado');`}>
+  <p>«No se puede preguntar si un <code>void</code> es verdadero». Esperabas un sí o un no, y la función no lo da. O devuelve un <code>boolean</code>, o sobra el <code>if</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+No miente. `void` no describe lo que sale de la función, sino lo que **harás tú** con ello: nada. `push` puede devolver su número; nadie lo mirará.
+
+```ts
+type Aviso = (texto: string) => void;
+
+const largo: Aviso = (texto) => texto.length; // sale un número…
+largo('hola');                                // …y nadie lo mira
+```
+
+<Resumen>
+
+## En resumen
+
+- `void`: el resultado no importa.
+- `undefined`: el resultado es `undefined`.
+- `never`: no hay resultado, no termina.
+- Un callback `void` acepta funciones que devuelven algo.
+
+<Esquema slot="dibujo" pares={[['`void`', 'No lo mires'], ['`undefined`', 'Vale `undefined`'], ['`never`', 'No vuelve']]} />
+
+</Resumen>

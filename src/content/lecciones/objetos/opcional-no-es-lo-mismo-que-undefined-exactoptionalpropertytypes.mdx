@@ -1,0 +1,164 @@
+---
+minutos: 10
+cabecera: 'Opcional no es lo mismo que `undefined`'
+pregunta: 'Una casilla vacía y una casilla que no existe. ¿Son iguales?'
+resumen: Diferencia entre una propiedad opcional y una que vale undefined, y qué hace exactOptionalPropertyTypes.
+ejercicios:
+  - id: falta
+    tipo: opciones
+    enunciado: '¿Cuál de estos objetos cabe en `{ a: string | undefined }`?'
+    opciones: ['`{}`', '`{ a: undefined }`', 'Los dos']
+    correcta: 1
+    bien: 'Sin `?`, la propiedad tiene que estar, aunque valga `undefined`.'
+    mal: 'No lleva `?`: ¿puede faltar?'
+  - id: detective
+    tipo: detective
+    enunciado: 'El usuario se queda sin nombre y nadie avisa. ¿Qué línea lo borra?'
+    codigo: |-
+      const base = { nombre: 'Ana', tema: 'claro' };
+      const cambios: { nombre?: string } = { nombre: undefined };
+      const final = { ...base, ...cambios };
+      console.log(final.nombre);
+    linea: 2
+    salida: undefined
+    bien: 'La propiedad está, con `undefined` dentro, y pisa el nombre bueno. Con `exactOptionalPropertyTypes` no compilaría.'
+    mal: 'La mezcla copia todo lo que encuentra. ¿Quién metió un `undefined`?'
+  - id: compila
+    tipo: compila
+    enunciado: 'El teléfono puede faltar. Haz que `llamar` escriba «Sin teléfono» en ese caso.'
+    inicio: |-
+      interface Contacto { nombre: string; telefono?: string }
+
+      function llamar(c: Contacto) {
+        return c.telefono.replace(' ', '');
+      }
+    solucion: |-
+      interface Contacto { nombre: string; telefono?: string }
+
+      function llamar(c: Contacto) {
+        return c.telefono?.replace(' ', '') ?? 'Sin teléfono';
+      }
+    prueba: |-
+      console.log(llamar({ nombre: 'Ana', telefono: '600 123' }));
+      console.log(llamar({ nombre: 'Luis' }));
+    salida: "600123\nSin teléfono"
+    pistas:
+      - 'Al leer una propiedad opcional, su tipo incluye `undefined`.'
+      - '`?.` se detiene si no hay nada.'
+      - '`??` da el valor de repuesto.'
+    bien: 'También valía un `if`.'
+    mal: 'Hay que pensar en el contacto sin teléfono.'
+---
+
+export const PISA = `interface Ajustes { tema: string; letra: number }
+interface Cambios { tema?: string; letra?: number }
+
+const actuales: Ajustes = { tema: 'oscuro', letra: 16 };
+const cambios: Cambios = { tema: undefined };
+
+const nuevos: Ajustes = { ...actuales, ...cambios };
+console.log(nuevos.tema);`;
+export const FALTA = `const cosa: { a?: string } = {};
+console.log('a' in cosa, cosa.a);`;
+export const ESTA = `const cosa: { a?: string } = { a: undefined };
+console.log('a' in cosa, cosa.a);`;
+export const EDITOR = `interface Cambios {
+  tema?: string;
+  letra?: number;
+}
+
+function aplicar(cambios: Cambios) {
+  const base = { tema: 'oscuro', letra: 16 };
+  return { ...base, ...cambios };
+}
+
+console.log(aplicar({ letra: 20 }));
+console.log(aplicar({}));`;
+
+## Míralo
+
+El usuario no cambia el tema. El programa lo pierde igual, y el compilador no dice nada:
+
+<Prueba titulo="¿Quién borró el tema?" corre opciones={[
+  { v: 'Sin la opción', codigo: PISA, dice: '`nuevos.tema` debería ser `\'oscuro\'` y es `undefined`. El tipo dice `string`: está mintiendo.' },
+  { v: 'Con la opción', codigo: PISA, opciones: { exactOptionalPropertyTypes: true }, espera: [2375], dice: 'Con `exactOptionalPropertyTypes`, el error aparece donde nace: `tema` puede faltar, pero no valer `undefined`.' },
+]} />
+
+## Pruébalo
+
+Parecen iguales, y no lo son. `'a' in cosa` pregunta si la propiedad **está**.
+
+<Prueba titulo="Falta o está vacía" corre opciones={[
+  { v: 'Falta', codigo: FALTA, dice: 'No está. Al leerla, `undefined`.' },
+  { v: 'Está vacía', codigo: ESTA, dice: 'Está, con `undefined` dentro. Al leerla, lo mismo. Al copiarla, no.' },
+]} />
+
+## La idea
+
+El signo `?` después del nombre quiere decir **«puede no estar»**:
+
+```ts
+interface Contacto {
+  nombre: string;
+  telefono?: string;
+}
+```
+
+Al leer `contacto.telefono`, su tipo es `string | undefined`. Hay que contar con que no esté.
+
+### Dos formas de decir «quizá no»
+
+<Cabe titulo="¿Qué acepta cada uno?" opciones={{ exactOptionalPropertyTypes: true }} tipos={[
+  { v: '{ a?: string }', dice: '**Puede faltar.** Si está, es un texto. (Con `exactOptionalPropertyTypes` encendida).' },
+  { v: '{ a: string | undefined }', dice: '**Tiene que estar**, aunque sea vacía. Obliga a quien lo escribe a pensar en ella.' },
+  { v: '{ a?: string | undefined }', dice: '**Las dos cosas.** Puede faltar o estar vacía.' },
+]} valores={["{ a: 'hola' }", '{ a: undefined }', '{}']} />
+
+### La opción que las separa
+
+Por defecto, TypeScript no distingue: en `a?: string` deja meter `undefined`. Con `"exactOptionalPropertyTypes": true` en `tsconfig.json`, las separa. No forma parte de `strict`, así que hay que pedirla.
+
+Vale la pena en proyectos nuevos. En uno grande que ya existe puede dar muchos avisos de golpe.
+
+### ¿Cuál elijo?
+
+- **`?`** cuando no ponerla es normal: ajustes, filtros, opciones.
+- **`| undefined` sin `?`** cuando quieres que nadie se olvide de ella.
+- **`| null`** cuando «no hay» es una respuesta, como «este usuario no tiene foto».
+
+## El código
+
+Esta revisión no lleva la opción encendida, como la mayoría de proyectos. Añade `aplicar({ tema: undefined })` y mira el resultado.
+
+<Editor archivo="ajustes.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[18048]} codigo={`interface Contacto { telefono?: string }\n\nfunction largo(c: Contacto) {\n  return c.telefono.length;\n}`}>
+  <p>«<code>c.telefono</code> puede ser <code>undefined</code>». Tú mismo dijiste que podía faltar. Usa <code>c.telefono?.length</code>, o compruébalo antes.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+`{ tema: undefined }` no es «sin cambios»: es «cambia el tema a nada». Si no hay cambio, la propiedad **no se pone**:
+
+```ts
+interface Cambios { tema?: string; letra?: number }
+
+const actuales = { tema: 'oscuro', letra: 16 };
+const cambios: Cambios = {};
+const nuevos = { ...actuales, ...cambios }; // tema: 'oscuro'
+```
+
+<Resumen>
+
+## En resumen
+
+- `a?` quiere decir «puede no estar».
+- `a: T | undefined` quiere decir «está, quizá vacía».
+- Al copiar con `...`, un `undefined` pisa lo que había.
+- `exactOptionalPropertyTypes` las distingue.
+
+<Esquema slot="dibujo" pares={[['`{ a?: string }`', 'Puede faltar'], ['`{ a: string | undefined }`', 'Está, quizá vacía']]} />
+
+</Resumen>

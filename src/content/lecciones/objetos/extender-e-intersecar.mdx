@@ -1,0 +1,176 @@
+---
+minutos: 9
+cabecera: 'Extender e intersecar'
+pregunta: 'Un cliente es un usuario con algo más. ¿Copias las propiedades o las reutilizas?'
+resumen: Cómo ampliar tipos con extends y con &, y por qué uno avisa de las contradicciones y el otro no.
+ejercicios:
+  - id: tiene
+    tipo: opciones
+    enunciado: '`type AB = { a: string } & { b: number }`. ¿Qué valor cabe?'
+    opciones: ['`{ a: ''x'' }`', '`{ b: 1 }`', '`{ a: ''x'', b: 1 }`']
+    correcta: 2
+    bien: '`&` pide cumplir las dos cosas a la vez.'
+    mal: 'Se lee «esto **y** lo otro».'
+  - id: compilador
+    tipo: compilador
+    enunciado: '¿Qué queda al combinar?'
+    codigo: |-
+      interface Persona { nombre: string }
+      interface Empleado extends Persona { sueldo: number }
+      declare const luis: Empleado;
+      declare const raro: string & number;
+
+      const nombre = luis.nombre;
+      const sueldo = luis.sueldo;
+      const nada = raro;
+    preguntas:
+      - { nombre: nombre, vez: 2, opciones: ['string', 'number', 'Persona'] }
+      - { nombre: sueldo, vez: 2, opciones: ['string', 'number', 'Empleado'] }
+      - { nombre: nada, vez: 1, opciones: ['string | number', 'never', 'any'] }
+    bien: 'Nada es texto y número a la vez: `never`.'
+    mal: '`&` quiere decir «las dos cosas a la vez».'
+  - id: compila
+    tipo: compila
+    enunciado: 'Crea `Cliente`: todo lo de `Usuario`, más `puntos`, que es un número. No repitas propiedades.'
+    inicio: |-
+      interface Usuario { nombre: string; correo: string }
+
+      function premio(c: Cliente) {
+        return `${c.nombre} tiene ${c.puntos} puntos`;
+      }
+    solucion: |-
+      interface Usuario { nombre: string; correo: string }
+      interface Cliente extends Usuario { puntos: number }
+
+      function premio(c: Cliente) {
+        return `${c.nombre} tiene ${c.puntos} puntos`;
+      }
+    prueba: "console.log(premio({ nombre: 'Ana', correo: 'ana@correo.es', puntos: 40 }));"
+    salida: 'Ana tiene 40 puntos'
+    pistas:
+      - 'Dos caminos: `interface … extends` o `type … &`.'
+      - '`interface Cliente extends Usuario { … }`'
+    bien: 'Si mañana `Usuario` gana una propiedad, `Cliente` también.'
+    mal: '`Cliente` no existe todavía.'
+---
+
+export const CHOCA = `interface Producto { id: number; nombre: string }
+
+interface Importado extends Producto {
+  id: string;
+}`;
+export const CALLA = `interface Producto { id: number; nombre: string }
+
+type Importado = Producto & { id: string };
+
+const silla: Importado = { id: 'A7', nombre: 'Silla' };`;
+export const EDITOR = `interface Usuario {
+  nombre: string;
+  correo: string;
+}
+
+interface Cliente extends Usuario {
+  puntos: number;
+}
+
+type ConFecha = { creado: string };
+type Registro = Cliente & ConFecha;
+
+const ana: Registro = {
+  nombre: 'Ana', correo: 'ana@correo.es', puntos: 40, creado: '2026-12-28',
+};
+
+function saludar(u: Usuario) { return 'Hola, ' + u.nombre; }
+console.log(saludar(ana), ana.puntos);`;
+
+## Míralo
+
+Un producto importado tiene un `id` de texto. El original lo tiene numérico. Dos formas de escribirlo:
+
+<Prueba titulo="¿Cuándo te enteras?" opciones={[
+  { v: 'extends', codigo: CHOCA, espera: [2430], dice: 'El error sale **al definir** el tipo: «amplías mal `Producto`».' },
+  { v: '&', codigo: CALLA, espera: [2322], dice: 'La definición pasa. El error sale después, al usarlo, y dice que `string` no cabe en `never`. Cuesta más entenderlo.' },
+]} />
+
+## Pruébalo
+
+<Conjuntos titulo="Lo que cumple cada tipo" a="Con nombre" b="Con precio" soloA={['Ana', 'Quito']} ambos={['Taza', 'Libro']} soloB={['Envío', 'Tasa']} dice={['Todo lo que tiene `nombre`, tenga o no algo más.', 'Todo lo que tiene `precio`.', 'Con `|`, basta con tener **una** de las dos.', 'Con `&`, hay que tener **las dos**. Es lo que llamas `Producto`.']} ops={['Nombre', 'Precio', 'Nombre | Precio', 'Nombre & Precio']} />
+
+Más propiedades, menos cosas que cumplen. Por eso se llama **intersección**, aunque el objeto resultante sea más grande.
+
+## La idea
+
+### `extends`: esto es un caso de aquello
+
+```ts
+interface Usuario { nombre: string; correo: string }
+interface Cliente extends Usuario { puntos: number }
+```
+
+Un `Cliente` tiene todo lo de `Usuario`, y algo más. Por eso cabe donde se pide un `Usuario`. Puede ampliar varias a la vez: `extends A, B`.
+
+### `&`: cumple las dos cosas
+
+```ts
+interface Cliente { nombre: string; puntos: number }
+type Registro = Cliente & { creado: string };
+```
+
+`&` combina dos tipos cualesquiera, sin crear una interfaz.
+
+### Cuando se contradicen
+
+Si las dos piezas tienen la misma propiedad con tipos distintos:
+
+- **`extends` protesta** en el acto, salvo que el nuevo tipo sea más preciso que el anterior.
+- **`&` sigue adelante.** La propiedad tiene que ser `number` **y** `string` a la vez. No hay nada así, y queda `never`.
+
+Por eso, para ampliar objetos, `extends` es más seguro.
+
+### Hacerlo más preciso sí vale
+
+`interface Rojo extends Pintado { color: 'rojo' }` es correcto si `color` era `string`: todo rojo es un color.
+
+## El código
+
+`ana` es un `Registro` y entra en `saludar`, que pide un `Usuario`. Toca `ana` y mira su tipo.
+
+<Editor archivo="clientes.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="¿Compila?" opciones={['Sí', 'No: `Cliente` no es `Usuario`']} correcta={0} codigo={`interface Usuario { nombre: string }\ninterface Cliente { nombre: string; puntos: number }\n\nconst ana: Cliente = { nombre: 'Ana', puntos: 3 };\nconst u: Usuario = ana;`}>
+  <p>No hay <code>extends</code>, y da igual: <code>ana</code> tiene un <code>nombre</code>. Manda la forma. <code>extends</code> sirve para no repetir, no para dar permiso.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={`type Imposible = { tipo: 'gato' } & { tipo: 'perro' };\n\nconst raro: Imposible = { tipo: 'gato' };`}>
+  <p>Nada puede ser <code>'gato'</code> y <code>'perro'</code> a la vez, así que el tipo entero es <code>never</code>. Seguramente querías <code>|</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Si el `id` puede ser de los dos tipos, dilo en la base:
+
+```ts
+interface Producto { id: number | string; nombre: string }
+interface Importado extends Producto { id: string }
+
+const silla: Importado = { id: 'A7', nombre: 'Silla' };
+```
+
+`string` es un caso de `number | string`: ahora `extends` está conforme.
+
+<Resumen>
+
+## En resumen
+
+- `extends` amplía y avisa si algo choca.
+- `&` pide cumplir dos tipos a la vez.
+- Una propiedad que choca con `&` queda en `never`.
+- Más propiedades, menos valores que cumplen.
+
+<Esquema slot="dibujo" cajas={['`Usuario`: nombre', '`Cliente`: nombre y puntos', '`Registro`: y fecha']} />
+
+</Resumen>

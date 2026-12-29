@@ -1,0 +1,185 @@
+---
+minutos: 9
+cabecera: 'Errores como valores: `Result`'
+pregunta: 'La función puede fallar, y su tipo dice que devuelve un `number`. ¿Dónde lo avisa?'
+resumen: Cómo devolver los fallos en lugar de lanzarlos, con un tipo Result, y cuándo sigue siendo mejor throw.
+ejercicios:
+  - id: cual
+    tipo: opciones
+    enunciado: 'El usuario escribe mal su código de descuento. ¿Qué usas?'
+    opciones: ['`throw`: algo ha fallado', '`Result`: es algo que pasa a menudo', 'Devolver `0`']
+    correcta: 1
+    bien: 'Es un caso esperado, y quien llama tiene que tratarlo.'
+    mal: '¿Es un fallo del programa, o algo normal?'
+  - id: compila
+    tipo: compila
+    enunciado: 'Haz que `dividir` devuelva un `Result`. Si `b` es 0, el error es `entre cero`.'
+    inicio: |-
+      type Result<T, E = string> = { ok: true; valor: T } | { ok: false; error: E };
+
+      function dividir(a: number, b: number): Result<number> {
+        return a / b;
+      }
+    solucion: |-
+      type Result<T, E = string> = { ok: true; valor: T } | { ok: false; error: E };
+
+      function dividir(a: number, b: number): Result<number> {
+        if (b === 0) return { ok: false, error: 'entre cero' };
+        return { ok: true, valor: a / b };
+      }
+    prueba: |-
+      for (const r of [dividir(6, 3), dividir(1, 0)]) console.log(r.ok ? r.valor : r.error);
+    salida: |-
+      2
+      entre cero
+    pistas:
+      - 'Hay que devolver un objeto, no el número.'
+      - 'Si va bien: `{ ok: true, valor: … }`. Si no: `{ ok: false, error: … }`.'
+    bien: 'Quien la use no podrá olvidarse del cero.'
+    mal: 'Dos salidas, cada una con su forma.'
+  - id: compilador
+    tipo: compilador
+    enunciado: '¿Qué hay en cada rama?'
+    codigo: |-
+      type Result<T, E> = { ok: true; valor: T } | { ok: false; error: E };
+      declare function entrar(clave: string): Result<{ nombre: string }, 'clave' | 'bloqueado'>;
+
+      const r = entrar('1234');
+      const x = r.ok ? r.valor : null;
+      const y = r.ok ? null : r.error;
+    preguntas:
+      - { nombre: x, vez: 1, opciones: ['{ nombre: string; } | null', '{ nombre: string; }', 'any'] }
+      - { nombre: y, vez: 1, opciones: ["'clave' | 'bloqueado' | null", 'string | null', 'unknown'] }
+    bien: 'El error tiene un tipo concreto. En un `catch`, sería `unknown`.'
+    mal: 'La etiqueta es `ok`, y separa las dos opciones.'
+---
+
+export const EDITOR = `type Result<T, E = string> =
+  | { ok: true; valor: T }
+  | { ok: false; error: E };
+
+const bien = <T,>(valor: T) => ({ ok: true, valor }) as const;
+const mal = <E,>(error: E) => ({ ok: false, error }) as const;
+
+type Fallo = 'vacio' | 'no-es-numero' | 'negativo';
+
+function leerEdad(texto: string): Result<number, Fallo> {
+  if (texto.trim() === '') return mal('vacio');
+  const n = Number(texto);
+  if (Number.isNaN(n)) return mal('no-es-numero');
+  return n < 0 ? mal('negativo') : bien(n);
+}
+
+const avisos: Record<Fallo, string> = {
+  vacio: 'Escribe tu edad',
+  'no-es-numero': 'Eso no es un número',
+  negativo: 'No puede ser menor que cero',
+};
+
+for (const texto of ['30', 'treinta', '']) {
+  const edad = leerEdad(texto);
+  console.log(edad.ok ? 'Edad: ' + edad.valor : avisos[edad.error]);
+}`;
+
+## Míralo
+
+El tipo promete un número. No dice nada del `throw`:
+
+<Prueba titulo="¿Avisa de que puede fallar?" opciones={[
+  { v: 'throw', codigo: "function leerEdad(texto: string): number {\n  const n = Number(texto);\n  if (Number.isNaN(n)) throw new Error('No es un número');\n  return n;\n}\n\nconst edad = leerEdad('treinta');\nedad.toFixed();", dice: 'Compila. Para saber que lanza hay que leer su código.' },
+  { v: 'Result', codigo: "type Result<T> = { ok: true; valor: T } | { ok: false; error: string };\n\nfunction leerEdad(texto: string): Result<number> {\n  const n = Number(texto);\n  return Number.isNaN(n) ? { ok: false, error: 'No es un número' } : { ok: true, valor: n };\n}\n\nconst edad = leerEdad('treinta');\nedad.valor.toFixed();", espera: [2339], dice: 'No deja leer `valor` sin mirar antes si fue bien.' },
+]} />
+
+## Pruébalo
+
+<Recorre titulo="El fallo viaja como un dato" codigo={EDITOR} pasos={[
+  { l: 1, dice: 'Dos finales posibles, con la etiqueta `ok`.' },
+  { l: 10, dice: '**La firma lo cuenta todo**: da un número, o uno de estos tres fallos.' },
+  { l: 11, dice: 'Fallar es devolver, como cualquier otra cosa.' },
+  { l: 17, dice: 'Un texto para cada fallo. Si añades uno, aquí te lo piden.' },
+  { l: 25, dice: 'Quien llama está **obligado** a mirar `ok`.' },
+]} />
+
+## La idea
+
+En TypeScript, `throw` es invisible: ningún tipo dice qué lanza una función, y en el `catch` llega un `unknown`. Si el fallo es algo **normal**, conviene que esté en el tipo.
+
+```ts
+type Result<T, E = string> =
+  | { ok: true; valor: T }
+  | { ok: false; error: E };
+```
+
+No es de TypeScript ni necesita librerías. Es una unión discriminada.
+
+### ¿`throw` o `Result`?
+
+| | Usa |
+|---|---|
+| Datos mal escritos, no encontrado, sin permiso | `Result` |
+| Un fallo de tu propio programa | `throw` |
+| Se cae la conexión, y nadie cerca puede hacer nada | `throw` |
+| Solo puede fallar por un motivo | `T \| null` basta |
+
+### Errores con nombre
+
+Usa una unión de literales, y no un `string`. Así se puede hacer una tabla con un mensaje por fallo, y no se te olvida ninguno.
+
+### En la frontera
+
+Muchas funciones de JavaScript lanzan: `JSON.parse`, por ejemplo. Envuélvelas una vez y lo de dentro ya no necesita `try`:
+
+```ts
+type Result<T, E = string> = { ok: true; valor: T } | { ok: false; error: E };
+
+function leerJson(texto: string): Result<unknown> {
+  try {
+    return { ok: true, valor: JSON.parse(texto) };
+  } catch {
+    return { ok: false, error: 'No es JSON' };
+  }
+}
+```
+
+### El precio
+
+Hay que mirar `ok` en cada paso, y si se encadenan muchos, cansa. No conviertas todo el programa: úsalo donde el fallo sea parte del trato.
+
+## El código
+
+Añade el fallo `'demasiado'` para edades de más de 130. La tabla te pedirá su mensaje.
+
+<Editor archivo="edad.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={`type Result<T> = { ok: true; valor: T } | { ok: false; error: string };\n\nfunction buscar(id: number): Result<string> {\n  const r = { ok: id > 0, valor: 'Ana' };\n  return r;\n}`}>
+  <p><code>ok</code> es un <code>boolean</code>, y ninguna opción lo admite: cada una quiere <code>true</code> o <code>false</code>. Separa los dos casos con un <code>if</code> y devuelve el objeto directamente.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+En ningún sitio, si lanza. Con `Result`, en la firma:
+
+```ts
+type Result<T, E> = { ok: true; valor: T } | { ok: false; error: E };
+
+function leerEdad(texto: string): Result<number, 'no-es-numero'> {
+  const n = Number(texto);
+  if (Number.isNaN(n)) return { ok: false, error: 'no-es-numero' };
+  return { ok: true, valor: n };
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- `throw` no aparece en los tipos.
+- `Result` devuelve el fallo como un dato.
+- Quien llama tiene que mirar `ok`.
+- Para lo esperado, `Result`; para lo roto, `throw`.
+
+<Esquema slot="dibujo" dos={[['`ok: true`', '`valor`'], ['`ok: false`', '`error`']]} />
+
+</Resumen>

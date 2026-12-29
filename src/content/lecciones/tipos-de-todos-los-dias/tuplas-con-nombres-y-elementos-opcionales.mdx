@@ -1,0 +1,154 @@
+---
+minutos: 9
+cabecera: 'Tuplas: listas con sitio fijo'
+pregunta: 'Una coordenada son dos números, siempre dos. ¿Cómo se dice «exactamente dos»?'
+resumen: Qué es una tupla en TypeScript, cómo se nombran sus posiciones y cómo se escriben elementos opcionales y rest.
+ejercicios:
+  - id: leer
+    tipo: opciones
+    enunciado: '¿Qué valor cabe en `[nombre: string, edad?: number]`?'
+    opciones: ['`[''Ana'', ''30'']`', '`[''Ana'']`', '`[30, ''Ana'']`']
+    correcta: 1
+    bien: 'La edad lleva `?`: puede no estar.'
+    mal: 'Cada posición tiene su tipo, y el orden cuenta.'
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Saca cada posición y di su tipo.'
+    codigo: |-
+      const persona: [string, number, ...boolean[]] = ['Ana', 30, true, false];
+      const [nombre, edad, ...resto] = persona;
+      const cuantos = persona.length;
+    preguntas:
+      - { nombre: edad, vez: 1, opciones: ['string | number', 'number', 'number | undefined'] }
+      - { nombre: resto, vez: 1, opciones: ['boolean', 'boolean[]', '[boolean, boolean]'] }
+      - { nombre: cuantos, vez: 1, opciones: ['number', '4', '2'] }
+    bien: 'Con `...` ya no se sabe cuántos hay: el largo es `number`.'
+    mal: 'Los tres puntos quieren decir «y todos los que vengan».'
+  - id: compila
+    tipo: compila
+    enunciado: 'Haz que `minMax` devuelva una tupla con el menor y el mayor.'
+    inicio: |-
+      function minMax(lista: number[]) {
+        return [Math.min(...lista), Math.max(...lista)];
+      }
+      const rango: [number, number] = minMax([4, 1, 7]);
+    solucion: |-
+      function minMax(lista: number[]): [number, number] {
+        return [Math.min(...lista), Math.max(...lista)];
+      }
+      const rango: [number, number] = minMax([4, 1, 7]);
+    prueba: 'console.log(rango[0], rango[1]);'
+    salida: '1 7'
+    pistas:
+      - 'Sin decir nada, `[a, b]` se entiende como `number[]`.'
+      - 'Escribe el tipo del resultado después del paréntesis.'
+    bien: 'Las tuplas casi siempre hay que anunciarlas.'
+    mal: 'El error dice que `number[]` puede tener más o menos de dos.'
+---
+
+export const LISTA = `const punto = [40.4, -3.7];
+const [latitud, longitud, altura] = punto;
+
+console.log(altura.toFixed(1));`;
+export const TUPLA = `const punto: [number, number] = [40.4, -3.7];
+const [latitud, longitud, altura] = punto;`;
+export const EDITOR = `type Punto = [latitud: number, longitud: number, altura?: number];
+
+function describir([latitud, longitud, altura]: Punto) {
+  const donde = \`\${latitud}, \${longitud}\`;
+  return altura === undefined ? donde : \`\${donde} a \${altura} m\`;
+}
+
+console.log(describir([40.4, -3.7]));
+console.log(describir([-13.1, -72.5, 2430]));`;
+export const HUECO = `const punto: [number, number] = [40.4, -3.7];
+punto.push(650);
+console.log(punto);`;
+
+## Míralo
+
+Un punto del mapa tiene latitud y longitud. Alguien intenta sacar un tercer dato que no está:
+
+<Prueba titulo="¿Hay un tercero?" opciones={[
+  { v: 'Como lista', codigo: LISTA, dice: 'Compila. Al ejecutar, `altura` es `undefined` y se rompe. Una lista no dice cuántos hay.' },
+  { v: 'Como tupla', codigo: TUPLA, espera: [2493], dice: '«Una tupla de largo 2 no tiene nada en la posición 2». Ahora lo sabe.' },
+]} />
+
+## Pruébalo
+
+<Cabe titulo="¿Qué cabe en cada tupla?" tipos={[
+  { v: '[string, number]', dice: 'Exactamente dos: primero un texto y después un número.' },
+  { v: '[string, number?]', dice: 'El `?` permite que falte el último.' },
+  { v: '[string, ...number[]]', dice: 'Un texto y, después, todos los números que quieras. También ninguno.' },
+]} valores={["['Ana', 30]", "['Ana']", "[30, 'Ana']", "['Ana', 30, 31]", '[]']} />
+
+## La idea
+
+Una **tupla** es una lista con las posiciones contadas. Cada una tiene su propio tipo, y el orden importa.
+
+```ts
+const usuario: [string, number] = ['Ana', 30];
+const nombre = usuario[0]; // string
+const edad = usuario[1];   // number
+```
+
+En JavaScript no existen: al ejecutar es una lista como otra cualquiera. La diferencia solo está en el tipo.
+
+### Ponles nombre
+
+`[number, number]` no dice cuál es cuál. Las posiciones pueden llevar nombre, y el editor lo enseña:
+
+```ts
+type Punto = [latitud: number, longitud: number];
+```
+
+Son solo etiquetas. Se sigue leyendo con `punto[0]`, no con `punto.latitud`.
+
+### Opcionales y «el resto»
+
+- `altura?: number` puede faltar. Va al final.
+- `...number[]` recoge los que haya.
+
+### ¿Tupla u objeto?
+
+Usa una tupla cuando el orden sea evidente y haya **dos o tres** cosas: un punto, un par clave y valor, el `[valor, cambiar]` de `useState` en React. Con más, un objeto se lee mejor: `{ latitud, longitud }` no se puede confundir.
+
+## El código
+
+Toca `latitud` y `altura`: cada posición trae su tipo. Prueba a mandar solo un número.
+
+<Editor archivo="mapa.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="La tupla es de dos. ¿Deja añadir un tercero con `push`?" opciones={['Sí', 'No: es de largo 2']} correcta={0} codigo={HUECO}>
+  <p>Es un hueco conocido: el tipo no vigila <code>push</code>, y al ejecutar habrá tres. Se cierra con <code>readonly [number, number]</code>, que no tiene <code>push</code>.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={`const par = ['Ana', 30];\nconst usuario: [string, number] = par;`}>
+  <p>«Puede que <code>par</code> tenga menos elementos». Al escribir <code>['Ana', 30]</code> sin decir nada, TypeScript entiende una <strong>lista</strong>. Si quieres una tupla, dilo al crearla.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+```ts
+const punto: [latitud: number, longitud: number] = [40.4, -3.7];
+const [latitud, longitud] = punto;
+```
+
+Exactamente dos números, cada uno con su nombre. Pedir un tercero ya no compila.
+
+<Resumen>
+
+## En resumen
+
+- Una tupla es una lista con posiciones fijas.
+- Hay que anunciarla: `['Ana', 30]` solo es una lista.
+- Las posiciones pueden tener nombre, `?` y `...`.
+- Con más de tres datos, mejor un objeto.
+
+<Esquema slot="dibujo" pares={[['`[string, number]`', 'Dos, en orden'], ['`[string, number?]`', 'Uno o dos'], ['`[string, ...number[]]`', 'Uno y los que vengan']]} />
+
+</Resumen>

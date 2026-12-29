@@ -1,0 +1,168 @@
+---
+minutos: 7
+cabecera: 'Acceso indexado: entrar en un tipo'
+pregunta: 'El tipo de una línea de pedido está dentro de `Pedido`, sin nombre. ¿Cómo lo sacas?'
+resumen: Cómo leer el tipo de una propiedad o de los elementos de una lista con corchetes, y por qué evita repetir tipos.
+ejercicios:
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Entra con corchetes.'
+    codigo: |-
+      interface Pedido { id: number; cliente: { nombre: string }; lineas: { precio: number }[] }
+
+      declare const a: Pedido['cliente']['nombre'];
+      declare const b: Pedido['lineas'][number];
+      declare const c: Pedido['id' | 'lineas'];
+      const x = a, y = b, z = c;
+    preguntas:
+      - { nombre: x, vez: 1, opciones: ['string', '{ nombre: string; }', 'any'] }
+      - { nombre: y, vez: 1, opciones: ['{ precio: number; }', '{ precio: number; }[]', 'number'] }
+      - { nombre: z, vez: 1, opciones: ['number | { precio: number; }[]', 'number', '{ precio: number; }[]'] }
+    bien: '`[number]` entra en una lista, sea cual sea la posición.'
+    mal: 'Cada par de corchetes baja un nivel.'
+  - id: tipos
+    tipo: tipos
+    enunciado: 'Saca `Etiqueta` y `Autor` de `Articulo`.'
+    inicio: |-
+      interface Articulo {
+        autor: { nombre: string; correo: string };
+        etiquetas: ('js' | 'ts' | 'css')[];
+      }
+      type Etiqueta = string;
+      type Autor = object;
+    solucion: |-
+      interface Articulo {
+        autor: { nombre: string; correo: string };
+        etiquetas: ('js' | 'ts' | 'css')[];
+      }
+      type Etiqueta = Articulo['etiquetas'][number];
+      type Autor = Articulo['autor'];
+    pruebas:
+      - { si: 'Etiqueta', da: "'js' | 'ts' | 'css'" }
+      - { si: 'Autor', da: '{ nombre: string; correo: string }' }
+    pistas:
+      - 'Para el autor, un par de corchetes con el nombre.'
+      - 'Para una etiqueta suelta, dos: entra en la lista y después en `[number]`.'
+    bien: 'Sin repetir ni un tipo.'
+    mal: 'Los corchetes llevan el nombre entre comillas.'
+  - id: punto
+    tipo: opciones
+    enunciado: '¿Cómo se lee el tipo de `id` en `Pedido`?'
+    opciones: ['`Pedido.id`', '`Pedido[''id'']`', '`Pedido[id]`']
+    correcta: 1
+    bien: 'Siempre con corchetes y comillas.'
+    mal: 'En los tipos, el punto no sirve para esto. Y sin comillas buscaría un tipo llamado `id`.'
+---
+
+export const EDITOR = `interface Pedido {
+  id: number;
+  cliente: { nombre: string; ciudad?: string };
+  lineas: { producto: string; unidades: number }[];
+}
+
+type Linea = Pedido['lineas'][number];
+type Ciudad = Pedido['cliente']['ciudad'];
+
+function escribir(linea: Linea) {
+  return linea.unidades + ' × ' + linea.producto;
+}
+
+const pedido: Pedido = {
+  id: 1,
+  cliente: { nombre: 'Ana' },
+  lineas: [{ producto: 'Taza', unidades: 2 }, { producto: 'Libro', unidades: 1 }],
+};
+const ciudad: Ciudad = pedido.cliente.ciudad;
+
+console.log(pedido.lineas.map(escribir).join(', '), ciudad ?? 'sin ciudad');`;
+
+## Míralo
+
+La función recibe una línea del pedido. Alguien copió su forma, y la copia envejeció:
+
+<Codigo espera={[2339]} codigo={`interface Pedido {\n  lineas: { producto: string; unidades: number }[];\n}\n\nfunction total(linea: { producto: string; cantidad: number }) {\n  return linea.cantidad;\n}\n\nfunction todas(p: Pedido) {\n  return p.lineas.map((l) => l.cantidad);\n}`}>
+  <p>La copia dice <code>cantidad</code>. El de verdad, <code>unidades</code>. Y en <code>total</code> no avisa nadie.</p>
+</Codigo>
+
+## Pruébalo
+
+<Tubo titulo="Entra en `Pedido`" tipos antes={"interface Pedido {\n  id: number;\n  cliente: { nombre: string };\n  lineas: { producto: string }[];\n}"} codigo={"type Ver<K extends keyof Pedido> = Pedido[K]"} rotulo="Pedido[T]" llamadas={[
+  { v: "Pedido['id']", entra: "'id'", hueco: "'id'", dice: 'El tipo de esa propiedad.' },
+  { v: "Pedido['cliente']['nombre']", entra: "'cliente' → 'nombre'", hueco: "'cliente'", dice: 'Se puede seguir bajando.' },
+  { v: "Pedido['lineas'][number]", entra: "'lineas' → number", hueco: "'lineas'", dice: '`[number]` quiere decir «en cualquier posición»: el tipo de **una** línea.' },
+  { v: "Pedido['precio']", entra: "'precio'", hueco: "'precio'", espera: [2339], dice: 'No existe, y avisa. Igual que con un valor.' },
+]} />
+
+## La idea
+
+Los corchetes leen **el tipo de una propiedad**, como si el tipo fuera un objeto:
+
+```ts
+interface Pedido { id: number; lineas: { producto: string }[] }
+
+type Id = Pedido['id'];              // number
+type Linea = Pedido['lineas'][number]; // { producto: string }
+```
+
+- La clave va **entre comillas**: es un tipo literal.
+- No se puede usar el punto.
+- `[number]` entra en una lista o una tupla.
+- Con varias claves unidas, sale la unión: `Pedido['id' | 'lineas']`.
+
+### El truco de `[number]`
+
+Ahora se entiende la línea que usas desde la sección 2:
+
+```ts
+const tallas = ['S', 'M', 'L'] as const;
+type Talla = (typeof tallas)[number]; // 'S' | 'M' | 'L'
+```
+
+«El tipo de la lista, en cualquiera de sus posiciones». Los paréntesis hacen falta para que `typeof` vaya primero.
+
+### Todos los valores de un objeto
+
+Si entras con **todas** las claves, sale la unión de lo que hay: `T[keyof T]`. Es la segunda línea de los objetos que sustituyen a un `enum`.
+
+### ¿O le pongo nombre?
+
+Si `Linea` se usa mucho, declárala aparte con su nombre y que `Pedido` la use. El acceso indexado brilla cuando el tipo **no es tuyo**, o cuando es un detalle que solo se necesita una vez.
+
+## El código
+
+Añade `precio: number` a las líneas. `Linea` ya lo sabe.
+
+<Editor archivo="pedido.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2713]} codigo={`interface Pedido { cliente: { nombre: string } }\n\ntype Cliente = Pedido.cliente;`}>
+  <p>«No se puede entrar así, porque <code>Pedido</code> es un tipo. ¿Querías decir <code>Pedido["cliente"]</code>?». El punto se reserva para los <code>namespace</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+```ts
+interface Pedido {
+  lineas: { producto: string; unidades: number }[];
+}
+
+function total(linea: Pedido['lineas'][number]) {
+  return linea.unidades;
+}
+```
+
+Si el pedido cambia, la función se entera.
+
+<Resumen>
+
+## En resumen
+
+- `T['clave']` es el tipo de esa propiedad.
+- `T[number]` es el de los elementos de una lista.
+- `T[keyof T]` es la unión de todos los valores.
+- Siempre corchetes y comillas, nunca el punto.
+
+<Esquema slot="dibujo" camino={['`Pedido`', "`['lineas']`", '`[number]`', '`Linea`']} />
+
+</Resumen>

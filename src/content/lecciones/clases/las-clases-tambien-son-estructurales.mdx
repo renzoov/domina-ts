@@ -1,0 +1,167 @@
+---
+minutos: 7
+cabecera: 'Las clases también son estructurales'
+pregunta: 'Un objeto escrito a mano entra donde se pide una clase. ¿No hacía falta `new`?'
+resumen: Por qué dos clases iguales son intercambiables en TypeScript, cómo lo cambian las propiedades privadas y qué pasa con instanceof.
+ejercicios:
+  - id: iguales
+    tipo: opciones
+    enunciado: '¿Compila?'
+    codigo: |-
+      class Euros { constructor(readonly valor: number) {} }
+      class Dolares { constructor(readonly valor: number) {} }
+
+      const precio: Euros = new Dolares(10);
+    opciones: ['Sí', 'No: son clases distintas']
+    correcta: 0
+    bien: 'Tienen la misma forma. Con una propiedad privada, no compilaría.'
+    mal: '¿Qué propiedades tiene cada una?'
+  - id: detective
+    tipo: detective
+    enunciado: 'Compila, y sale «desconocido». ¿Qué línea metió un objeto que no salió de la clase?'
+    codigo: |-
+      class Gato { nombre = 'Michi'; }
+      const mascota: Gato = { nombre: 'Luna' };
+      const es = mascota instanceof Gato;
+      console.log(es ? mascota.nombre : 'desconocido');
+    linea: 2
+    salida: desconocido
+    bien: 'Tiene la forma, pero `instanceof` pregunta por el origen.'
+    mal: 'La pregunta está bien hecha. ¿De dónde salió `mascota`?'
+  - id: compila
+    tipo: compila
+    enunciado: 'Haz que `Euros` y `Dolares` no se puedan mezclar, sin cambiar cómo se crean ni cómo se lee el valor.'
+    inicio: |-
+      class Euros {
+        valor: number;
+        constructor(valor: number) { this.valor = valor; }
+      }
+      class Dolares {
+        valor: number;
+        constructor(valor: number) { this.valor = valor; }
+      }
+
+      // @ts-expect-error: no se deben mezclar
+      const mal: Euros = new Dolares(1);
+    solucion: |-
+      class Euros {
+        #moneda = 'EUR';
+        valor: number;
+        constructor(valor: number) { this.valor = valor; }
+        toString() { return this.valor + ' ' + this.#moneda; }
+      }
+      class Dolares {
+        #moneda = 'USD';
+        valor: number;
+        constructor(valor: number) { this.valor = valor; }
+        toString() { return this.valor + ' ' + this.#moneda; }
+      }
+
+      // @ts-expect-error: no se deben mezclar
+      const mal: Euros = new Dolares(1);
+    prueba: 'console.log(new Euros(5).valor + new Dolares(3).valor);'
+    salida: '8'
+    pistas:
+      - 'Algo privado hace que una clase solo sea igual a sí misma.'
+      - 'Añade `#moneda` a cada una. También valdría una propiedad pública con un literal distinto.'
+    bien: 'Una propiedad privada es como un carné de identidad.'
+    mal: 'Ahora mismo tienen la misma forma.'
+---
+
+export const EDITOR = `class Punto {
+  x = 0;
+  y = 0;
+  distancia() { return Math.hypot(this.x, this.y); }
+}
+
+function lejos(p: Punto) { return p.distancia() > 5; }
+
+const deClase = new Punto();
+const aMano = { x: 6, y: 8, distancia() { return Math.hypot(this.x, this.y); } };
+
+console.log(lejos(deClase), lejos(aMano));
+console.log(deClase instanceof Punto, aMano instanceof Punto);`;
+
+## Míralo
+
+```ts
+class Punto {
+  x = 0;
+  y = 0;
+}
+
+const mio: Punto = { x: 1, y: 2 }; // sin new, y compila
+```
+
+Vienes de C# o Java y esto te hace levantar una ceja.
+
+## Pruébalo
+
+<Prueba titulo="¿Se pueden cambiar?" opciones={[
+  { v: 'Todo público', codigo: "class Euros { valor = 1; }\nclass Dolares { valor = 1; }\n\nconst precio: Euros = new Dolares();", dice: 'Misma forma: intercambiables.' },
+  { v: 'Con private', codigo: "class Euros { private valor = 1; }\nclass Dolares { private valor = 1; }\n\nconst precio: Euros = new Dolares();", espera: [2322], dice: '«Son declaraciones distintas de una propiedad privada». Aunque se llamen igual.' },
+  { v: 'Con #', codigo: "class Euros { #valor = 1; ver() { return this.#valor; } }\nclass Dolares { #valor = 1; ver() { return this.#valor; } }\n\nconst precio: Euros = new Dolares();", espera: [2322], dice: 'Lo mismo: lo privado de una no es lo privado de la otra.' },
+]} />
+
+## La idea
+
+Una clase crea **dos cosas**: una función para hacer objetos y un **tipo** con la forma de esos objetos. Ese tipo se compara como todos: por la forma.
+
+Así que un objeto escrito a mano vale, y una clase vale por otra, si tienen lo mismo.
+
+### Lo privado cambia la regla
+
+Con una propiedad `private`, `protected` o `#`, la clase deja de ser imitable. Solo valen sus propios objetos y los de sus hijas. Es la forma más natural de hacer dos clases de verdad distintas.
+
+### Cuidado con `instanceof`
+
+`instanceof` se ejecuta, y pregunta por el **origen**: «¿saliste de esta clase?». El tipo pregunta por la **forma**. Pueden no coincidir:
+
+| | Tipo `Punto` | `instanceof Punto` |
+|---|---|---|
+| `new Punto()` | Sí | Sí |
+| `{ x: 1, y: 2 }` | Sí | **No** |
+
+Si vas a usar `instanceof` con una clase tuya, ponle algo privado. Así nadie colará un objeto que se le parezca.
+
+### La ventaja
+
+Para probar una función que pide una clase no hace falta crearla: escribes un objeto con lo que la función usa.
+
+## El código
+
+`lejos` acepta los dos. `instanceof` los distingue. Añade `#origen = 0` a `Punto` y vuelve a mirar.
+
+<Editor archivo="punto.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2741]} codigo={`class Coche {\n  ruedas = 4;\n  arrancar() { return 'brum'; }\n}\n\nconst mio: Coche = { ruedas: 4 };`}>
+  <p>Falta <code>arrancar</code>. Los métodos también son parte de la forma.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+`new` no hace falta porque el tipo solo pide una forma. Si quieres que haga falta, dale a la clase algo que nadie más pueda tener:
+
+```ts
+class Punto {
+  #hecho = true;
+  x = 0;
+  y = 0;
+  esMio() { return this.#hecho; }
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- El tipo de una clase es su forma.
+- Dos clases iguales son intercambiables.
+- Algo privado las hace distintas.
+- `instanceof` mira el origen, no la forma.
+
+<Esquema slot="dibujo" dos={[['El tipo mira', 'La forma'], ['`instanceof` mira', 'El origen']]} />
+
+</Resumen>

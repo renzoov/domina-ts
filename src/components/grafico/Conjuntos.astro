@@ -1,0 +1,34 @@
+---
+// Dos conjuntos de valores y lo que queda al unirlos o intersecarlos.
+import { enLinea } from '../../util/pinta';
+interface Props { titulo: string; a: string; b: string; soloA: string[]; ambos: string[]; soloB: string[]; dice: [string, string, string, string]; ops?: [string, string, string, string] }
+const { titulo, a, b, soloA, ambos, soloB, dice, ops = [a, b, `${a} | ${b}`, `${a} & ${b}`] } = Astro.props;
+const zona = (l: string[], x: number) => l.map((t, i) => ({ t, x, y: 150 + (i - (l.length - 1) / 2) * 34 }));
+const us = [...zona(soloA, 108).map((v) => ({ ...v, z: 'a' })), ...zona(ambos, 240).map((v) => ({ ...v, z: 'ab' })), ...zona(soloB, 372).map((v) => ({ ...v, z: 'b' }))];
+const id = `cj${titulo.length}${soloA.length}${ambos.length}${soloB.length}${a.length}`;
+---
+<div class="panel" data-conjuntos={JSON.stringify(dice.map(enLinea))}>
+  <div class="cab"><b set:html={enLinea(titulo)} /></div>
+  <div class="seg pad" role="group" aria-label="Elige qué conjunto mirar">{ops.map((o, i) => <button type="button" aria-pressed={i === 0 ? 'true' : 'false'}>{o}</button>)}</div>
+  <div class="cj"><svg viewBox="0 0 480 290" role="img" aria-label={`Dos conjuntos: ${a} y ${b}. En los dos a la vez: ${ambos.join(', ') || 'nada'}`}>
+    <defs><clipPath id={id}><circle cx="172" cy="150" r="126" /></clipPath></defs>
+    <circle data-z="a" cx="172" cy="150" r="126" /><circle data-z="b" cx="308" cy="150" r="126" /><circle data-z="ab" cx="308" cy="150" r="126" clip-path={`url(#${id})`} />
+    <circle class="bo" cx="172" cy="150" r="126" stroke="#ff8440" /><circle class="bo" cx="308" cy="150" r="126" stroke="#6fc8ff" />
+    {us.map((u) => <text x={u.x} y={u.y + 5} data-e={u.z}>{u.t}</text>)}{!ambos.length && <text x="240" y="155" data-e="ab" class="nd">nada</text>}
+    <text x="52" y="22" class="no-a">{a}</text><text x="428" y="22" class="no-b">{b}</text>
+  </svg></div>
+  <p class="di" aria-live="polite" data-dice></p>
+</div>
+<script>
+  import { marca, todos, uno } from '../../guiones/comun';
+  const QUE = [['a', 'ab'], ['b', 'ab'], ['a', 'ab', 'b'], ['ab']];
+  todos('[data-conjuntos]').forEach((c) => {
+    const dice = JSON.parse(c.dataset.conjuntos!) as string[], bs = todos('.seg button', c), svg = c.querySelector('svg')!;
+    const pon = (n: number) => { marca(bs, n); svg.dataset.op = String(n); svg.querySelectorAll<SVGElement>('[data-e]').forEach((e) => e.classList.toggle('si', QUE[n].includes(e.dataset.e!))); uno('[data-dice]', c).innerHTML = dice[n]; };
+    bs.forEach((b, i) => { b.onclick = () => pon(i); }); pon(0);
+  });
+</script>
+<style is:global>
+  .cj{background:var(--codf);border-block:1px solid var(--borde)}.cj svg{display:block;width:100%;max-width:620px;margin:auto}.cj [data-z]{fill:#131a4a;transition:fill .35s}.cj .bo{fill:none;stroke-width:3}.cj text{font:700 15px var(--fm);text-anchor:middle;fill:#fff}.cj [data-e]{opacity:.38;transition:opacity .35s}.cj [data-e].si{opacity:1}.cj .no-a{fill:var(--a1);text-anchor:start;transform:translateX(-46px)}.cj .no-b{fill:var(--a3);text-anchor:end;transform:translateX(46px)}
+  .cj [data-op="0"] :is([data-z=a],[data-z=ab]),.cj [data-op="2"] [data-z]{fill:#a4481a}.cj [data-op="1"] :is([data-z=b],[data-z=ab]){fill:#1f5f93}.cj [data-op="0"] [data-z=b],.cj [data-op="1"] [data-z=a],.cj [data-op="3"] :is([data-z=a],[data-z=b]){fill:#131a4a}.cj [data-op="3"] [data-z=ab]{fill:#a4481a}
+</style>

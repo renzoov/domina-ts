@@ -1,0 +1,91 @@
+---
+minutos: 15
+cabecera: 'Reto: genéricos'
+pregunta: 'Escribe tres funciones que sirvan para cualquier lista y no olviden nada por el camino.'
+resumen: Reto de la sección 10. Inferencia, restricciones, keyof, valores por defecto y NoInfer.
+ejercicios:
+  - { id: que, tipo: opciones, enunciado: '¿Qué aporta un genérico que `unknown` no da?', opciones: ['Acepta más tipos', 'Recuerda la relación entre lo que entra y lo que sale', 'Es más rápido'], correcta: 1, bien: '«La misma cosa», y no «cualquier cosa».', mal: 'Los dos aceptan lo mismo.' }
+  - { id: ext, tipo: opciones, enunciado: '`<T extends { id: number }>`. Mandas `{ id: 1, tono: ''azul'' }`. ¿Qué es `T`?', opciones: ['`{ id: number }`', '`{ id: number; tono: string }`', '`object`'], correcta: 1, bien: 'La condición es lo mínimo. Se conserva todo.', mal: 'La condición no recorta.' }
+  - { id: sobra, tipo: opciones, enunciado: '`function largo<T extends string>(t: T): number`. ¿La `T` hace algo?', opciones: ['Sí', 'No'], correcta: 1, bien: 'Aparece una sola vez.', mal: '¿Con qué la relaciona?' }
+  - { id: noinf, tipo: opciones, enunciado: '¿Para qué sirve `NoInfer<T>`?', opciones: ['Para que ese argumento no decida qué es `T`', 'Para que `T` sea `unknown`', 'Para no comprobar ese argumento'], correcta: 0, bien: 'Se comprueba, pero no opina.', mal: 'Sí se comprueba.' }
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Resuelve los huecos.'
+    codigo: |-
+      interface Caja<T, Nota = string> { valor: T; nota: Nota }
+
+      function sacar<T, K extends keyof T>(x: T, k: K) { return x[k]; }
+
+      declare const caja: Caja<number[]>;
+      const a = sacar(caja, 'valor');
+      const b = sacar(caja, 'nota');
+      const c = [caja].map((x) => x.valor.length);
+    preguntas:
+      - { nombre: a, vez: 1, opciones: ['number[]', 'number', 'number[] | string'] }
+      - { nombre: b, vez: 1, opciones: ['string', 'unknown', 'number[] | string'] }
+      - { nombre: c, vez: 1, opciones: ['number[]', 'number', 'number[][]'] }
+    bien: 'Valores por defecto, `keyof` e inferencia, todo seguido.'
+    mal: 'Escribe primero qué forma tiene `caja`.'
+  - id: utiles
+    tipo: compila
+    enunciado: 'Escribe los tipos de las tres. `porId` da un `Map`, `extraer` saca una propiedad de cada elemento y `mezclar` junta dos objetos.'
+    inicio: |-
+      function porId(lista) {
+        return new Map(lista.map((x) => [x.id, x]));
+      }
+
+      function extraer(lista, clave) {
+        return lista.map((x) => x[clave]);
+      }
+
+      function mezclar(a, b) {
+        return { ...a, ...b };
+      }
+    solucion: |-
+      function porId<T extends { id: number }>(lista: T[]) {
+        return new Map(lista.map((x): [number, T] => [x.id, x]));
+      }
+
+      function extraer<T, K extends keyof T>(lista: T[], clave: K): T[K][] {
+        return lista.map((x) => x[clave]);
+      }
+
+      function mezclar<A extends object, B extends object>(a: A, b: B) {
+        return { ...a, ...b };
+      }
+    prueba: |-
+      const gente = [{ id: 1, nombre: 'Ana' }, { id: 2, nombre: 'Luis' }];
+      const nombres: string[] = extraer(gente, 'nombre');
+      const dos: string | undefined = porId(gente).get(2)?.nombre;
+      const m = mezclar({ x: 1 }, { y: 'dos' });
+      const suma: string = m.y + m.x.toFixed(0);
+      console.log(nombres.join(' '), dos, suma);
+    salida: 'Ana Luis Luis dos1'
+    pistas:
+      - '`porId`: a los elementos hay que pedirles un `id`. El `map` de dentro tiene que devolver una tupla: `(x): [number, T] => …`.'
+      - '`extraer`: dos huecos, `T` y `K extends keyof T`.'
+      - '`mezclar`: un hueco para cada objeto. El retorno se deduce solo.'
+    bien: 'Tres funciones que valen para cualquier proyecto.'
+    mal: 'Hazlas de una en una. La más corta es `mezclar`.'
+---
+
+## Cómo va este Reto
+
+Repaso, unos huecos por rellenar y tres funciones que seguro que has escrito alguna vez en JavaScript. Ahora, con tipos que no olvidan nada.
+
+## Lo que ya sabes
+
+- Qué relaciona un hueco.
+- Ponerle condiciones y valores por defecto.
+- Atar una clave con su objeto.
+- Reconocer los que sobran.
+
+<Resumen>
+
+## Lo que viene
+
+La sección 11 da la vuelta a la idea: en vez de escribir tipos, los **sacas** de otros que ya tienes.
+
+<Esquema slot="dibujo" camino={['`T`', '`K extends keyof T`', '`T[K]`']} />
+
+</Resumen>

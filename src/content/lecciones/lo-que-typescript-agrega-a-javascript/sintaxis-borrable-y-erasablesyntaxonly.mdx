@@ -1,0 +1,150 @@
+---
+minutos: 8
+version: '5.8'
+cabecera: 'Sintaxis borrable y `erasableSyntaxOnly`'
+pregunta: 'Node ejecuta tu `.ts` sin compilarlo. ¿Cómo, y qué no puede ejecutar?'
+resumen: Qué significa que TypeScript se pueda borrar, qué partes no se pueden y para qué sirve erasableSyntaxOnly.
+ejercicios:
+  - id: cuales
+    tipo: opciones
+    enunciado: '¿Cuál se puede quitar sin cambiar el programa?'
+    opciones: ['`enum Luz { Roja }`', '`interface Luz { color: string }`', '`constructor(public color: string) {}`']
+    correcta: 1
+    bien: 'No deja nada en el JavaScript.'
+    mal: 'Si lo borras, algo deja de funcionar.'
+  - id: revisa
+    tipo: opciones
+    enunciado: '`node hola.ts` con un error de tipos dentro. ¿Qué pasa?'
+    opciones: ['Node avisa del error de tipos', 'Se ejecuta igual', 'Node se niega a ejecutarlo']
+    correcta: 1
+    bien: 'Node borra los tipos, no los lee. Para comprobar sigue haciendo falta `tsc`.'
+    mal: 'Borrar no es comprobar.'
+  - id: compila
+    tipo: compila
+    enunciado: 'El proyecto usa `erasableSyntaxOnly`. Deja el archivo sin nada que genere código.'
+    opcionesTs: { erasableSyntaxOnly: true }
+    inicio: |-
+      enum Tono { Claro = 'claro', Oscuro = 'oscuro' }
+
+      class Tema {
+        constructor(public tono: Tono) {}
+        otro() { return this.tono === Tono.Claro ? Tono.Oscuro : Tono.Claro; }
+      }
+    solucion: |-
+      type Tono = 'claro' | 'oscuro';
+
+      class Tema {
+        tono: Tono;
+        constructor(tono: Tono) { this.tono = tono; }
+        otro(): Tono { return this.tono === 'claro' ? 'oscuro' : 'claro'; }
+      }
+    prueba: "console.log(new Tema('claro').otro());"
+    salida: oscuro
+    pistas:
+      - 'El `enum` puede ser una unión de dos textos.'
+      - 'La propiedad del constructor se declara a mano.'
+    bien: 'Ahora cualquier herramienta puede ejecutarlo quitando los tipos.'
+    mal: 'Quedan un `enum` o un `public` en el constructor.'
+---
+
+export const EDITOR = `type Tono = 'claro' | 'oscuro';
+
+interface Ajustes {
+  tono: Tono;
+  letra?: number;
+}
+
+class Tema {
+  #ajustes: Ajustes;
+  constructor(ajustes: Ajustes) { this.#ajustes = ajustes; }
+
+  resumen(): string {
+    const letra = this.#ajustes.letra ?? 16;
+    return this.#ajustes.tono + ' a ' + letra + ' px';
+  }
+}
+
+console.log(new Tema({ tono: 'claro' } satisfies Ajustes).resumen());`;
+
+## Míralo
+
+Tacha los tipos de este archivo. Lo que queda es JavaScript, sin haber escrito ni una letra nueva:
+
+<Lado titulo="Borrar y ya está" codigo={EDITOR} opciones={{ erasableSyntaxOnly: true }} />
+
+## Pruébalo
+
+Cuatro cosas que **no** se pueden borrar sin más:
+
+<Prueba titulo="Con `erasableSyntaxOnly`" opciones={[
+  { v: 'enum', codigo: 'enum Luz { Roja, Verde }', opciones: { erasableSyntaxOnly: true }, espera: [1294], dice: 'Hay que crear un objeto.' },
+  { v: 'Constructor', codigo: 'class Punto {\n  constructor(public x: number) {}\n}', opciones: { erasableSyntaxOnly: true }, espera: [1294], dice: 'Hay que crear una propiedad y asignarla.' },
+  { v: 'namespace', codigo: 'namespace Mates {\n  export const pi = 3.14;\n}', opciones: { erasableSyntaxOnly: true }, espera: [1294], dice: 'Hay que crear un objeto y colgarle cosas.' },
+  { v: '<tipo>', codigo: 'declare const dato: unknown;\nconst n = <number>dato;', opciones: { erasableSyntaxOnly: true }, espera: [1294], dice: 'La forma antigua de `as`. Quitarla puede unir dos líneas sin querer. Escribe `dato as number`.' },
+]} />
+
+## La idea
+
+Hay dos clases de sintaxis en TypeScript:
+
+- **Borrable**: anotaciones, `interface`, `type`, `as`, `satisfies`, `!`, genéricos… Se quita y el programa funciona igual.
+- **La que genera código**: `enum`, `namespace` con valores, propiedades en el constructor, `import x = require()`.
+
+### Por qué importa ahora
+
+Desde la versión 22.18, Node ejecuta archivos `.ts` directamente. Lo hace **cambiando los tipos por espacios en blanco**. Es rapidísimo, y las líneas y columnas de los errores no se mueven. Pero si hace falta generar algo, no sabe.
+
+La propuesta de tipos en JavaScript, que viste en la sección 0, va por el mismo camino.
+
+### La opción
+
+`"erasableSyntaxOnly": true` da error en todo lo que no se pueda borrar. No está en `strict`. Enciéndela si:
+
+- vas a ejecutar los `.ts` con Node, o
+- quieres que tu código se quede en «JavaScript con tipos».
+
+### Borrar no es comprobar
+
+Node no mira si tus tipos están bien. Sigue haciendo falta `tsc --noEmit` en algún momento: en el editor, al guardar o antes de publicar.
+
+### Dos detalles con Node
+
+Los imports llevan la extensión de verdad, `./fechas.ts`, y para importar un tipo hay que escribir `import type`. La ruta 2 lo cuenta entero.
+
+## El código
+
+Todo lo de este archivo se puede borrar. Mira la pestaña «JavaScript».
+
+<Editor archivo="tema.ts" codigo={EDITOR} opciones={{ erasableSyntaxOnly: true }} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[1294]} opciones={{ erasableSyntaxOnly: true }} codigo={`class Pedido {\n  constructor(private readonly id: number) {}\n  ver() { return this.id; }\n}`}>
+  <p>«Esta sintaxis no se admite con <code>erasableSyntaxOnly</code>». Si quitas <code>private readonly</code> y <code>: number</code>, queda un constructor vacío, y <code>this.id</code> no existe.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Lo ejecuta borrando los tipos. No puede con lo que no son solo tipos: `enum`, `namespace` y propiedades en el constructor.
+
+```json
+{
+  "compilerOptions": {
+    "strict": true,
+    "erasableSyntaxOnly": true
+  }
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- Casi todo TypeScript se puede borrar.
+- `enum`, `namespace` y `constructor(public x)` generan código.
+- Node solo borra: ni genera ni comprueba.
+- `erasableSyntaxOnly` te avisa a tiempo.
+
+<Esquema slot="dibujo" dos={[['Se borra', '`interface`', '`: string`', '`as`'], ['Genera', '`enum`', '`namespace`', '`public x`']]} />
+
+</Resumen>

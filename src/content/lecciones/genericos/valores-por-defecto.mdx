@@ -1,0 +1,161 @@
+---
+minutos: 7
+cabecera: 'Valores por defecto en los genéricos'
+pregunta: 'Casi siempre el error es un texto. ¿Hay que escribirlo cada vez?'
+resumen: Cómo dar un tipo por defecto a un genérico, en qué orden van y por qué unknown suele ser buen valor.
+ejercicios:
+  - id: compilador
+    tipo: compilador
+    enunciado: '¿Qué queda si no lo dices?'
+    codigo: |-
+      interface Evento<Datos = null> { nombre: string; datos: Datos }
+
+      declare const clic: Evento;
+      declare const pago: Evento<number>;
+      const a = clic.datos;
+      const b = pago.datos;
+    preguntas:
+      - { nombre: a, vez: 1, opciones: ['null', 'unknown', 'any'] }
+      - { nombre: b, vez: 1, opciones: ['null', 'number', 'number | null'] }
+    bien: 'Sin decir nada, el valor por defecto.'
+    mal: 'Mira qué hay después del `=`.'
+  - id: orden
+    tipo: opciones
+    enunciado: '¿Cuál está mal escrito?'
+    opciones: ['`type A<X, Y = X> = [X, Y]`', '`type A<X = string, Y> = [X, Y]`', '`type A<X = string, Y = X> = [X, Y]`']
+    correcta: 1
+    bien: 'Los que tienen valor por defecto van al final, como en las funciones.'
+    mal: 'Esa funciona. Un hueco puede usar los anteriores.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Haz que `Resultado<number>` valga sin decir el tipo del error, que casi siempre es `string`.'
+    inicio: |-
+      type Resultado<T, E> = { ok: true; valor: T } | { ok: false; error: E };
+
+      function dividir(a: number, b: number): Resultado<number> {
+        return b === 0 ? { ok: false, error: 'No se puede' } : { ok: true, valor: a / b };
+      }
+
+      const conCodigo: Resultado<number, 404> = { ok: false, error: 404 };
+    solucion: |-
+      type Resultado<T, E = string> = { ok: true; valor: T } | { ok: false; error: E };
+
+      function dividir(a: number, b: number): Resultado<number> {
+        return b === 0 ? { ok: false, error: 'No se puede' } : { ok: true, valor: a / b };
+      }
+
+      const conCodigo: Resultado<number, 404> = { ok: false, error: 404 };
+    prueba: |-
+      const r = dividir(1, 0);
+      console.log(r.ok ? r.valor : r.error, dividir(6, 3).ok);
+    salida: 'No se puede true'
+    pistas:
+      - 'Se escribe igual que en un parámetro: con `=`.'
+      - '`E = string`'
+    bien: 'Lo normal es corto, y lo raro sigue siendo posible.'
+    mal: 'El cambio está en la primera línea.'
+---
+
+export const EDITOR = `type Resultado<T, E = string> =
+  | { ok: true; valor: T }
+  | { ok: false; error: E };
+
+interface Codigo { numero: number; motivo: string }
+
+const simple: Resultado<number> = { ok: false, error: 'Sin red' };
+const detallado: Resultado<number, Codigo> = {
+  ok: false,
+  error: { numero: 404, motivo: 'No está' },
+};
+
+function crearEstado<T = string>(inicial?: T) {
+  return { valor: inicial };
+}
+
+const vacio = crearEstado();
+const conNumero = crearEstado(5);
+
+console.log(simple.ok, detallado.ok, vacio.valor, conNumero.valor);`;
+
+## Míralo
+
+El segundo hueco es siempre igual:
+
+```ts
+type Resultado<T, E> = { ok: true; valor: T } | { ok: false; error: E };
+
+declare const a: Resultado<number, string>;
+declare const b: Resultado<Date, string>;
+declare const c: Resultado<string[], string>;
+```
+
+## Pruébalo
+
+<Tubo titulo="Con un valor por defecto" tipos codigo={'type Caja<T = string> = { valor: T }'} rotulo="{ valor: T }" llamadas={[
+  { v: 'Caja', entra: 'nada', hueco: 'string', dice: 'Ni siquiera hacen falta los `<>`. Se usa el de siempre.' },
+  { v: 'Caja<number>', entra: 'number', hueco: 'number', dice: 'Si lo dices, manda lo tuyo.' },
+]} />
+
+## La idea
+
+Un hueco puede tener valor por defecto, con `=`, igual que un parámetro:
+
+```ts
+type Resultado<T, E = string> = { ok: true; valor: T } | { ok: false; error: E };
+```
+
+- Los que lo tienen van **al final**.
+- Pueden apoyarse en los anteriores: `<Entra, Sale = Entra>`.
+- Se combina con una condición: `<T extends object = {}>`. El valor por defecto tiene que cumplirla.
+
+### En las funciones, solo si no hay pista
+
+Primero se intenta deducir. El valor por defecto entra cuando **no hay de dónde sacarlo**. `crearEstado()` da `string`; `crearEstado(5)` da `number`.
+
+### `unknown` es un buen valor por defecto
+
+Si quien usa el tipo no dice nada, mejor que tenga que comprobar:
+
+```ts
+interface Mensaje<Datos = unknown> { de: string; datos: Datos }
+```
+
+Con `any` sería más cómodo, y peor: se colaría sin avisar.
+
+### Para ampliar sin romper
+
+Añadir un hueco a un tipo que ya usa mucha gente rompe todos los usos. Si le pones un valor por defecto igual a lo de antes, nadie se entera.
+
+## El código
+
+Toca `simple`, `detallado`, `vacio` y `conNumero`.
+
+<Editor archivo="defecto.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2344]} codigo={`interface Pagina<T extends object = string> {\n  elementos: T[];\n}`}>
+  <p>El valor por defecto no cumple su propia condición: <code>string</code> no es un <code>object</code>. Tendría que ser algo como <code>Record&lt;string, unknown&gt;</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+```ts
+type Resultado<T, E = string> = { ok: true; valor: T } | { ok: false; error: E };
+
+declare const a: Resultado<number>;
+declare const b: Resultado<Date>;
+```
+
+<Resumen>
+
+## En resumen
+
+- `T = string` da un tipo por defecto.
+- Van al final.
+- En las funciones, antes se intenta deducir.
+- `unknown` es mejor valor por defecto que `any`.
+
+<Esquema slot="dibujo" pares={[['`Caja`', '`{ valor: string }`'], ['`Caja<number>`', '`{ valor: number }`']]} />
+
+</Resumen>

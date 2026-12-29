@@ -1,0 +1,168 @@
+---
+minutos: 9
+cabecera: 'Arrays y `readonly`'
+pregunta: 'Le pasas una lista a una función y vuelve ordenada de otra forma. ¿Cómo se prohíbe?'
+resumen: Cómo se escribe el tipo de una lista, qué pasa con las listas mezcladas y cómo protegerlas con readonly.
+ejercicios:
+  - id: mezcla
+    tipo: compilador
+    enunciado: '¿Qué tipo tiene cada cosa?'
+    codigo: |-
+      const mezcla = [1, 'dos', 3];
+      const uno = mezcla[0];
+      const fijos: readonly number[] = [1, 2];
+      const copia = [...fijos];
+    preguntas:
+      - { nombre: mezcla, vez: 1, opciones: ['(string | number)[]', 'number[]', 'any[]'] }
+      - { nombre: uno, vez: 1, opciones: ['number', 'string | number', '1'] }
+      - { nombre: copia, vez: 1, opciones: ['readonly number[]', 'number[]', 'number'] }
+    bien: 'Al copiar con `...` sale una lista nueva, y esa sí se puede cambiar.'
+    mal: 'El compilador no recuerda qué hay en cada posición de una lista normal.'
+  - id: readonly
+    tipo: opciones
+    enunciado: 'Con `lista: readonly number[]`, ¿qué se puede hacer?'
+    opciones: ['`lista.push(4)`', '`lista.map((n) => n * 2)`', '`lista[0] = 9`']
+    correcta: 1
+    bien: '`map` no toca la lista: devuelve otra.'
+    mal: 'Eso cambiaría la lista.'
+  - id: compila
+    tipo: compila
+    enunciado: '`mayores` ordena la lista de quien la llama. Haz que devuelva los dos mayores sin tocar la original.'
+    inicio: |-
+      function mayores(notas: readonly number[]) {
+        return notas.sort((a, b) => b - a).slice(0, 2);
+      }
+    solucion: |-
+      function mayores(notas: readonly number[]) {
+        return [...notas].sort((a, b) => b - a).slice(0, 2);
+      }
+    prueba: |-
+      const notas = [5, 9, 7];
+      console.log(mayores(notas).join(' '));
+      console.log(notas.join(' '));
+    salida: "9 7\n5 9 7"
+    pistas:
+      - '`sort` ordena la misma lista, y una `readonly` no la tiene.'
+      - 'Copia primero: `[...notas]`.'
+      - 'JavaScript también tiene `toSorted`, que devuelve otra lista.'
+    bien: 'El `readonly` te avisó de un fallo muy difícil de encontrar.'
+    mal: 'No quites `readonly`: copia la lista.'
+---
+
+export const ORDENA = `function mejor(notas: number[]) {
+  return notas.sort((a, b) => b - a)[0];
+}
+
+const notas = [5, 9, 7];
+console.log(mejor(notas));
+console.log(notas);`;
+export const PROTEGE = `function mejor(notas: readonly number[]) {
+  return notas.sort((a: number, b: number) => b - a)[0];
+}
+
+const notas = [5, 9, 7];`;
+export const COPIA = `function mejor(notas: readonly number[]) {
+  return [...notas].sort((a, b) => b - a)[0];
+}
+
+const notas = [5, 9, 7];
+console.log(mejor(notas));
+console.log(notas);`;
+export const EDITOR = `const notas = [5, 9, 7];
+
+function mejor(lista: readonly number[]) {
+  return lista.toSorted((a, b) => b - a)[0];
+}
+
+const primera = mejor(notas);
+const dobles = notas.map((nota) => nota * 2);
+
+console.log(primera, dobles, notas);`;
+export const PASA = `const fija: readonly string[] = ['a', 'b'];
+const otra: string[] = fija;`;
+
+## Míralo
+
+Pides la mejor nota. Funciona. Pero mira la segunda línea del resultado:
+
+<Prueba titulo="¿Quién movió las notas?" corre opciones={[
+  { v: 'Sin proteger', codigo: ORDENA, dice: '`sort` ordena **la misma lista**. La función devolvió un número y, de paso, desordenó lo tuyo.' },
+  { v: 'Con copia', codigo: COPIA, dice: 'Los tres puntos hacen una lista nueva. La tuya sigue igual.' },
+]} />
+
+El tipo `number[]` no dice si la función va a tocar la lista. Hay otro que sí.
+
+## Pruébalo
+
+<Codigo espera={[2339]} codigo={PROTEGE}>
+  <p>«<code>sort</code> no existe en <code>readonly number[]</code>». Una lista de solo lectura no tiene los métodos que cambian la lista. Al escribir <code>readonly</code>, el fallo sale a la luz.</p>
+</Codigo>
+
+## La idea
+
+### Una lista de algo
+
+`number[]` se lee «lista de números». Hay otra forma, `Array<number>`, que significa lo mismo. Usa la primera y resérvate la segunda para tipos largos.
+
+| Se escribe | Es |
+|---|---|
+| `string[]` | Lista de textos |
+| `(string \| number)[]` | Lista con textos y números mezclados |
+| `number[][]` | Lista de listas de números |
+| `readonly number[]` | Lista de números que no se puede cambiar |
+
+Los paréntesis importan. `string | number[]` es otra cosa: un texto, o una lista de números.
+
+### Lo que el compilador no sabe
+
+Sabe **qué clase de cosas** hay en la lista, no cuántas. Por eso `lista[10]` tiene tipo `number` aunque la lista tenga tres. Al ejecutar, sería `undefined`. En la sección 3 verás la opción que lo vigila.
+
+### `readonly`: mirar sin tocar
+
+`readonly` quita del tipo todo lo que cambia la lista: `push`, `pop`, `sort`, `lista[0] = …`. Lo demás sigue ahí.
+
+<Cabe titulo="¿Dónde cabe cada lista?" antes={'declare const normal: number[];\ndeclare const fija: readonly number[];'} tipos={[
+  { v: 'number[]', dice: 'Pide permiso para cambiarla. Una lista `readonly` no lo da.' },
+  { v: 'readonly number[]', dice: 'Solo pide mirar. Vale cualquier lista de números, también las normales.' },
+]} valores={['normal', 'fija', '[1, 2]', '[]', "['a']"]} />
+
+De ahí sale un buen hábito: si tu función **solo lee** la lista, pide `readonly`. Aceptará más y prometerá más.
+
+### Es solo para el compilador
+
+`readonly` se borra. No congela nada al ejecutar: impide que **tu código** la cambie.
+
+## El código
+
+`toSorted` es JavaScript moderno: ordena y devuelve otra lista. Cámbialo por `sort` y mira qué pasa.
+
+<Editor archivo="notas.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[4104]} codigo={PASA}>
+  <p>«<code>fija</code> es de solo lectura y no se puede asignar a <code>string[]</code>». Si se permitiera, podrías cambiarla a través de <code>otra</code>. Cópiala: <code>[...fija]</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+```ts
+function mejor(notas: readonly number[]) {
+  return [...notas].sort((a, b) => b - a)[0];
+}
+```
+
+El tipo del parámetro cuenta la verdad: «miro tus notas, no las toco». Y si alguien lo olvida, no compila.
+
+<Resumen>
+
+## En resumen
+
+- `number[]` es una lista de números.
+- El compilador sabe qué hay, no cuántos hay.
+- `readonly` quita lo que cambia la lista.
+- Si tu función solo lee, pide `readonly`.
+
+<Esquema slot="dibujo" dos={[['`number[]`', 'Leer', 'Cambiar'], ['`readonly number[]`', 'Leer']]} />
+
+</Resumen>

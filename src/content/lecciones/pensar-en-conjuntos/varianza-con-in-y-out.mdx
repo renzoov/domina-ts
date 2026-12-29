@@ -1,0 +1,174 @@
+---
+minutos: 11
+version: '4.7'
+cabecera: 'Varianza, con `in` y `out`'
+pregunta: 'Un perro es un animal. ¿Una caja de perros es una caja de animales?'
+resumen: Qué es la varianza en TypeScript, por qué los parámetros van al revés y cuándo escribir in y out.
+ejercicios:
+  - id: sentido
+    tipo: opciones
+    enunciado: 'Algo que **solo da** perros, ¿vale donde se pide algo que dé animales?'
+    opciones: ['Sí', 'No']
+    correcta: 0
+    bien: 'Quien esperaba un animal recibe un perro, y le sirve.'
+    mal: 'Ponte en el lugar de quien recibe.'
+  - id: recibe
+    tipo: opciones
+    enunciado: 'Algo que **solo acepta** perros, ¿vale donde se pide algo que acepte animales?'
+    opciones: ['Sí', 'No']
+    correcta: 1
+    bien: 'Le podrían dar un gato.'
+    mal: '¿Qué pasa si le mandan un gato?'
+  - id: compila
+    tipo: compila
+    enunciado: 'Haz que `Fuente` sea de solo dar, para que una fuente de perros valga como fuente de animales.'
+    inicio: |-
+      interface Animal { nombre: string }
+      interface Perro extends Animal { raza: string }
+
+      interface Fuente<T> {
+        dar: () => T;
+        devolver: (x: T) => void;
+      }
+
+      const perros: Fuente<Perro> = { dar: () => ({ nombre: 'Toby', raza: 'Galgo' }) };
+      const animales: Fuente<Animal> = perros;
+    solucion: |-
+      interface Animal { nombre: string }
+      interface Perro extends Animal { raza: string }
+
+      interface Fuente<T> {
+        dar: () => T;
+      }
+
+      const perros: Fuente<Perro> = { dar: () => ({ nombre: 'Toby', raza: 'Galgo' }) };
+      const animales: Fuente<Animal> = perros;
+    prueba: 'console.log(animales.dar().nombre);'
+    salida: Toby
+    pistas:
+      - 'Hay una propiedad que **recibe** un `T`, y estropea el sentido.'
+      - 'Quita `devolver`.'
+    bien: 'Si solo sale, lo concreto cabe en lo general.'
+    mal: '¿Qué parte de `Fuente` acepta cosas?'
+---
+
+export const ANI = `interface Animal { nombre: string }
+interface Perro extends Animal { raza: string }
+`;
+export const DA = `${ANI}
+interface Criadero<T> { dar: () => T }
+
+declare const dePerros: Criadero<Perro>;
+declare const deAnimales: Criadero<Animal>;
+
+const a: Criadero<Animal> = dePerros;
+const b: Criadero<Perro> = deAnimales;`;
+export const RECIBE = `${ANI}
+interface Veterinario<T> { curar: (x: T) => void }
+
+declare const dePerros: Veterinario<Perro>;
+declare const deAnimales: Veterinario<Animal>;
+
+const a: Veterinario<Perro> = deAnimales;
+const b: Veterinario<Animal> = dePerros;`;
+export const AMBOS = `${ANI}
+interface Caseta<T> { sacar: () => T; meter: (x: T) => void }
+
+declare const dePerros: Caseta<Perro>;
+declare const deAnimales: Caseta<Animal>;
+
+const a: Caseta<Animal> = dePerros;
+const b: Caseta<Perro> = deAnimales;`;
+export const EDITOR = `interface Animal { nombre: string }
+interface Perro extends Animal { raza: string }
+
+interface Productor<out T> { dar: () => T }
+interface Consumidor<in T> { usar: (x: T) => string }
+
+const criadero: Productor<Perro> = { dar: () => ({ nombre: 'Toby', raza: 'Galgo' }) };
+const clinica: Consumidor<Animal> = { usar: (a) => 'Curando a ' + a.nombre };
+
+const deAnimales: Productor<Animal> = criadero;
+const soloPerros: Consumidor<Perro> = clinica;
+
+console.log(soloPerros.usar(criadero.dar()), deAnimales.dar().nombre);`;
+
+## Míralo
+
+Tres sitios donde hay perros. Mira qué línea falla en cada uno:
+
+<Prueba titulo="¿Cuál se puede cambiar por cuál?" opciones={[
+  { v: 'Da perros', codigo: DA, espera: [2322], dice: 'Un criadero de perros vale como criadero de animales. **En el mismo sentido** que perro → animal.' },
+  { v: 'Recibe perros', codigo: RECIBE, espera: [2322], dice: 'Un veterinario de animales vale para perros. **Al revés**: el de perros no sabría qué hacer con un gato.' },
+  { v: 'Da y recibe', codigo: AMBOS, espera: [2322, 2322], dice: 'Una caseta donde se sacan y se meten no se puede cambiar **en ningún sentido**.' },
+]} />
+
+## Pruébalo
+
+<Tubo titulo="El veterinario de perros" antes={ANI} codigo={"function curarPerro(p: Perro) { return 'Un ' + p.raza + ' curado'; }\nconst toby = { nombre: 'Toby', raza: 'Galgo' };\nconst michi = { nombre: 'Michi' };"} rotulo="curarPerro" llamadas={[
+  { v: 'curarPerro(toby)', entra: 'toby', dice: 'Es un perro. Todo en orden.' },
+  { v: 'curarPerro(michi)', entra: 'michi', espera: [2741], dice: 'Por esto no puede hacerse pasar por veterinario de animales: le llegarían gatos.' },
+]} />
+
+## La idea
+
+`Perro` cabe en `Animal`. La **varianza** responde a la siguiente pregunta: ¿qué pasa con `Algo<Perro>` y `Algo<Animal>`? Depende de qué haga `Algo` con el tipo.
+
+| Si `T` solo… | Entonces | Nombre |
+|---|---|---|
+| **Sale** | Mismo sentido: `Algo<Perro>` cabe en `Algo<Animal>` | Covariante, `out` |
+| **Entra** | Al revés: `Algo<Animal>` cabe en `Algo<Perro>` | Contravariante, `in` |
+| **Entra y sale** | Ninguno de los dos | Invariante, `in out` |
+
+No hace falta memorizar los nombres. Hazte la pregunta: **¿qué podría recibir, y sabría usarlo?**
+
+### Ya lo usabas
+
+Las funciones son el mejor ejemplo. En lo que devuelven, el mismo sentido. En lo que piden, al revés. Por eso `(a: Animal) => void` vale donde se pide `(p: Perro) => void`.
+
+### `in` y `out`
+
+El compilador deduce la varianza solo. Escribir `in` y `out` sirve para dos cosas: **documentar** lo que pretendías, y que avise si alguien lo rompe. También ahorra trabajo en tipos muy grandes.
+
+Casi nunca los necesitarás en una aplicación. Los verás en librerías.
+
+### El hueco: los métodos
+
+Escrito como método, `meter(x: T): void`, TypeScript es más permisivo y deja pasar los dos sentidos. Como propiedad, `meter: (x: T) => void`, es estricto. La próxima lección lo recoge con los demás huecos.
+
+## El código
+
+Añade `devolver: (x: T) => void` a `Productor`. `out` protesta: ya no solo sale.
+
+<Editor archivo="varianza.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2636]} codigo={`interface Buzon<out T> {\n  leer: () => T;\n  dejar: (carta: T) => void;\n}`}>
+  <p>Prometiste que <code>T</code> solo sale, y <code>dejar</code> lo recibe. O es <code>in out</code>, o separas el buzón en dos: uno para leer y otro para dejar.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Depende de para qué sea la caja. Si solo se saca, sí. Si también se mete, no: alguien metería un gato en la caja de los perros.
+
+```ts
+interface Animal { nombre: string }
+interface Perro extends Animal { raza: string }
+
+declare const perros: readonly Perro[];
+const animales: readonly Animal[] = perros; // solo se lee: seguro
+```
+
+<Resumen>
+
+## En resumen
+
+- Si solo sale, va en el mismo sentido.
+- Si solo entra, va al revés.
+- Si entra y sale, no se puede cambiar.
+- `in` y `out` lo dejan por escrito.
+
+<Esquema slot="dibujo" pares={[['`out T`', 'Perro → Animal'], ['`in T`', 'Animal → Perro'], ['`in out T`', 'Ninguno']]} />
+
+</Resumen>

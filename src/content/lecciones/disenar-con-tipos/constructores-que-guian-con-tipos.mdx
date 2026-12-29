@@ -1,0 +1,180 @@
+---
+minutos: 9
+cabecera: 'Constructores que guían con tipos'
+pregunta: 'Para enviar una petición hace falta una dirección. ¿Puede el editor no ofrecerte `enviar` hasta que la pongas?'
+resumen: Cómo diseñar una API por pasos en TypeScript para que cada paso ofrezca solo lo que toca y no se pueda usar a medias.
+ejercicios:
+  - id: como
+    tipo: opciones
+    enunciado: '¿Cómo se impide llamar a `enviar` demasiado pronto?'
+    opciones: ['Lanzando un error', 'El primer paso devuelve un tipo que no tiene `enviar`', 'Con un comentario']
+    correcta: 1
+    bien: 'Lo que no se ve en el editor no se usa.'
+    mal: 'Se puede evitar antes de ejecutar.'
+  - id: ordena
+    tipo: ordena
+    enunciado: 'Ordena una consulta que se construye por pasos.'
+    pasos: ['`desde(''libros'')`', '`donde(''autor'', ''Ana'')`', '`limite(10)`', '`texto()`']
+    bien: 'Cada paso abre la puerta del siguiente.'
+    mal: 'Primero de dónde; al final, el resultado.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Que `cocinar` solo aparezca después de `conBase`. Cambia los tipos, no el código.'
+    inicio: |-
+      interface Pizza {
+        conBase(base: string): Pizza;
+        con(ingrediente: string): Pizza;
+        cocinar(): string;
+      }
+
+      const lista = (p: string[]): Pizza => ({
+        conBase: (b) => lista([...p, b]),
+        con: (i) => lista([...p, i]),
+        cocinar: () => p.join(' + '),
+      });
+      const pizza = (): Pizza => lista([]);
+
+      // @ts-expect-error: sin base no se cocina
+      const falla = () => pizza().cocinar();
+    solucion: |-
+      interface SinBase {
+        conBase(base: string): Pizza;
+      }
+      interface Pizza {
+        con(ingrediente: string): Pizza;
+        cocinar(): string;
+      }
+
+      const lista = (p: string[]): Pizza => ({
+        con: (i) => lista([...p, i]),
+        cocinar: () => p.join(' + '),
+      });
+      const pizza = (): SinBase => ({ conBase: (b) => lista([b]) });
+
+      // @ts-expect-error: sin base no se cocina
+      const falla = () => pizza().cocinar();
+    prueba: "console.log(pizza().conBase('fina').con('queso').con('setas').cocinar());"
+    salida: 'fina + queso + setas'
+    pistas:
+      - 'Hacen falta dos interfaces: una para el principio, que solo tiene `conBase`.'
+      - '`pizza()` devuelve la primera. `conBase` devuelve la segunda.'
+      - 'Basta con cambiar el tipo de `pizza`: `(): SinBase => lista([])`, si `Pizza` conserva `conBase`.'
+    bien: 'El editor ya no enseña `cocinar` al principio.'
+    mal: '`pizza()` no puede devolver algo que tenga `cocinar`.'
+---
+
+export const EDITOR = `interface SinUrl {
+  url(direccion: string): Lista;
+}
+interface Lista {
+  cabecera(nombre: string, valor: string): Lista;
+  describir(): string;
+}
+
+function lista(url: string, cabeceras: readonly string[] = []): Lista {
+  return {
+    cabecera: (nombre, valor) => lista(url, [...cabeceras, nombre + ': ' + valor]),
+    describir: () => ['GET ' + url, ...cabeceras].join(' | '),
+  };
+}
+
+const peticion = (): SinUrl => ({ url: (direccion) => lista(direccion) });
+
+const mia = peticion()
+  .url('/libros')
+  .cabecera('Idioma', 'es')
+  .cabecera('Formato', 'json');
+
+console.log(mia.describir());`;
+
+## Míralo
+
+<Prueba titulo="Una petición sin dirección" corre opciones={[
+  { v: 'Un solo tipo', codigo: "class Peticion {\n  private direccion?: string;\n  url(d: string) { this.direccion = d; return this; }\n  describir() { return 'GET ' + this.direccion; }\n}\n\nconsole.log(new Peticion().describir());", dice: 'Compila, y pide `undefined`. `describir` estaba a la vista desde el principio.' },
+  { v: 'Por pasos', codigo: "interface Lista { describir(): string }\ninterface SinUrl { url(d: string): Lista }\n\nconst peticion = (): SinUrl => ({ url: (d) => ({ describir: () => 'GET ' + d }) });\n\nconsole.log(peticion().url('/libros').describir());", dice: 'El primer paso solo ofrece `url`. No hay forma de saltárselo.' },
+]} />
+
+## Pruébalo
+
+<Recorre titulo="Cada paso abre el siguiente" codigo={EDITOR} pasos={[
+  { l: 16, dice: 'Empiezas aquí. Lo que recibes es un `SinUrl`.' },
+  { l: 1, dice: 'Y un `SinUrl` solo sabe hacer una cosa: pedirte la dirección.' },
+  { l: 19, dice: 'Al ponerla, cambias de tipo: ahora tienes una `Lista`.' },
+  { l: 5, dice: '`cabecera` devuelve otra `Lista`. La puedes repetir.' },
+  { l: 23, ve: ['mia', 2], dice: 'Y `describir` ya está disponible.' },
+]} />
+
+## La idea
+
+Un **constructor por pasos** (en inglés, *builder*) arma algo complicado llamada a llamada. Con tipos se puede hacer algo mejor: que cada paso devuelva **un tipo distinto**, con solo lo que tiene sentido en ese momento.
+
+El editor se convierte en la guía. Escribes un punto y ves lo que toca.
+
+### Cómo se diseña
+
+1. Dibuja los pasos y qué se puede hacer en cada uno.
+2. Una interfaz para cada paso.
+3. Cada método devuelve la interfaz del siguiente.
+
+### Antes de hacerlo, un objeto
+
+La mayoría de las veces sobra. Si los datos se conocen todos a la vez, un objeto con sus propiedades obligatorias hace lo mismo:
+
+```ts
+interface Opciones { url: string; cabeceras?: Record<string, string> }
+declare function pedir(opciones: Opciones): string;
+
+pedir({ url: '/libros' });
+```
+
+`url` es obligatoria, y ya está. Tres líneas.
+
+### Cuándo compensa por pasos
+
+- Lo que puedes hacer **depende** de lo anterior.
+- Se repiten pasos: filtros, columnas, cabeceras.
+- Cada paso **añade algo al tipo** del resultado. Lo hacen las librerías de bases de datos: eliges columnas y el resultado tiene justo esas.
+
+### Mejor sin cambiar el objeto
+
+En el ejemplo, cada paso crea uno nuevo. Así puedes guardar una petición a medias y sacar dos de ella, sin que se estorben.
+
+## El código
+
+Borra `.url('/libros')` y mira cómo se queja la línea siguiente.
+
+<Editor archivo="peticion.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2339]} codigo={`interface Lista { enviar(): string }\ninterface SinUrl { url(d: string): Lista }\ndeclare function peticion(): SinUrl;\n\npeticion().enviar();`}>
+  <p>«<code>enviar</code> no existe en <code>SinUrl</code>». El nombre del tipo cuenta qué falta. Elígelo pensando en este mensaje.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Sí. Basta con que el primer paso no lo tenga:
+
+```ts
+interface Lista { enviar(): string }
+interface SinUrl { url(direccion: string): Lista }
+
+const peticion = (): SinUrl => ({
+  url: (direccion) => ({ enviar: () => 'GET ' + direccion }),
+});
+
+peticion().url('/libros').enviar();
+```
+
+<Resumen>
+
+## En resumen
+
+- Cada paso devuelve un tipo con lo que toca.
+- El editor guía a quien lo usa.
+- Si se sabe todo a la vez, basta un objeto.
+- El nombre del paso aparece en el error.
+
+<Esquema slot="dibujo" camino={['`SinUrl`', '`.url()`', '`Lista`', '`.enviar()`']} />
+
+</Resumen>

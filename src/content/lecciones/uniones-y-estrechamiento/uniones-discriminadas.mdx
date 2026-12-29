@@ -1,0 +1,200 @@
+---
+minutos: 11
+cabecera: 'Uniones discriminadas'
+pregunta: 'Una pantalla está cargando, tiene datos o falló. ¿Cómo impides que tenga datos y error a la vez?'
+resumen: Cómo modelar estados con una propiedad común de tipo literal y dejar que TypeScript elija la forma correcta en cada rama.
+ejercicios:
+  - id: marca
+    tipo: opciones
+    enunciado: '¿Qué propiedad sirve para distinguir los dos casos?'
+    codigo: |-
+      type Pago =
+        | { metodo: 'tarjeta'; importe: number; ultimos: string }
+        | { metodo: 'efectivo'; importe: number };
+    opciones: ['`metodo`', '`importe`', '`ultimos`']
+    correcta: 0
+    bien: 'Está en los dos, y en cada uno vale una cosa distinta.'
+    mal: 'Tiene que estar en todos los casos y valer algo distinto en cada uno.'
+  - id: compilador
+    tipo: compilador
+    enunciado: 'La pregunta por `tipo` cambia el objeto entero.'
+    codigo: |-
+      type Figura = { tipo: 'circulo'; radio: number } | { tipo: 'cuadro'; lado: number };
+
+      function area(f: Figura) {
+        if (f.tipo === 'circulo') return f.radio ** 2 * 3.14;
+        const lado = f.lado;
+        return lado ** 2;
+      }
+    preguntas:
+      - { nombre: f, vez: 1, opciones: ['Figura', "{ tipo: 'circulo'; radio: number; }", 'any'] }
+      - { nombre: f, vez: 3, opciones: ['Figura', "{ tipo: 'circulo'; radio: number; }", "{ tipo: 'cuadro'; lado: number; }"] }
+      - { nombre: f, vez: 4, opciones: ['Figura', "{ tipo: 'circulo'; radio: number; }", "{ tipo: 'cuadro'; lado: number; }"] }
+    bien: 'Preguntas por una propiedad y se estrecha todo el objeto.'
+    mal: '¿Qué casos quedan después del `return`?'
+  - id: compila
+    tipo: compila
+    enunciado: 'Añade el caso `texto`, con una propiedad `cuerpo`, y haz que `ver` lo muestre.'
+    inicio: |-
+      type Mensaje =
+        | { tipo: 'foto'; url: string }
+        | { tipo: 'audio'; segundos: number };
+
+      function ver(m: Mensaje): string {
+        switch (m.tipo) {
+          case 'foto': return 'Foto en ' + m.url;
+          case 'audio': return 'Audio de ' + m.segundos + ' s';
+        }
+      }
+    solucion: |-
+      type Mensaje =
+        | { tipo: 'foto'; url: string }
+        | { tipo: 'audio'; segundos: number }
+        | { tipo: 'texto'; cuerpo: string };
+
+      function ver(m: Mensaje): string {
+        switch (m.tipo) {
+          case 'foto': return 'Foto en ' + m.url;
+          case 'audio': return 'Audio de ' + m.segundos + ' s';
+          case 'texto': return m.cuerpo;
+        }
+      }
+    prueba: |-
+      const m: Mensaje = { tipo: 'texto', cuerpo: 'Hola' };
+      console.log(ver(m), '/', ver({ tipo: 'audio', segundos: 4 }));
+    salida: 'Hola / Audio de 4 s'
+    pistas:
+      - 'Primero el tipo: otra línea con `|`.'
+      - 'Al añadirlo, el compilador te dirá que `ver` no lo contempla.'
+    bien: 'Primero el tipo, y él te lleva a lo que falta.'
+    mal: 'Son dos cambios: el tipo y el `switch`.'
+---
+
+export const MAL = `interface Pantalla {
+  cargando: boolean;
+  datos?: string[];
+  error?: string;
+}
+
+const rara: Pantalla = { cargando: true, datos: ['Ana'], error: 'Sin red' };
+
+function pintar(p: Pantalla) {
+  if (p.error) return p.error;
+  if (!p.cargando) return p.datos.join(', ');
+}`;
+export const BIEN = `type Pantalla =
+  | { estado: 'cargando' }
+  | { estado: 'lista'; datos: string[] }
+  | { estado: 'fallo'; error: string };
+
+function pintar(p: Pantalla) {
+  if (p.estado === 'fallo') return p.error;
+  if (p.estado === 'lista') return p.datos.join(', ');
+  return 'Cargando…';
+}`;
+export const EDITOR = `type Pantalla =
+  | { estado: 'cargando' }
+  | { estado: 'lista'; datos: string[] }
+  | { estado: 'fallo'; error: string };
+
+function pintar(p: Pantalla) {
+  switch (p.estado) {
+    case 'cargando': return 'Cargando…';
+    case 'lista': return p.datos.length + ' personas';
+    case 'fallo': return 'Vaya: ' + p.error;
+  }
+}
+
+console.log(pintar({ estado: 'cargando' }));
+console.log(pintar({ estado: 'lista', datos: ['Ana', 'Luis'] }));
+console.log(pintar({ estado: 'fallo', error: 'sin red' }));`;
+
+## Míralo
+
+<Prueba titulo="El estado de una pantalla" opciones={[
+  { v: 'Con opcionales', codigo: MAL, espera: [18048], dice: '`rara` está cargando, con datos y con error a la vez, y el tipo lo permite. Encima, `datos` siempre puede faltar.' },
+  { v: 'Con una unión', codigo: BIEN, dice: 'Tres casos y ninguno más. En cada rama está justo lo que tiene que estar.' },
+]} />
+
+## Pruébalo
+
+<Recorre titulo="Una pregunta estrecha todo el objeto" codigo={BIEN} pasos={[
+  { l: 6, ve: ['p', 1], dice: 'Al entrar puede ser cualquiera de los tres.' },
+  { l: 7, ve: ['p', 3], dice: '`estado` es `"fallo"`. Solo un caso tiene ese valor, y ese caso trae `error`.' },
+  { l: 8, ve: ['p', 5], dice: 'Aquí ya hay `datos`, seguro y sin `?`.' },
+  { l: 9, dice: 'Solo queda `cargando`, que no lleva nada más.' },
+]} />
+
+## La idea
+
+Una **unión discriminada** son varios objetos que comparten una propiedad, y en cada uno esa propiedad vale una cosa distinta. Es como la etiqueta de un paquete: la lees y ya sabes qué hay dentro.
+
+```ts
+type Resultado =
+  | { ok: true; valor: number }
+  | { ok: false; error: string };
+```
+
+Hacen falta tres cosas:
+
+1. **Una propiedad común.** Suele llamarse `tipo`, `estado` o `kind`.
+2. **Con un valor literal** en cada caso: `'lista'`, no `string`.
+3. **Unir los casos** con `|`.
+
+Al preguntar por ella, el compilador descarta los casos que no coinciden. Con `if`, con `switch` o con `?:`, da igual.
+
+### Por qué cambia la forma de programar
+
+Con propiedades opcionales describes **todas las combinaciones**, también las absurdas: tres opciones dan ocho mezclas. Con la unión describes solo **las que existen**.
+
+### No separes la etiqueta de su objeto
+
+Funciona también si desestructuras en el mismo sitio, `const { estado } = p`, pero entonces `p` se estrecha y las demás propiedades se leen de `p`.
+
+### La etiqueta tiene que ser literal
+
+Si escribes el objeto en una variable suelta, `estado` se ensancha a `string` y deja de encajar. Anota la variable, `const p: Pantalla = …`, o usa `as const`.
+
+## El código
+
+Añade un caso `{ estado: 'vacia' }` a la unión. `pintar` pasará a devolver también `undefined`: la próxima lección hace que eso sea un error.
+
+<Editor archivo="pantalla.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="¿Compila?" espera={[2339]} opciones={['Sí', 'No']} correcta={1} codigo={`type Resultado = { ok: true; valor: number } | { ok: false; error: string };\n\nfunction leer(r: Resultado) {\n  return r.valor ?? 0;\n}`}>
+  <p><code>valor</code> no está en todos los casos, así que no se puede ni leer. Primero la etiqueta: <code>r.ok ? r.valor : 0</code>.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={`type Pantalla = { estado: 'cargando' } | { estado: 'fallo'; error: string };\n\nconst inicio = { estado: 'cargando' };\nconst p: Pantalla = inicio;`}>
+  <p><code>inicio.estado</code> se ensanchó a <code>string</code>: es la trampa de los literales dentro de objetos. Anota <code>inicio</code> al crearlo.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+No se impide con un `if` ni con cuidado. Se impide **no dejando sitio** para ello: ningún caso tiene `datos` y `error`.
+
+```ts
+type Pantalla =
+  | { estado: 'cargando' }
+  | { estado: 'lista'; datos: string[] }
+  | { estado: 'fallo'; error: string };
+```
+
+Es la idea más útil de todo el curso. Vuelve con más fuerza en la sección 13.
+
+<Resumen>
+
+## En resumen
+
+- Una propiedad común, con un valor literal en cada caso.
+- Al preguntar por ella se estrecha el objeto entero.
+- Describe solo los estados que existen.
+- Mejor que muchos opcionales sueltos.
+
+<Esquema slot="dibujo" pares={[["`'cargando'`", 'Nada más'], ["`'lista'`", '`datos`'], ["`'fallo'`", '`error`']]} />
+
+</Resumen>

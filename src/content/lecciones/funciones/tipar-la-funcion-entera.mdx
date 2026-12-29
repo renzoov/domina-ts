@@ -1,0 +1,162 @@
+---
+minutos: 8
+cabecera: 'Tipar la función entera'
+pregunta: 'Cinco funciones con los mismos parámetros y el mismo resultado. ¿Lo escribes cinco veces?'
+resumen: Cómo escribir el tipo de una función completa, darle nombre y reutilizarlo, también en objetos y funciones con propiedades.
+ejercicios:
+  - id: leer
+    tipo: opciones
+    enunciado: '`type F = (texto: string) => boolean`. ¿Qué función cabe?'
+    opciones: ['`(t) => t.length`', '`(t) => t.length > 3`', '`(t) => t.toUpperCase()`']
+    correcta: 1
+    bien: 'Entra un texto y sale un sí o un no.'
+    mal: 'Mira lo que sale: tiene que ser `boolean`.'
+  - id: nombres
+    tipo: opciones
+    enunciado: '¿El nombre del parámetro en el tipo tiene que coincidir con el de la función?'
+    codigo: |-
+      type Filtro = (texto: string) => boolean;
+      const corto: Filtro = (palabra) => palabra.length < 5;
+    opciones: ['Sí', 'No: cuenta la posición']
+    correcta: 1
+    bien: 'El nombre en el tipo es solo una explicación.'
+    mal: 'Compila, y se llaman distinto.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Crea el tipo `Operacion` para no repetirlo: entran dos números y sale otro.'
+    inicio: |-
+      const sumar: Operacion = (a, b) => a + b;
+      const restar: Operacion = (a, b) => a - b;
+
+      function aplicar(op: Operacion, a: number, b: number) {
+        return op(a, b);
+      }
+    solucion: |-
+      type Operacion = (a: number, b: number) => number;
+
+      const sumar: Operacion = (a, b) => a + b;
+      const restar: Operacion = (a, b) => a - b;
+
+      function aplicar(op: Operacion, a: number, b: number) {
+        return op(a, b);
+      }
+    prueba: 'console.log(aplicar(sumar, 5, 3), aplicar(restar, 5, 3));'
+    salida: '8 2'
+    pistas:
+      - '`type Operacion = (…) => …;`'
+      - 'Entre paréntesis lo que entra, con su tipo. Después de la flecha, lo que sale.'
+    bien: 'Con el tipo puesto, `a` y `b` ya no necesitan anotación.'
+    mal: 'Falta el tipo; las funciones están bien.'
+---
+
+export const REP = `const enEuros = (n: number, decimales: number): string => n.toFixed(decimales) + ' €';
+const enPesos = (n: number, decimales: number): string => '$' + n.toFixed(decimales);
+const enSoles = (n: number, decimales: string): string => 'S/ ' + n.toFixed(Number(decimales));
+
+const formatos = [enEuros, enPesos, enSoles];
+formatos.map((formato) => formato(10, 2));`;
+export const EDITOR = `type Formato = (cantidad: number, decimales: number) => string;
+
+const formatos: Record<string, Formato> = {
+  euros: (n, d) => n.toFixed(d) + ' €',
+  pesos: (n, d) => '$' + n.toFixed(d),
+  soles: (n) => 'S/ ' + Math.round(n),
+};
+
+for (const [nombre, formato] of Object.entries(formatos)) {
+  console.log(nombre, formato(12.5, 2));
+}`;
+
+## Míralo
+
+Tres funciones iguales, con el tipo copiado tres veces. En una se coló un `string`:
+
+<Codigo espera={[2345]} codigo={REP}>
+  <p>El aviso sale al final, donde se usan juntas, y es un lío. Con un tipo común, saldría en <code>enSoles</code>.</p>
+</Codigo>
+
+## Pruébalo
+
+<Cabe titulo="¿Qué función cabe en `(n: number) => string`?" tipos={[
+  { v: '(n: number) => string', dice: 'Entra un número y sale un texto. Se admite no usar el parámetro.' },
+  { v: '(n: number) => void', dice: 'Entra un número y da igual lo que salga.' },
+  { v: '(n: number, t: string) => string', dice: 'Entran dos cosas. Una función puede ignorar alguna: también cabe.' },
+]} valores={['(n) => n.toFixed(2)', "() => 'fijo'", '(n) => n * 2', '(t: string) => t']} />
+
+## La idea
+
+El tipo de una función se escribe con una flecha: a la izquierda lo que entra, a la derecha lo que sale.
+
+```ts
+type Formato = (cantidad: number, decimales: number) => string;
+```
+
+Se parece a una función flecha, pero no lo es. Aquí `string` es un tipo, no un valor.
+
+### Con el tipo puesto, sobran las anotaciones
+
+`const euros: Formato = (n, d) => …`. El compilador ya sabe que `n` y `d` son números, y que tiene que salir un texto.
+
+### Se permite usar menos
+
+`soles: (n) => …` ignora los decimales y encaja igual. Una función que necesita **menos** nunca falla por recibir de más. Al revés sí: una que pide tres no cabe donde solo le darán dos.
+
+### Los nombres no cuentan
+
+`cantidad` en el tipo y `n` en la función son el mismo parámetro. Importa la posición. Pon en el tipo un nombre que explique.
+
+### Funciones con propiedades
+
+En JavaScript una función también es un objeto y puede llevar cosas. Entonces se usan llaves, y la llamada se escribe con dos puntos:
+
+```ts
+interface Contador {
+  (): number;
+  total: number;
+}
+```
+
+Lo verás en librerías. En tu código, casi nunca hace falta.
+
+## El código
+
+El tipo está escrito una vez. Cambia el `string` de `Formato` por `number` y mira los tres avisos, cada uno en su línea.
+
+<Editor archivo="formatos.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="¿Compila?" espera={[2322]} opciones={['Sí', 'No: pide más de lo que le darán']} correcta={1} codigo={`type Aviso = (texto: string) => void;\n\nconst avisar: Aviso = (texto: string, veces: number) => {\n  console.log(texto.repeat(veces));\n};`}>
+  <p>Quien use un <code>Aviso</code> mandará solo un texto. <code>veces</code> sería <code>undefined</code>.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[1385]} codigo={`type Opcional = null | (n: number) => string;`}>
+  <p>«Dentro de una unión, el tipo de una función va entre paréntesis». Sin ellos no se sabe dónde acaba. Escribe <code>null | ((n: number) =&gt; string)</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+```ts
+type Formato = (cantidad: number, decimales: number) => string;
+
+const enEuros: Formato = (n, d) => n.toFixed(d) + ' €';
+const enPesos: Formato = (n, d) => '$' + n.toFixed(d);
+const enSoles: Formato = (n, d) => 'S/ ' + n.toFixed(d);
+```
+
+Una sola promesa y tres funciones que la cumplen.
+
+<Resumen>
+
+## En resumen
+
+- `(entra: A) => B` es el tipo de una función.
+- Con el tipo puesto, no anotes los parámetros.
+- Una función puede usar menos de lo que le dan.
+- En una unión, ponlo entre paréntesis.
+
+<Esquema slot="dibujo" camino={['`number, number`', '`Formato`', '`string`']} />
+
+</Resumen>

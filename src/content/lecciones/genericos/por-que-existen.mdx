@@ -1,0 +1,150 @@
+---
+minutos: 8
+cabecera: 'Por qué existen los genéricos'
+pregunta: 'Una función que devuelve el primer elemento de una lista. ¿Qué tipo devuelve, si la lista puede ser de cualquier cosa?'
+resumen: Qué problema resuelven los genéricos en TypeScript y por qué ni any ni unknown sirven para eso.
+ejercicios:
+  - id: que
+    tipo: opciones
+    enunciado: '¿Qué es `T` en `function primero<T>(lista: T[]): T | undefined`?'
+    opciones: ['Un tipo que ya existe', 'Un hueco que se rellena en cada llamada', 'Una variable que existe al ejecutar']
+    correcta: 1
+    bien: 'Se rellena según lo que mandes.'
+    mal: '`T` es solo un nombre, y no tiene un valor fijo.'
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Rellena el hueco en cada llamada.'
+    codigo: |-
+      function primero<T>(lista: T[]) { return lista.at(0); }
+
+      const a = primero([10, 20]);
+      const b = primero(['sol']);
+      const c = primero([true, 'no']);
+    preguntas:
+      - { nombre: a, vez: 1, opciones: ['number | undefined', 'any', 'T | undefined'] }
+      - { nombre: b, vez: 1, opciones: ['string | undefined', 'unknown', 'number | undefined'] }
+      - { nombre: c, vez: 1, opciones: ['string | boolean | undefined', 'boolean | undefined', 'any'] }
+    bien: 'La misma función, tres resultados.'
+    mal: '¿Qué hay dentro de cada lista?'
+  - id: compila
+    tipo: compila
+    enunciado: 'Haz que `ultimo` recuerde de qué es la lista.'
+    inicio: |-
+      function ultimo(lista: unknown[]) {
+        return lista[lista.length - 1];
+      }
+
+      const grito = ultimo(['a', 'b']).toUpperCase();
+      const doble = ultimo([1, 2]) * 2;
+    solucion: |-
+      function ultimo<T>(lista: T[]): T {
+        return lista[lista.length - 1];
+      }
+
+      const grito = ultimo(['a', 'b']).toUpperCase();
+      const doble = ultimo([1, 2]) * 2;
+    prueba: 'console.log(grito, doble);'
+    salida: 'B 4'
+    pistas:
+      - 'Declara el hueco antes del paréntesis: `ultimo<T>`.'
+      - 'Y úsalo donde estaba `unknown`: `lista: T[]`.'
+    bien: 'Lo que entra decide lo que sale.'
+    mal: 'Sustituye `unknown` por un hueco.'
+---
+
+export const P = `const nombre = primero(['Ana', 'Luis']);
+console.log(nombre);`;
+export const EDITOR = `function primero<T>(lista: T[]): T | undefined {
+  return lista[0];
+}
+
+const nombre = primero(['Ana', 'Luis']);
+const nota = primero([7, 9]);
+const nada = primero<Date>([]);
+
+console.log(nombre?.toUpperCase(), nota?.toFixed(1), nada?.getFullYear());`;
+
+## Míralo
+
+La misma función, escrita de tres maneras:
+
+<Prueba titulo="¿Qué tipo tiene `nombre`?" mira="nombre" opciones={[
+  { v: 'any', codigo: 'function primero(lista: any[]) { return lista[0]; }\n\n' + P, dice: 'Sirve para todo y no sabe nada. El `any` se escapa.' },
+  { v: 'unknown', codigo: 'function primero(lista: unknown[]) { return lista[0]; }\n\n' + P, dice: 'Honrado, y poco útil: tú sabes que era un texto.' },
+  { v: 'Genérica', codigo: 'function primero<T>(lista: T[]) { return lista[0]; }\n\n' + P, dice: 'Entra una lista de textos y sale un texto. **Se conserva la relación**.' },
+]} />
+
+## Pruébalo
+
+Mira cómo se llena el hueco:
+
+<Tubo titulo="`primero`, con un hueco" codigo={'function primero<T>(lista: T[]): T { return lista[0]; }'} rotulo="lista: T[] → T" llamadas={[
+  { v: "primero(['Ana', 'Luis'])", entra: "['Ana', 'Luis']", hueco: 'string', dice: 'La lista es de textos, así que `T` es `string`. Y donde ponía `T`, sale `string`.' },
+  { v: 'primero([7, 9])', entra: '[7, 9]', hueco: 'number', dice: 'Ahora `T` es `number`. La función no ha cambiado.' },
+  { v: 'primero([[1], [2]])', entra: '[[1], [2]]', hueco: 'number[]', dice: 'Una lista de listas: `T` es `number[]`.' },
+]} />
+
+## La idea
+
+Una función normal tiene parámetros para los **valores**. Una función genérica tiene, además, parámetros para los **tipos**. Se escriben entre `<` y `>`.
+
+```ts
+function primero<T>(lista: T[]): T | undefined {
+  return lista[0];
+}
+```
+
+Se lee: «para cualquier tipo `T`, dame una lista de `T` y te devolveré un `T`, o nada».
+
+### Lo que aportan: relaciones
+
+`any` y `unknown` dicen «cualquier cosa». Un genérico dice **«la misma cosa»**. Lo que entra y lo que sale están atados, y eso no se puede contar de otra forma.
+
+### Ya los usabas
+
+`Array<string>`, `Promise<number>`, `Map<string, Date>` y `Record<Dia, number>` son genéricos. El de `useState<Usuario>` en React, también.
+
+### Se borran
+
+`T` no existe al ejecutar. No puedes preguntar `if (T === string)` ni hacer `new T()`.
+
+### El nombre
+
+`T` es una costumbre, de *type*. Con un solo hueco se entiende. Con varios, mejor nombres con sentido: `Clave`, `Valor`, `Entrada`.
+
+## El código
+
+Nadie escribe `<string>` ni `<number>`: el compilador los deduce. Solo en `nada`, donde la lista está vacía, hay que decirlo.
+
+<Editor archivo="primero.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2693]} codigo={`function esDe<T>(x: unknown) {\n  return x instanceof T;\n}`}>
+  <p><code>T</code> es solo un tipo, y se borra. Cuando esto se ejecute no habrá ningún <code>T</code> con el que comparar.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Devuelve **lo que haya en la lista**, sea lo que sea. Con un hueco se puede escribir tal cual:
+
+```ts
+function primero<T>(lista: T[]): T | undefined {
+  return lista[0];
+}
+
+const nombre = primero(['Ana']); // string | undefined
+```
+
+<Resumen>
+
+## En resumen
+
+- Un genérico es un hueco para un tipo.
+- Se rellena en cada uso.
+- Ata lo que entra con lo que sale.
+- Se borra al compilar, como todo tipo.
+
+<Esquema slot="dibujo" camino={['`string[]`', '`T = string`', '`string`']} />
+
+</Resumen>

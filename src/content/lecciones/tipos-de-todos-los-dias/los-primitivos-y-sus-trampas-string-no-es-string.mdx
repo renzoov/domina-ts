@@ -1,0 +1,152 @@
+---
+minutos: 9
+cabecera: 'Los primitivos y sus trampas'
+pregunta: '`string` y `String` se diferencian en una mayúscula. ¿Importa?'
+resumen: Los siete tipos primitivos de TypeScript, por qué String no es string y qué esconde number, con NaN incluido.
+ejercicios:
+  - id: mayuscula
+    tipo: opciones
+    enunciado: '¿Cuál escribirías para decir «un texto»?'
+    opciones: ['`String`', '`string`', '`"string"`']
+    correcta: 1
+    bien: 'En minúscula, siempre.'
+    mal: '`String` es un objeto, y `"string"` es la palabra «string» y nada más.'
+  - id: detective
+    tipo: detective
+    enunciado: 'La cuenta sale `NaN` y el compilador no avisó. ¿Dónde nació?'
+    codigo: |-
+      const texto = 'doce';
+      const cantidad = Number(texto);
+      const total = cantidad * 5;
+      console.log(total);
+    linea: 2
+    salida: NaN
+    bien: '`Number(''doce'')` da `NaN`, y para TypeScript `NaN` es un `number`.'
+    mal: 'La multiplicación solo arrastra lo que le llega.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Quita la mayúscula que sobra y haz que la función devuelva el texto limpio.'
+    inicio: |-
+      function limpiar(texto: String): string {
+        return texto;
+      }
+    solucion: |-
+      function limpiar(texto: string): string {
+        return texto.trim();
+      }
+    prueba: "console.log('[' + limpiar('  hola  ') + ']');"
+    salida: '[hola]'
+    pistas:
+      - 'El error dice que `String` no cabe en `string`.'
+      - 'Para quitar los espacios de los lados, `trim()`.'
+    bien: 'Con minúscula encaja todo.'
+    mal: 'Son dos cosas: el tipo del parámetro y lo que se devuelve.'
+---
+
+export const MAYUS = `function saludar(nombre: String) {
+  const limpio: string = nombre;
+  return 'Hola, ' + limpio;
+}`;
+export const EDITOR = `const titulo = 'Rayuela';
+const paginas = 600;
+const leido = true;
+const enorme = 9007199254740993n;
+const clave = Symbol('id');
+
+const roto = Number('seiscientas');
+console.log(typeof roto, roto, Number.isNaN(roto));
+console.log(enorme + 1n, titulo, paginas, leido, typeof clave);`;
+export const MEZCLA = `const grande = 10n;
+const normal = 5;
+const suma = grande + normal;`;
+
+## Míralo
+
+<Codigo espera={[2322]} codigo={MAYUS}>
+  <p>«<code>string</code> es un primitivo, pero <code>String</code> es un objeto que lo envuelve. Usa <code>string</code> cuando puedas». El propio mensaje trae el consejo.</p>
+</Codigo>
+
+## Pruébalo
+
+Elige un tipo y mira qué valores deja pasar.
+
+<Cabe titulo="¿Qué cabe en cada primitivo?" tipos={[
+  { v: 'string', dice: 'Cualquier texto, también el vacío. Da igual qué comillas uses.' },
+  { v: 'number', dice: 'Enteros, decimales, negativos… y `NaN`, aunque su nombre diga «no es un número».' },
+  { v: 'boolean', dice: 'Solo dos valores: `true` y `false`. Ni `0` ni `\'\'`, aunque en un `if` se comporten como falso.' },
+  { v: 'bigint', dice: 'Enteros sin límite de tamaño. Se escriben con una `n` al final.' },
+]} valores={["'hola'", "''", '42', '-3.5', 'NaN', 'true', '10n', 'null', "new String('hola')"]} />
+
+## La idea
+
+Un **primitivo** es un valor simple, sin propiedades propias. JavaScript tiene siete, y cada uno tiene su tipo:
+
+| Tipo | Ejemplo | Se usa para |
+|---|---|---|
+| `string` | `'hola'` | Textos |
+| `number` | `42`, `3.14` | Casi todos los números |
+| `boolean` | `true` | Sí o no |
+| `null` | `null` | Aquí no hay nada, a propósito |
+| `undefined` | `undefined` | Todavía no hay nada |
+| `bigint` | `10n` | Enteros enormes |
+| `symbol` | `Symbol('id')` | Claves que no se repiten |
+
+Los tres primeros cubren casi todo.
+
+### `String` no es `string`
+
+`String`, `Number` y `Boolean`, con mayúscula, son **objetos** de JavaScript que envuelven un valor. Se crean con `new String('hola')`, y casi nadie los quiere. Un `string` cabe en `String`, pero no al revés. Escribe siempre la minúscula.
+
+### Un solo tipo para todos los números
+
+No hay `int` ni `float`. `number` guarda enteros y decimales, y es exacto hasta unos 9000 billones. Si necesitas enteros mayores, usa `bigint`.
+
+### `NaN` es un `number`
+
+`Number('doce')` da `NaN`, y su tipo es `number`. Al compilador le encaja. Cuando conviertas un texto en número, compruébalo tú:
+
+```ts
+const cantidad = Number('doce');
+if (Number.isNaN(cantidad)) console.log('Eso no es un número');
+```
+
+## El código
+
+Mira el resultado: `typeof roto` dice «number», y su valor es `NaN`.
+
+<Editor archivo="primitivos.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="¿Compila?" espera={[2365]} opciones={['Sí: los dos son números', 'No: no se pueden mezclar']} correcta={1} codigo={MEZCLA}>
+  <p>JavaScript tampoco lo permite: al ejecutar daría un error. Convierte uno de los dos, por ejemplo <code>grande + BigInt(normal)</code>.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={`const unidades = 0;\nconst agotado: boolean = unidades;`}>
+  <p>Un <code>0</code> vale como falso en un <code>if</code>, pero no es un <code>boolean</code>. Escribe la pregunta: <code>unidades === 0</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+```ts
+function saludar(nombre: string) {
+  return 'Hola, ' + nombre;
+}
+```
+
+Con minúscula, `nombre` es un texto de verdad. La segunda variable ya no hace falta.
+
+<Resumen>
+
+## En resumen
+
+- Los tipos de todos los días van en minúscula.
+- `String` es un objeto que envuelve; no lo uses.
+- `number` incluye decimales, y también `NaN`.
+- `0` y `''` no son `boolean`.
+
+<Esquema slot="dibujo" mal dos={[['Evita', '`String`', '`Number`', '`Boolean`'], ['Usa', '`string`', '`number`', '`boolean`']]} />
+
+</Resumen>

@@ -1,0 +1,164 @@
+---
+minutos: 10
+cabecera: 'Dónde TypeScript no es seguro, y por qué'
+pregunta: 'Sin `any`, sin `as`, con todo estricto. ¿Puede romperse igual?'
+resumen: Los huecos conocidos del sistema de tipos de TypeScript, por qué existen y cómo protegerte de cada uno.
+ejercicios:
+  - id: detective
+    tipo: detective
+    enunciado: 'Sin `any` y sin `as`. ¿Por qué línea se coló el gato?'
+    codigo: |-
+      interface Animal { nombre: string }
+      interface Perro extends Animal { ladrar(): string }
+      const perros: Perro[] = [{ nombre: 'Toby', ladrar: () => 'Guau' }];
+      const animales: Animal[] = perros;
+      animales.push({ nombre: 'Michi' });
+      console.log(perros[1].ladrar());
+    linea: 4
+    salida: 'TypeError: perros[1].ladrar is not a function'
+    bien: 'Son la misma lista con dos tipos. Con `readonly Animal[]`, el `push` no habría compilado.'
+    mal: 'El `push` es correcto para una lista de animales. ¿Quién dijo que lo era?'
+  - id: opcion
+    tipo: opciones
+    enunciado: '¿Qué hueco cierra `noUncheckedIndexedAccess`?'
+    opciones: ['Leer `lista[10]` como si siempre hubiera algo', 'Usar `any`', 'Llamar a un método suelto']
+    correcta: 0
+    bien: 'No viene con `strict`: hay que pedirla.'
+    mal: 'El nombre habla de «acceso por índice».'
+  - id: compila
+    tipo: compila
+    enunciado: '`ordenar` promete no tocar la lista, pero acepta una lista que sí se puede cambiar y la cambia. Protege a quien la llama.'
+    inicio: |-
+      function ordenar(lista: number[]) {
+        return lista.sort((a, b) => a - b);
+      }
+    solucion: |-
+      function ordenar(lista: readonly number[]) {
+        return [...lista].sort((a, b) => a - b);
+      }
+    prueba: |-
+      const mia: readonly number[] = [3, 1, 2];
+      console.log(ordenar(mia).join(''), mia.join(''));
+    salida: '123 312'
+    pistas:
+      - 'La prueba pasa una lista `readonly`: tu función tiene que aceptarla.'
+      - 'Pide `readonly number[]` y copia antes de ordenar.'
+    bien: 'Pedir `readonly` cierra varios huecos de golpe.'
+    mal: 'La original tiene que quedarse como estaba.'
+---
+
+export const H1 = `const lista = [1, 2, 3];
+const cuarto = lista[3];
+console.log(cuarto.toFixed(1));`;
+export const H2 = `interface Animal { nombre: string }
+interface Perro extends Animal { ladrar(): string }
+
+const perros: Perro[] = [];
+const animales: Animal[] = perros;
+animales.push({ nombre: 'Michi' });
+console.log(perros[0].ladrar());`;
+export const H3 = `const caja: { valor: string | null } = { valor: 'hola' };
+const vaciar = () => { caja.valor = null; };
+
+if (caja.valor !== null) {
+  vaciar();
+  console.log(caja.valor.length);
+}`;
+export const H4 = `interface Animal { nombre: string }
+interface Perro extends Animal { ladrar(): string }
+interface Clinica<T> { curar(x: T): string }
+
+const dePerros: Clinica<Perro> = { curar: (p) => p.ladrar() };
+const general: Clinica<Animal> = dePerros;
+console.log(general.curar({ nombre: 'Michi' }));`;
+export const EDITOR = `interface Animal { nombre: string }
+interface Perro extends Animal { ladrar(): string }
+
+const perros: Perro[] = [{ nombre: 'Toby', ladrar: () => 'Guau' }];
+
+const animales: readonly Animal[] = perros;
+const nombres = animales.map((a) => a.nombre);
+
+const segundo = perros.at(1);
+console.log(nombres, segundo?.ladrar() ?? 'No hay segundo');`;
+
+## Míralo
+
+Cuatro programas sin `any` y sin `as`. Los cuatro compilan. Los cuatro se rompen:
+
+<Prueba titulo="Cuatro huecos" corre opciones={[
+  { v: 'Leer por índice', codigo: H1, dice: 'El tipo dice `number`. La lista tiene tres.' },
+  { v: 'Listas', codigo: H2, dice: 'La misma lista con dos tipos. Por uno entró un gato y por el otro salió «un perro».' },
+  { v: 'Algo cambió', codigo: H3, dice: 'Entre la comprobación y el uso, otra función lo vació. El compilador no la miró.' },
+  { v: 'Métodos', codigo: H4, dice: 'Escrito como método, `curar` se acepta en los dos sentidos.' },
+]} />
+
+## Pruébalo
+
+<Recorre titulo="El gato en la lista de perros" codigo={H2} pasos={[
+  { l: 4, ve: ['perros', 1], dice: 'Una lista de perros, vacía.' },
+  { l: 5, ve: ['animales', 1], dice: 'La **misma** lista, con otro nombre y otro tipo. No es una copia.' },
+  { l: 6, dice: 'Es una lista de animales, y un gato es un animal. Todo correcto.' },
+  { l: 7, dice: '`perros[0]` es el gato. No sabe ladrar.' },
+]} />
+
+## La idea
+
+Un sistema de tipos es **seguro** (en inglés, *sound*) si lo que dicen los tipos siempre es verdad al ejecutar. TypeScript no lo es, y no pretende serlo. Está escrito en sus objetivos: buscar un equilibrio entre ser correcto y ser útil.
+
+### ¿Por qué no cerrarlos?
+
+Porque el precio sería alto. Si `Perro[]` no cupiera en `Animal[]`, la mayoría de funciones con listas darían error, casi siempre sin motivo. Y JavaScript real está lleno de esas funciones.
+
+### Los huecos y su tapón
+
+| Hueco | Cómo protegerte |
+|---|---|
+| `lista[i]` y `objeto[clave]` | `noUncheckedIndexedAccess`, o `at(i)` |
+| Una lista con dos tipos | Pide `readonly T[]` |
+| Algo cambia entre la pregunta y el uso | Guárdalo en una `const` |
+| Métodos en los dos sentidos | Escríbelos como propiedad: `curar: (x: T) => string` |
+| `any`, `as`, `!` | No los uses sin motivo |
+| Datos de fuera | Compruébalos al entrar |
+| Guardas que mienten | Comprueba todo lo que prometes |
+
+### El más importante es el penúltimo
+
+Los tipos describen **tu código**. No vigilan lo que llega por la red, un archivo o un formulario. Ahí es donde fallan la mayoría de programas, y ahí hay que comprobar de verdad.
+
+## El código
+
+Con `readonly` y `at`, los dos huecos quedan cerrados. Quita el `readonly` y vuelve a meter un gato.
+
+<Editor archivo="huecos.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+El segundo hueco, ya tapado:
+
+<Codigo espera={[2339]} codigo={`interface Animal { nombre: string }\ninterface Perro extends Animal { ladrar(): string }\n\nconst perros: Perro[] = [];\nconst animales: readonly Animal[] = perros;\nanimales.push({ nombre: 'Michi' });`}>
+  <p>Una lista de solo lectura no tiene <code>push</code>. No puede entrar ningún gato.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Sí, puede romperse. TypeScript no promete que no haya errores: promete que habrá **muchos menos**, y te dice dónde mirar. Los huecos son pocos y conocidos. Ahora también tú los conoces.
+
+```ts
+const lista = [1, 2, 3];
+const cuarto = lista.at(3);
+console.log(cuarto?.toFixed(1) ?? 'No hay cuarto');
+```
+
+<Resumen>
+
+## En resumen
+
+- TypeScript eligió ser útil antes que perfecto.
+- Los índices, las listas compartidas y los métodos tienen huecos.
+- `readonly` y `at` cierran los más comunes.
+- Lo que llega de fuera se comprueba siempre.
+
+<Esquema slot="dibujo" pares={[['`lista[i]`', '`lista.at(i)`'], ['`T[]`', '`readonly T[]`'], ['Datos de fuera', 'Comprobar']]} />
+
+</Resumen>

@@ -1,0 +1,158 @@
+---
+minutos: 9
+cabecera: 'Propiedades de más: a veces avisa, a veces no'
+pregunta: 'El mismo objeto: escrito aquí da error, guardado antes en una variable no. ¿Es un fallo?'
+resumen: Cuándo TypeScript comprueba las propiedades de más, por qué solo en los objetos recién escritos y qué hacer.
+ejercicios:
+  - id: cual
+    tipo: opciones
+    enunciado: 'El tipo es `{ url: string }`. ¿Cuál da error?'
+    codigo: |-
+      const suelto = { url: '/', lento: true };
+      const a: { url: string } = suelto;
+      const b: { url: string } = { url: '/', lento: true };
+    espera: [2353]
+    opciones: ['La segunda línea', 'La tercera línea', 'Las dos']
+    correcta: 1
+    bien: 'Solo se revisa lo que sobra cuando el objeto se escribe ahí mismo.'
+    mal: 'Fíjate en dónde está escrito el objeto en cada una.'
+  - id: porque
+    tipo: opciones
+    enunciado: '¿Por qué avisa en el objeto recién escrito?'
+    opciones: ['Porque nadie más puede usar esa propiedad: casi seguro es un error', 'Porque los objetos no pueden tener propiedades de más', 'Porque ocupa memoria']
+    correcta: 0
+    bien: 'Si lo escribes ahí, solo lo verá quien lo recibe. Lo que sobra se pierde.'
+    mal: 'En una variable sí se permiten.'
+  - id: compila
+    tipo: compila
+    enunciado: 'El aviso ha encontrado un despiste. Arréglalo donde está.'
+    inicio: |-
+      interface Opciones { ancho: number; colorFondo?: string }
+
+      function pintar(o: Opciones) {
+        return `${o.ancho}px, ${o.colorFondo ?? 'transparente'}`;
+      }
+
+      const texto = pintar({ ancho: 100, colorfondo: 'azul' });
+    solucion: |-
+      interface Opciones { ancho: number; colorFondo?: string }
+
+      function pintar(o: Opciones) {
+        return `${o.ancho}px, ${o.colorFondo ?? 'transparente'}`;
+      }
+
+      const texto = pintar({ ancho: 100, colorFondo: 'azul' });
+    prueba: 'console.log(texto);'
+    salida: '100px, azul'
+    pistas:
+      - 'El mensaje propone un nombre parecido.'
+      - 'Una mayúscula.'
+    bien: 'Como era opcional, sin este aviso habría salido «transparente» y nadie sabría por qué.'
+    mal: 'No toques la interfaz.'
+---
+
+export const DIRECTO = `interface Peticion { url: string; espera?: number }
+
+function pedir(p: Peticion) {}
+
+pedir({ url: '/datos', esperar: 500 });`;
+export const RODEO = `interface Peticion { url: string; espera?: number }
+
+function pedir(p: Peticion) {}
+
+const mia = { url: '/datos', esperar: 500, espera: 1 };
+pedir(mia);`;
+export const EDITOR = `interface Peticion {
+  url: string;
+  espera?: number;
+}
+
+function pedir(p: Peticion) {
+  return \`\${p.url} con \${p.espera ?? 1000} ms\`;
+}
+
+const completa = { url: '/datos', espera: 500, autor: 'Ana' };
+console.log(pedir(completa));
+console.log(pedir({ url: '/fotos', espera: 300 }));`;
+
+## Míralo
+
+`espera` está mal escrita. Como era opcional, no falta nada, y aun así:
+
+<Codigo espera={[2561]} codigo={DIRECTO}>
+  <p>«Un objeto literal solo puede llevar propiedades conocidas. ¿Querías decir <code>espera</code>?». Sin este aviso, la espera se perdería en silencio.</p>
+</Codigo>
+
+## Pruébalo
+
+<Encaja titulo="El mismo objeto, por dos caminos" tipo="Peticion" pide={[['url', 'string'], ['espera?', 'number']]} casos={[
+  { v: 'Escrito ahí', tiene: [['url', "'/datos'"], ['autor', "'Ana'"]], espera: [2353], dice: 'Se escribe y se entrega. Nadie más podrá leer `autor`: casi seguro es un error.' },
+  { v: 'Desde una variable', tiene: [['url', "'/datos'"], ['autor', "'Ana'"]], porVariable: true, dice: 'Está en una variable, así que quizá otro use `autor`. Cumple lo que se pide: pasa.' },
+]} />
+
+## La idea
+
+La regla general de TypeScript es amable: un objeto cabe si tiene **al menos** lo que se pide. Lo que sobra no molesta.
+
+Hay una excepción. Cuando escribes el objeto **en el mismo sitio donde se entrega**, el compilador mira también lo que sobra. Se llama *excess property check*, comprobación de propiedades de más.
+
+### ¿Por qué solo ahí?
+
+Porque ahí es casi siempre un error de escritura. Nadie pone una propiedad en un objeto que solo va a leer otro, si ese otro no la conoce.
+
+En una variable es distinto. `completa` puede usarse en otra parte del programa que sí necesita `autor`. Prohibirlo sería un estorbo.
+
+### No es una regla de seguridad
+
+No promete que un `Peticion` tenga solo esas propiedades. Al ejecutar puede llegar con más. Por eso `Object.keys` devuelve `string[]`, y no tus claves exactas; la sección 11 vuelve sobre esto.
+
+### Si de verdad quieres pasarla
+
+1. **Añádela al tipo.** Es lo que toca casi siempre.
+2. **Usa una variable**, si el dato sobra a propósito.
+3. **No la calles** con `as`. Taparías también los despistes que vengan después.
+
+## El código
+
+`completa` lleva `autor` y pasa. Copia el objeto dentro de la llamada, `pedir({ …, autor: 'Ana' })`, y deja de pasar.
+
+<Editor archivo="peticion.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="Todas las propiedades del tipo son opcionales. ¿Compila?" espera={[2559]} opciones={['Sí: no falta ninguna', 'No: no tienen nada en común']} correcta={1} codigo={`interface Opciones { ancho?: number; alto?: number }\n\nconst mias = { color: 'rojo' };\nconst o: Opciones = mias;`}>
+  <p>Es otra red de seguridad. Si todo es opcional y no coincide <strong>ninguna</strong> propiedad, el compilador supone que te equivocaste de objeto.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2353]} codigo={`type Forma = { lado: number } | { radio: number };\n\nconst f: Forma = { lado: 2, color: 'rojo' };`}>
+  <p>En una unión se mira si la propiedad está en <strong>alguna</strong> de las opciones. <code>color</code> no está en ninguna. <code>{'{ lado: 2, radio: 1 }'}</code>, en cambio, pasaría.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+No es un fallo ni un capricho. Son dos situaciones distintas:
+
+```ts
+interface Peticion { url: string; espera?: number }
+function pedir(p: Peticion) {}
+
+pedir({ url: '/datos', espera: 500 }); // recién escrito: se mira todo
+
+const mia = { url: '/datos', autor: 'Ana' };
+pedir(mia); // ya existía: se mira lo necesario
+```
+
+<Resumen>
+
+## En resumen
+
+- En general, lo que sobra no molesta.
+- En un objeto recién escrito, sí se comprueba.
+- Suele cazar nombres mal escritos en opciones.
+- No garantiza que el objeto no traiga más cosas.
+
+<Esquema slot="dibujo" dos={[['Escrito ahí', 'Revisa lo que falta', 'Y lo que sobra'], ['En una variable', 'Revisa lo que falta']]} />
+
+</Resumen>

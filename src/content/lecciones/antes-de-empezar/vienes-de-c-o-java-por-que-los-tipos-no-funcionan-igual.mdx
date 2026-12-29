@@ -1,0 +1,157 @@
+---
+minutos: 9
+cabecera: '¿Vienes de C# o Java? No funcionan igual'
+pregunta: 'En Java, dos clases distintas son tipos distintos aunque sean idénticas por dentro. ¿Y aquí?'
+resumen: Diferencias entre los tipos de TypeScript y los de C# o Java. Tipado estructural, borrado de tipos, clases y sobrecargas.
+ejercicios:
+  - id: forma
+    tipo: opciones
+    enunciado: '¿Compila?'
+    codigo: |-
+      class Perro { nombre = 'Toby' }
+      class Barco { nombre = 'Titanic' }
+
+      const mascota: Perro = new Barco();
+    opciones: ['No: son clases distintas', 'Sí: tienen la misma forma', 'Solo si `Barco extends Perro`']
+    correcta: 1
+    bien: 'TypeScript mira la forma, no el nombre de la clase.'
+    mal: 'Compara lo que hay dentro de cada una.'
+  - id: borrado
+    tipo: opciones
+    enunciado: 'En C# puedes preguntar `typeof(T)` dentro de un genérico. ¿Y en TypeScript?'
+    opciones: ['Igual', 'No: `T` se borra y al ejecutar no existe', 'Solo dentro de clases']
+    correcta: 1
+    bien: 'No queda ningún tipo al ejecutar, tampoco los genéricos.'
+    mal: 'Recuerda qué pasa con los tipos al compilar.'
+  - id: compila
+    tipo: compila
+    enunciado: 'En Java harías una clase con métodos estáticos. Aquí basta una función: escribe `area`.'
+    inicio: |-
+      interface Rectangulo { ancho: number; alto: number }
+    solucion: |-
+      interface Rectangulo { ancho: number; alto: number }
+
+      function area(r: Rectangulo) {
+        return r.ancho * r.alto;
+      }
+    prueba: 'console.log(area({ ancho: 3, alto: 4 }));'
+    salida: '12'
+    pistas:
+      - 'Recibe un `Rectangulo` y devuelve un número.'
+      - '`function area(r: Rectangulo) { … }`'
+    bien: 'Sin clase y sin `new`: un objeto con la forma correcta es un `Rectangulo`.'
+    mal: 'Multiplica `ancho` por `alto`.'
+---
+
+export const FORMA = `class Punto {
+  constructor(public x: number, public y: number) {}
+}
+
+function dibujar(p: Punto) {
+  return \`\${p.x}, \${p.y}\`;
+}
+
+console.log(dibujar({ x: 1, y: 2 }));
+console.log(dibujar(new Punto(3, 4)));`;
+export const SOBRE = `function sumar(a: number, b: number) { return a + b; }
+function sumar(a: string, b: string) { return a + b; }`;
+export const GENERICO = `function crear<T>() {
+  return new T();
+}`;
+
+## Míralo
+
+Este código no compilaría en Java ni en C#. En TypeScript, sí:
+
+```ts
+class Punto {
+  constructor(public x: number, public y: number) {}
+}
+
+function dibujar(p: Punto) {
+  return `${p.x}, ${p.y}`;
+}
+
+dibujar({ x: 1, y: 2 }); // nadie escribió «new Punto»
+```
+
+Se pide un `Punto` y se manda un objeto cualquiera. Nadie se queja.
+
+## Pruébalo
+
+<Encaja titulo="¿Es un `Punto`?" tipo="Punto" pide={[['x', 'number'], ['y', 'number']]} casos={[
+  { v: 'Un objeto', tiene: [['x', '1'], ['y', '2']], dice: 'Tiene `x` y tiene `y`, y son números. Para TypeScript, es un `Punto`.' },
+  { v: 'Le falta algo', tiene: [['x', '1']], espera: [2741], dice: 'Sin `y` no hay `Punto`. Lo que cuenta es la forma.' },
+  { v: 'Le sobra algo', tiene: [['x', '1'], ['y', '2'], ['color', "'rojo'"]], porVariable: true, dice: 'Llega desde una variable y le sobra `color`. Cumple lo que se pide, así que vale.' },
+]} />
+
+## La idea
+
+### Aquí manda la forma, no el nombre
+
+En C# y Java, un tipo es un **nombre**: algo es `Punto` si se declaró como `Punto`. Se llama tipado nominal. TypeScript usa el tipado **estructural**: algo es un `Punto` si tiene lo que tiene un `Punto`.
+
+No es un descuido. JavaScript está lleno de objetos escritos sobre la marcha, sin clase. Un sistema basado en nombres no habría servido para describirlos.
+
+### Las diferencias que más sorprenden
+
+| En C# o Java | En TypeScript |
+|---|---|
+| El tipo es un nombre | El tipo es una forma |
+| Los tipos existen al ejecutar | Se borran |
+| Todo vive en clases | Funciones y objetos sueltos, también |
+| `int`, `double`, `long`… | Solo `number` (y `bigint`) |
+| Sobrecargas con varios cuerpos | Varias firmas y un solo cuerpo |
+| `null` según el tipo | `null` es un tipo aparte |
+| Las excepciones se declaran (Java) | No se declaran: `catch` recibe `unknown` |
+
+### No hace falta una clase para todo
+
+Una `interface` y una función suelen bastar. Reserva las clases para cuando haya estado y comportamiento que van juntos.
+
+### Lo que sí te servirá
+
+Genéricos, interfaces, herencia, `private`, `abstract`. Las palabras son las mismas y se parecen mucho. Hejlsberg creó C# y TypeScript, y se nota.
+
+## El código
+
+Cambia el primer `dibujar` y añade `z: 3` al objeto. Verás que ahí sí protesta: los objetos escritos en el momento se revisan con más celo. Lo explica la sección 3.
+
+<Editor archivo="punto.ts" codigo={FORMA} />
+
+## ¿Por qué no compila?
+
+Dos costumbres de C# y Java que aquí no valen:
+
+<Codigo espera={[2393, 2393]} codigo={SOBRE}>
+  <p>«Función implementada dos veces». Al borrar los tipos quedarían dos funciones con el mismo nombre. Aquí se usa una sola, con <code>string | number</code>, o varias firmas y un cuerpo.</p>
+</Codigo>
+
+<Codigo espera={[2693]} codigo={GENERICO}>
+  <p>«<code>T</code> es solo un tipo». Al ejecutar no hay <code>T</code> que construir. Si necesitas crear algo, pide la clase como parámetro.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+`dibujar` pide «algo con `x` e `y` que sean números». Escribirlo como `Punto` es solo ponerle nombre a esa forma:
+
+```ts
+function dibujar(p: { x: number; y: number }) {
+  return `${p.x}, ${p.y}`;
+}
+```
+
+Para el compilador, las dos versiones piden lo mismo.
+
+<Resumen>
+
+## En resumen
+
+- Un tipo es una forma, no un nombre.
+- No hace falta `new` para cumplir con un tipo.
+- Los genéricos también se borran.
+- Funciones y objetos sueltos son lo normal.
+
+<Esquema slot="dibujo" dos={[['C# y Java', 'Mandan los nombres', '`class Punto`'], ['TypeScript', 'Manda la forma', '`{ x, y }`']]} />
+
+</Resumen>

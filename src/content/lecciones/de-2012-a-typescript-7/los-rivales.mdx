@@ -1,0 +1,87 @@
+---
+minutos: 8
+cabecera: 'Los rivales de TypeScript'
+pregunta: 'TypeScript no fue el único que quiso mejorar JavaScript. ¿Por qué ganó él?'
+resumen: Qué proponían CoffeeScript, Dart y Flow, en qué se diferenciaban de TypeScript y qué ha sido de cada uno.
+ejercicios:
+  - id: dart
+    tipo: opciones
+    enunciado: '¿Cuál quería **reemplazar** a JavaScript en el navegador?'
+    opciones: ['CoffeeScript', 'Dart', 'Flow', 'TypeScript']
+    correcta: 1
+    bien: 'Google pensaba poner una máquina para Dart dentro de Chrome. En 2015 renunció a esa idea.'
+    mal: 'Los otros tres viven alrededor de JavaScript, no en su lugar.'
+  - id: coffee
+    tipo: opciones
+    enunciado: '¿Qué aportaba CoffeeScript?'
+    opciones: ['Tipos', 'Una forma más corta de escribir JavaScript', 'Un navegador propio']
+    correcta: 1
+    bien: 'Mejoraba la escritura, pero no avisaba de los errores. Sus mejores ideas pasaron a JavaScript.'
+    mal: 'Piensa en lo que cambiaba: ¿lo que se comprueba, o cómo se escribe?'
+  - id: orden
+    tipo: ordena
+    enunciado: 'Ordena la llegada de cada uno.'
+    pasos: ['CoffeeScript (diciembre de 2009)', 'Dart (octubre de 2011)', 'TypeScript (octubre de 2012)', 'Flow (noviembre de 2014)']
+    bien: 'En cinco años hubo cuatro intentos. Era un problema de verdad.'
+    mal: 'El más antiguo solo cambiaba la forma de escribir.'
+---
+
+## La pregunta
+
+Hacia 2010 todos veían lo mismo: JavaScript se había quedado corto. Cada empresa tuvo su idea. Unas querían escribirlo de otra manera, otras querían cambiarlo por otro lenguaje.
+
+## Cuatro ideas en cinco años
+
+<Linea titulo="Los que lo intentaron" hitos={[
+  { f: '2009', t: 'CoffeeScript', d: 'Jeremy Ashkenas publica en Nochebuena un lenguaje pequeño que se convierte en JavaScript. Menos signos, más corto, sin tipos.' },
+  { f: '2011', t: 'Dart', d: 'Google presenta un lenguaje nuevo, con tipos opcionales y su propia máquina, pensado para ocupar el sitio de JavaScript.' },
+  { f: '2012', t: 'TypeScript', d: 'Microsoft elige otro camino: el mismo JavaScript, con tipos encima.' },
+  { f: '2014', t: 'Flow', d: 'Facebook publica un comprobador de tipos para JavaScript, muy parecido a TypeScript por fuera.' },
+  { f: '2015', t: 'Angular elige TypeScript', d: 'Google abandona AtScript, su propio invento, y escribe Angular 2 en TypeScript. El mismo mes renuncia a poner Dart dentro de Chrome.' },
+]} />
+
+## Cómo pasó
+
+| | ¿Es JavaScript? | ¿Tiene tipos? | Qué pasó después |
+|---|---|---|---|
+| CoffeeScript | No, se traduce | No | Sus ideas entraron en JavaScript en 2015 |
+| Dart | No, se traduce | Sí | Hoy vive en las apps de Flutter |
+| Flow | Sí | Sí | Sigue vivo, sobre todo dentro de Meta |
+| TypeScript | Sí | Sí | El lenguaje más usado de GitHub en agosto de 2025 |
+
+### CoffeeScript ganó desapareciendo
+
+Traía flechas para las funciones, clases y desestructuración. Gustó tanto que JavaScript adoptó esas ideas en 2015. Cuando el lenguaje de siempre ya las tenía, traducir desde otro dejó de valer la pena.
+
+### Dart pedía demasiado
+
+Usarlo era empezar de cero: otras librerías, otras herramientas. TypeScript permitía cambiar un solo archivo y dejar el resto como estaba. En un proyecto que ya existe, esa diferencia lo es todo.
+
+### Flow se parecía mucho
+
+Comprobaba tipos con una sintaxis casi igual. TypeScript le sacó ventaja en dos cosas: un editor que ayudaba de verdad, y miles de personas escribiendo tipos para librerías ajenas en un proyecto común, DefinitelyTyped.
+
+### El empujón de Angular
+
+En marzo de 2015, el equipo de Angular, de Google, anunció que su próxima versión se escribiría en TypeScript. Un producto de Microsoft, elegido por uno de sus mayores rivales. Muchos lo miraron en serio por primera vez.
+
+## Fuentes
+
+- [Flow, a new static type checker for JavaScript](https://engineering.fb.com/2014/11/18/web/flow-a-new-static-type-checker-for-javascript/), Facebook, 2014.
+- [Angular 2: Built on TypeScript](https://devblogs.microsoft.com/typescript/angular-2-built-on-typescript/), 2015.
+- [Dart for the Entire Web](https://news.dartlang.org/2015/03/dart-for-entire-web.html), 2015.
+- [CoffeeScript](https://coffeescript.org/), su página.
+- [Octoverse 2025](https://github.blog/news-insights/octoverse/octoverse-a-new-developer-joins-github-every-second-as-ai-leads-typescript-to-1/), GitHub.
+
+<Resumen>
+
+## En resumen
+
+- CoffeeScript cambiaba cómo se escribe; no comprobaba nada.
+- Dart quería ocupar el lugar de JavaScript.
+- Flow era casi igual, con menos ayuda alrededor.
+- TypeScript dejaba avanzar archivo por archivo.
+
+<Esquema slot="dibujo" pares={[['CoffeeScript', 'Escribir menos'], ['Dart', 'Otro lenguaje'], ['Flow', 'Tipos, sin comunidad'], ['TypeScript', 'Tipos, poco a poco']]} />
+
+</Resumen>

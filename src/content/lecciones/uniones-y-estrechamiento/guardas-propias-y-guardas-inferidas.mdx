@@ -1,0 +1,190 @@
+---
+minutos: 10
+cabecera: 'Guardas propias y guardas inferidas'
+pregunta: 'Sacas la comprobación a una función y TypeScript deja de entenderla. ¿Por qué?'
+resumen: Cómo escribir funciones que estrechan tipos con `is`, cuándo TypeScript 5.5 las deduce solo y qué riesgo tienen.
+ejercicios:
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Desde TypeScript 5.5, `filter` entiende algunas preguntas. ¿Cuáles?'
+    codigo: |-
+      const datos = [1, null, 3];
+      const a = datos.filter((d) => d !== null);
+      const b = datos.filter((d) => !!d);
+    preguntas:
+      - { nombre: a, vez: 1, opciones: ['number[]', '(number | null)[]', 'null[]'] }
+      - { nombre: b, vez: 1, opciones: ['number[]', '(number | null)[]', 'null[]'] }
+    bien: 'La segunda también quita el `0`, así que no sirve para decir «si es falso, era `null`».'
+    mal: 'Un «no» tiene que querer decir justo «no es un número».'
+  - id: mentira
+    tipo: detective
+    enunciado: 'Compila y se rompe. ¿Qué línea miente?'
+    codigo: |-
+      function esTexto(x: unknown): x is string {
+        return x !== null;
+      }
+      const dato: unknown = 42;
+      if (esTexto(dato)) console.log(dato.toUpperCase());
+    linea: 2
+    salida: 'TypeError: dato.toUpperCase is not a function'
+    bien: 'Prometiste «es texto» y solo comprobaste «no es null». El compilador te creyó.'
+    mal: 'La última línea se fía de alguien. ¿De quién?'
+  - id: compila
+    tipo: compila
+    enunciado: 'Convierte `esPez` en una guarda para que dentro del `if` se pueda usar `nadar`.'
+    inicio: |-
+      interface Pez { nadar(): string }
+      interface Ave { volar(): string }
+
+      function esPez(animal: Pez | Ave): boolean {
+        return 'nadar' in animal;
+      }
+
+      function mover(animal: Pez | Ave) {
+        return esPez(animal) ? animal.nadar() : animal.volar();
+      }
+    solucion: |-
+      interface Pez { nadar(): string }
+      interface Ave { volar(): string }
+
+      function esPez(animal: Pez | Ave): animal is Pez {
+        return 'nadar' in animal;
+      }
+
+      function mover(animal: Pez | Ave) {
+        return esPez(animal) ? animal.nadar() : animal.volar();
+      }
+    prueba: "console.log(mover({ nadar: () => 'nada' }), mover({ volar: () => 'vuela' }));"
+    salida: 'nada vuela'
+    pistas:
+      - '`boolean` no dice qué quiere decir el sí.'
+      - 'El retorno es `animal is Pez`. También puedes borrarlo y dejar que se deduzca.'
+    bien: 'También valía quitar `: boolean`: TypeScript la deduce.'
+    mal: 'Solo cambia el retorno de `esPez`.'
+---
+
+export const PIERDE = `interface Usuario { nombre: string }
+
+function existe(u: Usuario | null): boolean {
+  return u !== null;
+}
+
+function saludar(u: Usuario | null) {
+  if (existe(u)) return 'Hola, ' + u.nombre;
+}`;
+export const GUARDA = `interface Usuario { nombre: string }
+
+function existe(u: Usuario | null): u is Usuario {
+  return u !== null;
+}
+
+function saludar(u: Usuario | null) {
+  if (existe(u)) return 'Hola, ' + u.nombre;
+}`;
+export const SOLA = `interface Usuario { nombre: string }
+
+function existe(u: Usuario | null) {
+  return u !== null;
+}
+
+function saludar(u: Usuario | null) {
+  if (existe(u)) return 'Hola, ' + u.nombre;
+}`;
+export const EDITOR = `interface Libro { titulo: string; paginas: number }
+
+function esLibro(x: unknown): x is Libro {
+  return typeof x === 'object' && x !== null
+    && 'titulo' in x && typeof x.titulo === 'string'
+    && 'paginas' in x && typeof x.paginas === 'number';
+}
+
+const recibido: unknown[] = [
+  { titulo: 'Rayuela', paginas: 600 },
+  { titulo: 'Sin páginas' },
+  null,
+];
+
+const libros = recibido.filter(esLibro);
+console.log(libros.length, libros[0]?.titulo);`;
+
+## Míralo
+
+<Prueba titulo="La misma pregunta, en una función" opciones={[
+  { v: 'boolean', codigo: PIERDE, espera: [18047], dice: 'La función dice «sí» o «no», pero no a **qué**. El compilador no saca conclusiones.' },
+  { v: 'u is Usuario', codigo: GUARDA, dice: 'Ahora el sí significa algo: «`u` es un `Usuario`».' },
+  { v: 'Sin retorno', codigo: SOLA, dice: 'Sin escribir nada, TypeScript 5.5 o posterior lo deduce.' },
+]} />
+
+## Pruébalo
+
+<Recorre titulo="Comprobar algo que viene de fuera" codigo={EDITOR} pasos={[
+  { l: 3, ve: ['x', 1], dice: 'De `x` no se sabe nada. La función promete que, si dice sí, es un `Libro`.' },
+  { l: 5, ve: ['x', 5], dice: 'Ya se sabe que es un objeto y que tiene `titulo`. De qué tipo, todavía no.' },
+  { l: 6, ve: ['x', 7], dice: 'Cada comprobación añade un poco más.' },
+  { l: 15, ve: ['libros', 1], dice: '`filter` usa la promesa: la lista ya es de libros.' },
+]} />
+
+## La idea
+
+El estrechamiento ocurre dentro de una función. Si sacas la pregunta a otra, fuera solo llega un `true` o un `false`. Una **guarda** le devuelve el significado:
+
+```ts
+function esTexto(x: unknown): x is string {
+  return typeof x === 'string';
+}
+```
+
+`x is string` se lee: «si devuelvo `true`, `x` es un texto; si devuelvo `false`, no lo es».
+
+### Muchas se deducen solas
+
+Si la función es de una sola expresión y la pregunta es clara, TypeScript escribe el `is` por ti. Por eso `lista.filter((x) => x !== null)` ya da una lista sin `null`.
+
+Tiene una condición: el «no» también debe ser exacto. Con `!!x`, un `0` da `false` y sí es un número. Entonces no se deduce nada.
+
+### El compilador no te revisa
+
+Si escribes `x is string` y dentro compruebas otra cosa, compila igual. Es una **promesa tuya**. Por eso:
+
+- Si se puede deducir, no la escribas.
+- Si la escribes, comprueba todo lo que prometes.
+- Para datos grandes de fuera, usa una librería de validación. La ruta 3 las cubre.
+
+## El código
+
+Añade `autor: string` a `Libro` y no toques `esLibro`. No hay ningún aviso, y `libros` ya miente.
+
+<Editor archivo="libros.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2677]} codigo={`function esNumero(x: string): x is number {\n  return !Number.isNaN(Number(x));\n}`}>
+  <p>«El tipo de la guarda tiene que caber en el del parámetro». Un <code>string</code> no se vuelve <code>number</code> por parecerlo: <code>'42'</code> sigue siendo un texto. Para eso, convierte.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Al sacarla, solo salía un `boolean`. Quita el retorno, o escribe lo que significa:
+
+```ts
+interface Usuario { nombre: string }
+
+const existe = (u: Usuario | null) => u !== null; // u is Usuario, deducido
+
+function saludar(u: Usuario | null) {
+  if (existe(u)) return 'Hola, ' + u.nombre;
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- `x is T` explica qué significa el `true`.
+- Las sencillas se deducen desde la 5.5.
+- El «no» también tiene que ser exacto.
+- Nadie comprueba tu promesa: que sea cierta.
+
+<Esquema slot="dibujo" camino={['`unknown`', '`esLibro(x)`', '`Libro`']} />
+
+</Resumen>

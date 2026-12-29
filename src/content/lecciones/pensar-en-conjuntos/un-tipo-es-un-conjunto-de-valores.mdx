@@ -1,0 +1,139 @@
+---
+minutos: 8
+cabecera: 'Un tipo es un conjunto de valores'
+pregunta: '¿Y si `string` no fuera una etiqueta, sino una bolsa con todos los textos dentro?'
+resumen: Los tipos de TypeScript vistos como conjuntos. Unión, intersección, never y unknown con una sola idea.
+ejercicios:
+  - id: cuantos
+    tipo: opciones
+    enunciado: '¿Cuántos valores hay en `boolean | null`?'
+    opciones: ['Dos', 'Tres', 'Infinitos']
+    correcta: 1
+    bien: '`true`, `false` y `null`.'
+    mal: 'Cuéntalos uno a uno.'
+  - id: calcula
+    tipo: compilador
+    enunciado: 'Calcula con conjuntos.'
+    codigo: |-
+      type Pares = 2 | 4 | 6;
+      type Bajos = 1 | 2 | 3 | 4;
+
+      declare const a: Pares & Bajos;
+      declare const b: Pares & string;
+      declare const c: Pares & number;
+      const x = a, y = b, z = c;
+    preguntas:
+      - { nombre: x, vez: 1, opciones: ['2 | 4', '1 | 2 | 3 | 4 | 6', 'never'] }
+      - { nombre: y, vez: 1, opciones: ['string', 'never', '2 | 4 | 6'] }
+      - { nombre: z, vez: 1, opciones: ['number', '2 | 4 | 6', 'never'] }
+    bien: '`&` se queda con lo que está en los dos lados.'
+    mal: 'Busca los valores que estén en las dos bolsas.'
+  - id: ordena
+    tipo: ordena
+    enunciado: 'Ordena los tipos del conjunto **más pequeño** al **más grande**.'
+    pasos: ['`never`', '`''sol''`', '`''sol'' | ''luna''`', '`string`', '`string | number`', '`unknown`']
+    bien: 'Cada uno cabe entero dentro del siguiente.'
+    mal: 'Cuenta cuántos valores hay en cada uno. `never` no tiene ninguno.'
+---
+
+export const EDITOR = `type Fin = 'sabado' | 'domingo';
+type Laborable = 'lunes' | 'martes' | 'miercoles' | 'jueves' | 'viernes';
+
+type Dia = Laborable | Fin;
+type Abierto = 'viernes' | 'sabado';
+
+type FinAbierto = Fin & Abierto;
+const hoy: FinAbierto = 'sabado';
+const cualquiera: Dia = hoy;
+
+console.log(hoy, cualquiera);`;
+
+## Míralo
+
+Dos errores que no parecen tener relación:
+
+<Codigo espera={[2322, 2322]} codigo={`const a: 'sol' | 'luna' = 'mar';\nconst b: string = 42;`}>
+  <p>Los dos dicen lo mismo: <strong>ese valor no está en la bolsa</strong>. En la primera solo hay dos textos. En la segunda están todos los textos, y ningún número.</p>
+</Codigo>
+
+## Pruébalo
+
+<Conjuntos titulo="Días de la semana" a="Fin de semana" b="Abierto por la noche" soloA={['domingo']} ambos={['sábado']} soloB={['jueves', 'viernes']} dice={['`Fin`: dos valores.', '`Noche`: tres valores.', 'La **unión**: lo que está en uno, en otro o en los dos. Cuatro valores.', 'La **intersección**: lo que está en los dos a la vez. Uno.']} ops={['Fin', 'Noche', 'Fin | Noche', 'Fin & Noche']} />
+
+## La idea
+
+Un tipo es un **conjunto de valores**. Decir que una variable es de un tipo es decir que su valor sale de esa bolsa.
+
+| Tipo | Qué hay dentro |
+|---|---|
+| `never` | Nada |
+| `null` | Un valor |
+| `'sol'` | Un valor |
+| `boolean` | Dos |
+| `'S' \| 'M' \| 'L'` | Tres |
+| `string` | Todos los textos |
+| `{ nombre: string }` | Todos los objetos con un `nombre` de texto |
+| `unknown` | Todo |
+
+### Las operaciones
+
+- `A | B` **junta** las dos bolsas.
+- `A & B` se queda con lo que está **en las dos**.
+- «`A` cabe en `B`» quiere decir que la bolsa `A` está entera dentro de `B`.
+
+### Con objetos, parece al revés
+
+`{ nombre: string }` incluye **todos** los objetos con nombre, tengan lo que tengan además. Si pides también `edad`, quedan **menos** objetos que cumplan.
+
+Más propiedades, conjunto más pequeño. Por eso `A & B` tiene las propiedades de los dos: cuanto más pides, menos entran.
+
+### Para qué sirve pensar así
+
+Muchas reglas sueltas pasan a ser una:
+
+- `never` desaparece en una unión: juntar una bolsa vacía no añade nada.
+- `string | 'sol'` es `string`: `'sol'` ya estaba dentro.
+- `string & number` es `never`: no hay nada en común.
+- Estrechar es **sacar valores** de la bolsa hasta que queden los que quieres.
+
+## El código
+
+Toca `hoy` y `cualquiera`. `FinAbierto` cabe en `Dia` porque su único valor también está allí.
+
+<Editor archivo="dias.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="¿Compila?" opciones={['Sí', 'No']} correcta={0} codigo={`type ConNombre = { nombre: string };\ntype ConEdad = { edad: number };\n\nconst ana = { nombre: 'Ana', edad: 30, ciudad: 'Lima' };\nconst a: ConNombre & ConEdad = ana;`}>
+  <p><code>ana</code> está en las dos bolsas: tiene nombre y tiene edad. Lo que lleve de más no la saca de ninguna.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={`declare const talla: 'S' | 'M' | 'L';\nconst pequenia: 'S' | 'M' = talla;`}>
+  <p>La primera bolsa no cabe en la segunda: sobra <code>'L'</code>. Al revés sí compilaría.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+`string` es una bolsa con todos los textos. `'sol' | 'luna'`, una con dos. Compilar es comprobar que cada valor sale de la bolsa que toca.
+
+```ts
+type Astro = 'sol' | 'luna';
+
+const uno: Astro = 'sol'; // está dentro
+const texto: string = uno; // y aquí también
+```
+
+<Resumen>
+
+## En resumen
+
+- Un tipo es un conjunto de valores.
+- `|` junta y `&` deja lo común.
+- Caber es estar dentro entero.
+- Un objeto con más propiedades es un conjunto más pequeño.
+
+<Esquema slot="dibujo" cajas={['`string | number`', '`string`', "`'sol' | 'luna'`", "`'sol'`"]} />
+
+</Resumen>

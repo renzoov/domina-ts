@@ -1,4 +1,8 @@
 ---
+import rubik from '@fontsource-variable/rubik/files/rubik-latin-wght-normal.woff2?url';
+import mono4 from '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2?url';
+import mono6 from '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal.woff2?url';
+import mono7 from '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-700-normal.woff2?url';
 import '../estilos/letras.css';
 import '../estilos/base.css';
 import '../estilos/leccion.css';
@@ -19,6 +23,7 @@ const datosGoogle = noindex ? null : portada
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {[rubik, mono4, mono6, mono7].map((u) => <link rel="preload" href={u} as="font" type="font/woff2" crossorigin />)}
     <title>{titulo}</title>
     <meta name="description" content={descripcion} />
     {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonica} />}

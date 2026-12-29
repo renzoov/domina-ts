@@ -1,0 +1,24 @@
+---
+// Línea de tiempo: el cohete viaja de una fecha a la siguiente.
+import { enLinea } from '../../util/pinta';
+interface Props { titulo: string; hitos: { f: string; t: string; d: string }[] }
+const { titulo, hitos } = Astro.props;
+---
+<div class="panel" data-linea>
+  <div class="cab"><b set:html={enLinea(titulo)} /><span data-cual></span></div>
+  <div class="tl" tabindex="-1"><div class="tl-d">{hitos.map((h) => <button type="button"><i></i>{h.f}</button>)}<svg viewBox="0 0 44 24" aria-hidden="true"><path class="fu" d="M9 12 0 7v10z" fill="#ffb03b" /><path d="M16 6 8 0v7zM16 18l-8 6v-7z" fill="#ff8440" /><path d="M9 6h20c7 0 12 3 15 6-3 3-8 6-15 6H9z" fill="#fff" /><circle cx="30" cy="12" r="3" fill="#2f7fc4" /></svg></div></div>
+  <div class="tl-h" aria-live="polite">{hitos.map((h, i) => <div hidden={i > 0}><p class="tl-t"><b>{h.f}</b> <span set:html={enLinea(h.t)} /></p><p set:html={enLinea(h.d)} /></div>)}</div>
+  <div class="bts"><button type="button" class="bt d" data-m>Anterior</button><button type="button" class="bt" data-m>Siguiente</button><button type="button" class="bt d" data-m>Reproducir</button></div>
+</div>
+<script>
+  import { pasos, quieto, todos, uno } from '../../guiones/comun';
+  todos('[data-linea]').forEach((c) => {
+    const bs = todos('.tl button', c), hs = todos('.tl-h>div', c), co = c.querySelector<SVGElement>('.tl svg')!, pista = uno('.tl', c);
+    const p = pasos(c, bs.length, (n) => { bs.forEach((b, i) => { b.setAttribute('aria-pressed', String(i === n)); b.classList.toggle('ya-p', i < n); }); hs.forEach((h, i) => { h.hidden = i !== n; }); const x = bs[n].offsetLeft + bs[n].offsetWidth / 2; co.style.transform = `translateX(${x - 22}px)`; pista.scrollTo({ left: x - pista.clientWidth / 2, behavior: quieto ? 'auto' : 'smooth' }); }, { cada: 5000 });
+    bs.forEach((b, i) => { b.onclick = () => p.ir(i); });
+  });
+</script>
+<style is:global>
+  .tl{overflow-x:auto;background:var(--codf);scrollbar-width:thin}.tl-d{position:relative;display:flex;min-width:max-content;padding:0 12px}.tl-d::before{content:"";position:absolute;left:0;right:0;top:36px;border-top:2px dashed #55609f}.tl button{position:relative;flex:1 0 auto;min-width:76px;min-height:84px;padding:54px 8px 6px;border:0;background:none;font:700 15px var(--fm);color:var(--texto2)}.tl button i{position:absolute;top:30px;left:50%;margin-left:-7px;width:14px;height:14px;border-radius:50%;background:var(--codf);border:3px solid var(--a3)}.tl .ya-p i{background:var(--a3)}.tl [aria-pressed=true]{color:var(--a2)}.tl button:hover{color:#fff}.tl button:focus-visible{outline-offset:-4px}.tl svg{position:absolute;left:0;top:25px;width:44px;height:24px;pointer-events:none;transition:transform .8s cubic-bezier(.5,0,.2,1)}
+  .tl-h{padding:16px 18px;min-height:9.5em;border-top:1px solid var(--borde)}.tl-t{font-weight:900;font-size:1.2rem;margin-bottom:6px}.tl-t b{color:var(--a2);font-family:var(--fm);margin-right:6px}.tl-h p+p{color:var(--texto2)}
+</style>

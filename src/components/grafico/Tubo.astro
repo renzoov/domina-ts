@@ -1,0 +1,34 @@
+---
+// Una tubería tipada: por un lado entra algo, por el otro sale un tipo. Sirve para funciones y para tipos que transforman.
+import { enLinea, escapar, pinta } from '../../util/pinta';
+import { revisa, tipoDe } from '../../util/revisa';
+interface Llamada { /** La llamada, o el tipo si es una máquina de tipos */ v: string; dice: string; espera?: number[]; /** Con qué se llena el hueco */ hueco?: string; entra?: string }
+interface Props { titulo: string; /** Declaraciones necesarias; no se ven */ antes?: string; codigo: string; /** Lo que se ve dentro de la tubería */ rotulo: string; llamadas: Llamada[]; tipos?: boolean }
+const { titulo, antes = '', codigo, rotulo, llamadas, tipos } = Astro.props;
+const VER = 'type __V<T> = T extends (...a: never[]) => unknown ? T : T extends object ? { [K in keyof T]: T[K] } & {} : T;';
+const vs = await Promise.all(llamadas.map(async (l) => {
+  const r = await revisa(`${antes}\n${codigo}\n${tipos ? `${VER}\ndeclare const __sale: __V<${l.v}>;` : `const __sale = ${l.v};`}`, { espera: l.espera, donde: `Tubo «${l.v}»` });
+  return { ...l, entra: l.entra ?? l.v.slice(l.v.indexOf(tipos ? '<' : '(') + 1, l.v.lastIndexOf(tipos ? '>' : ')')), mal: r.errores[0]?.texto.split('\n').at(-1)!.trim(), sale: tipoDe(r, '__sale').tipo };
+}));
+const con = (h?: string) => escapar(rotulo).replace(/(?<![\w])T(?![\w])/g, h ? `<mark>${escapar(h)}</mark>` : '<mark class="v">T</mark>');
+---
+<div class="panel" data-tubo={JSON.stringify(vs.map((v) => ({ entra: pinta(v.entra), rotulo: con(v.hueco), sale: v.mal ? '✗' : pinta(v.sale), mal: v.mal ? escapar(v.mal) : '', dice: enLinea(v.dice) })))}>
+  <div class="cab"><b set:html={enLinea(titulo)} /></div>
+  <pre class="cod" tabindex="0"><code set:html={pinta(codigo)} /></pre>
+  <div class="seg pad bor" role="group" aria-label={tipos ? 'Elige un tipo' : 'Elige una llamada'}>{vs.map((v, i) => <button type="button" aria-pressed={i === 0 ? 'true' : 'false'}>{v.v}</button>)}</div>
+  <div class="tubo"><div><small>entra</small><pre data-entra></pre></div><i aria-hidden="true"></i><div class="cuerpo-t"><code data-rotulo></code></div><i aria-hidden="true"></i><div class="sale-t"><small>sale</small><pre data-sale></pre></div></div>
+  <div aria-live="polite"><p class="fm pad0" lang="en" data-mal hidden></p><p class="di" data-dice></p></div>
+</div>
+<script>
+  import { marca, quieto, todos, uno } from '../../guiones/comun';
+  todos('[data-tubo]').forEach((c) => {
+    const vs = JSON.parse(c.dataset.tubo!) as Record<string, string>[], bs = todos('.seg button', c), e = uno('[data-entra]', c), r = uno('[data-rotulo]', c), s = uno('[data-sale]', c), m = uno('[data-mal]', c);
+    const va = (el: HTMLElement, x: number, delay: number) => { if (!quieto) el.animate([{ transform: `translateX(${x}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay, easing: 'ease-out', fill: 'backwards' }); };
+    const pon = (n: number, anima = true) => { const v = vs[n]; marca(bs, n); e.innerHTML = v.entra; r.innerHTML = v.rotulo; s.innerHTML = v.sale; s.parentElement!.classList.toggle('no-t', !!v.mal); m.hidden = !v.mal; m.innerHTML = v.mal; uno('[data-dice]', c).innerHTML = v.dice; if (anima) { va(e, -30, 0); r.querySelectorAll<HTMLElement>('mark').forEach((k) => va(k, 0, 260)); va(s, -40, 420); } };
+    bs.forEach((b, i) => { b.onclick = () => pon(i); }); pon(0, false);
+  });
+</script>
+<style is:global>
+  .bor{border-top:1px solid var(--borde)}.tubo{display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1.15fr) 22px minmax(0,1fr);align-items:center;padding:16px;background:var(--codf);border-block:1px solid var(--borde)}.tubo>div{border:2px solid var(--a3);border-radius:14px;padding:9px 12px;min-height:84px;background:var(--fondo);height:100%}.tubo small{display:block;color:var(--texto2);font-size:14px}.tubo pre{margin:3px 0 0;font:600 14.5px/1.5 var(--fm);white-space:pre-wrap;overflow-wrap:anywhere}.tubo>i{height:14px;border-block:3px solid var(--a1);background:repeating-linear-gradient(90deg,var(--a1) 0 5px,#0000 5px 11px);background-size:22px 100%;animation:pasa 1s linear infinite}@keyframes pasa{to{background-position-x:22px}}.tubo .cuerpo-t{border-color:var(--a1);border-width:3px;display:grid;place-items:center;text-align:center;border-radius:14px 34px 34px 14px}.cuerpo-t code{font:700 15px/1.7 var(--fm);overflow-wrap:anywhere}.tubo mark{background:var(--a2);color:var(--sobre);border-radius:7px;padding:1px 6px;display:inline-block}.tubo mark.v{background:none;color:var(--a2);outline:2px dashed var(--a2);outline-offset:-1px}.tubo .sale-t{border-color:var(--a2)}.tubo .no-t{border-color:var(--no)}.no-t pre{color:var(--no);font-size:22px}.pad0{padding:12px 18px 0}
+  @media(max-width:620px){.tubo{grid-template-columns:minmax(0,1fr)}.tubo>div{min-height:0}.tubo>i{width:14px;height:20px;margin:auto;border-block:0;border-inline:3px solid var(--a1);background:none}}
+</style>

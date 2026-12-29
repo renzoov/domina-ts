@@ -1,0 +1,151 @@
+---
+minutos: 9
+cabecera: 'Qué pasa con los tipos al ejecutar'
+pregunta: 'Le dijiste que `edad` es un número. Entonces, ¿cómo ha llegado un texto hasta ahí?'
+resumen: Los tipos de TypeScript se borran al compilar. Qué queda, qué no y por qué un tipo puede mentir al ejecutar.
+ejercicios:
+  - id: queda
+    tipo: opciones
+    enunciado: '¿Qué queda de este archivo al compilar?'
+    codigo: |-
+      interface Gato { nombre: string }
+      type Peso = number;
+      const peso: Peso = 4;
+    opciones: ['Todo', 'Solo `const peso = 4;`', 'La interfaz y la constante', 'Nada']
+    correcta: 1
+    bien: 'Las dos primeras líneas solo existían para el compilador.'
+    mal: '¿Qué línea hace algo al ejecutarse?'
+  - id: detective
+    tipo: detective
+    enunciado: 'Compila sin errores, y aun así la suma sale mal. Toca la línea donde el tipo miente.'
+    codigo: |-
+      const texto = '{ "edad": "30" }';
+      const persona: { edad: number } = JSON.parse(texto);
+      const siguiente = persona.edad + 1;
+      console.log(siguiente);
+    linea: 2
+    salida: '301'
+    bien: '`JSON.parse` no comprueba nada. Tú dijiste `number` y el compilador te creyó.'
+    mal: 'La suma hace lo que puede. ¿Dónde se afirmó que era un número?'
+  - id: pregunta
+    tipo: opciones
+    enunciado: '¿Cuál de estas preguntas se puede hacer **al ejecutar**?'
+    opciones: ['`typeof dato === ''string''`', '`dato instanceof Gato`, si `Gato` es una `interface`', '`dato is number`']
+    correcta: 0
+    bien: 'Es JavaScript de siempre, y pregunta por el valor.'
+    mal: 'Eso usa un tipo, y los tipos ya no están.'
+---
+
+export const MIENTE = `const respuesta = '{ "nombre": "Ana", "edad": "30" }';
+const persona: { nombre: string; edad: number } = JSON.parse(respuesta);
+
+console.log(persona.edad + 1);`;
+export const CLASE = `interface Mascota {
+  nombre: string;
+}
+
+class Gato implements Mascota {
+  nombre = 'Michi';
+}
+
+const mio: Mascota = new Gato();`;
+export const VALE = `const respuesta = '{ "nombre": "Ana", "edad": 30 }';
+const persona: { nombre: string; edad: number } = JSON.parse(respuesta);
+
+console.log(persona.edad + 1);`;
+export const REVISA = `const respuesta = '{ "nombre": "Ana", "edad": "30" }';
+const persona: { edad: unknown } = JSON.parse(respuesta);
+
+if (typeof persona.edad === 'number') {
+  console.log(persona.edad + 1);
+} else {
+  console.log('La edad no es un número');
+}`;
+export const INST = `interface Gato { nombre: string }
+
+function esGato(animal: object) {
+  return animal instanceof Gato;
+}`;
+
+## Míralo
+
+Este código compila sin un solo aviso. Ejecútalo con la imaginación: ¿qué escribe?
+
+<Prueba titulo="El tipo dice `number`" corre opciones={[
+  { v: 'Llega "30"', codigo: MIENTE, dice: 'Escribe `301`. El servidor mandó un texto, y JavaScript lo pegó al `1`.' },
+  { v: 'Llega 30', codigo: VALE, dice: 'Escribe `31`. El tipo es el mismo de antes: lo que cambió es el dato.' },
+]} />
+
+El tipo decía `number` las dos veces. No impidió nada.
+
+## Pruébalo
+
+Todo lo tachado desaparece. Lo demás es lo que se ejecuta.
+
+<Lado codigo={CLASE} titulo="¿Qué sobrevive?" />
+
+`interface` se va entera. `class` se queda, porque ya era JavaScript.
+
+## La idea
+
+Los tipos son **notas para el compilador**. Las lee, comprueba que todo encaja y las borra. A eso se le llama *type erasure*, borrado de tipos.
+
+Es como el plano de una casa. Sirve para construirla bien. Cuando la casa está hecha, las paredes no leen el plano.
+
+### Tres consecuencias
+
+1. **Los tipos no cuestan nada.** Tu página no pesa más ni va más lenta por tenerlos.
+2. **No puedes preguntar por un tipo al ejecutar.** No hay forma de escribir `if (dato es Persona)`: `Persona` ya no existe.
+3. **Un tipo puede mentir.** Si le dices al compilador que algo es un número, te cree. Si no era verdad, el fallo aparece al ejecutar.
+
+### Por dónde entran las mentiras
+
+Mientras el dato nace en tu código, el compilador lo sigue de principio a fin. El riesgo está en la frontera, donde llega algo que él no ha visto: `JSON.parse`, `fetch`, un formulario, `localStorage`.
+
+### Qué se queda y qué se va
+
+| Se va | Se queda |
+|---|---|
+| `: string`, `: number` | Los valores y las operaciones |
+| `interface` y `type` | `class` y `function` |
+| `as` y `satisfies` | `typeof` e `instanceof` en un `if` |
+| `import type` | `enum`, que además genera código |
+
+## El código
+
+Aquí el dato se comprueba de verdad, con una pregunta de JavaScript. Mira la pestaña «JavaScript»: el `if` sigue ahí; el tipo, no.
+
+<Editor archivo="frontera.ts" codigo={REVISA} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2693]} codigo={INST}>
+  <p>«<code>Gato</code> es solo un tipo, pero aquí lo usas como un valor». <code>instanceof</code> se ejecuta, y para entonces <code>Gato</code> ya se borró.</p>
+  <p>Pregunta por algo que exista: <code>'nombre' in animal</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+`: { nombre: string; edad: number }` no convirtió nada ni comprobó nada. Fue una promesa tuya. El arreglo es comprobar el dato al entrar:
+
+```ts
+const respuesta = '{ "nombre": "Ana", "edad": "30" }';
+const persona: { edad: unknown } = JSON.parse(respuesta);
+
+const edad = Number(persona.edad); // 30, de verdad
+```
+
+`unknown` quiere decir «todavía no sé qué es». Obliga a comprobar antes de usar.
+
+<Resumen>
+
+## En resumen
+
+- El compilador revisa los tipos y después los borra.
+- `interface` y `type` no existen al ejecutar.
+- Un tipo es una promesa: si mientes, no te corrige.
+- Lo que llega de fuera se comprueba con JavaScript.
+
+<Esquema slot="dibujo" dos={[['Al escribir', 'Hay tipos', 'El compilador avisa'], ['Al ejecutar', 'Hay valores', 'Nadie mira los tipos']]} />
+
+</Resumen>

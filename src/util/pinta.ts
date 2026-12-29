@@ -2,7 +2,7 @@
 import type { Falla, Tipo } from '../motor/nucleo';
 export const escapar = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** Texto corto con `código`, **negrita** y nada más. */
-export const enLinea = (t: string) => escapar(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+export const enLinea = (t: string) => escapar(t).replace(/`([^`]+)`|\*\*([^*]+)\*\*/g, (_, c?: string, f?: string) => (c ? `<code>${c}</code>` : `<strong>${f!.replace(/`([^`]+)`/g, '<code>$1</code>')}</strong>`));
 
 const PALABRAS = 'function|const|let|var|return|if|else|for|of|in|while|do|switch|case|default|break|continue|interface|type|typeof|instanceof|keyof|extends|implements|infer|new|class|constructor|readonly|private|public|protected|static|abstract|override|as|satisfies|is|asserts|import|export|from|declare|namespace|enum|try|catch|finally|throw|async|await|this|super|true|false';
 const TIPOS = 'string|number|boolean|bigint|symbol|null|undefined|never|void|unknown|any|object|Date|Array|Set|Map|Record|Partial|Promise|Error';

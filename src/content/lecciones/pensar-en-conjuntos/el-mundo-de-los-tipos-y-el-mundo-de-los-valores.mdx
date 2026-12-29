@@ -1,0 +1,157 @@
+---
+minutos: 9
+cabecera: 'El mundo de los tipos y el de los valores'
+pregunta: '`typeof` a veces da un texto y a veces un tipo. ¿Son la misma palabra?'
+resumen: Los dos espacios de TypeScript, tipos y valores, qué vive en cada uno, qué vive en los dos y cómo pasar de uno a otro.
+ejercicios:
+  - id: borra
+    tipo: opciones
+    enunciado: '¿Cuál sigue existiendo cuando se ejecuta el programa?'
+    opciones: ['Una `interface`', 'Un `type`', 'Una `class`']
+    correcta: 2
+    bien: 'Una clase es las dos cosas: un tipo y un valor.'
+    mal: 'Eso se borra al compilar.'
+  - id: compilador
+    tipo: compilador
+    enunciado: 'El mismo `typeof`, en dos mundos.'
+    codigo: |-
+      const casa = { pisos: 2 };
+      const a = typeof casa;
+      declare const b: typeof casa;
+      const pisos = b.pisos;
+    preguntas:
+      - { nombre: b, vez: 1, opciones: ['{ pisos: number; }', '"object"', 'string'] }
+      - { nombre: pisos, vez: 2, opciones: ['2', 'number', 'string'] }
+    bien: 'Después de los dos puntos, `typeof` da un tipo.'
+    mal: 'Mira si está detrás de `:` o detrás de `=`.'
+  - id: compila
+    tipo: compila
+    enunciado: 'No se puede recorrer un tipo. Haz que `Talla` salga de una lista que sí exista al ejecutar.'
+    inicio: |-
+      type Talla = 'S' | 'M' | 'L';
+
+      function menu() {
+        return Talla.map((t) => '- ' + t).join('\n');
+      }
+    solucion: |-
+      const tallas = ['S', 'M', 'L'] as const;
+      type Talla = (typeof tallas)[number];
+
+      function menu() {
+        return tallas.map((t) => '- ' + t).join('\n');
+      }
+    prueba: |-
+      const una: Talla = 'M';
+      console.log(menu(), una);
+    salida: "- S\n- M\n- L M"
+    pistas:
+      - 'Los tipos se borran. Hace falta una lista de verdad.'
+      - '`const tallas = […] as const`, y el tipo sale de ella: `(typeof tallas)[number]`.'
+    bien: 'De un valor se puede sacar un tipo. Al revés, no.'
+    mal: 'Empieza por crear la lista con `as const`.'
+---
+
+export const EDITOR = `class Moneda {
+  constructor(readonly valor: number) {}
+}
+
+const suelta: Moneda = new Moneda(2);
+const esMoneda = suelta instanceof Moneda;
+
+const ajustes = { tema: 'claro', letra: 16 };
+type Ajustes = typeof ajustes;
+
+const otros: Ajustes = { tema: 'oscuro', letra: 20 };
+console.log(esMoneda, typeof ajustes, otros.tema);`;
+
+## Míralo
+
+<Codigo espera={[2693]} codigo={`interface Usuario { nombre: string }\n\nfunction esUsuario(x: unknown) {\n  return x instanceof Usuario;\n}`}>
+  <p>«<code>Usuario</code> es solo un tipo, y aquí se usa como un valor». Cuando el programa se ejecute, <code>Usuario</code> no existirá.</p>
+</Codigo>
+
+## Pruébalo
+
+Lo tachado es el mundo de los tipos. Lo que queda, el de los valores.
+
+<Lado titulo="Dos mundos en el mismo archivo" codigo={EDITOR} />
+
+Fíjate en que `Moneda` aparece en los dos.
+
+## La idea
+
+En un archivo de TypeScript conviven dos mundos:
+
+- El de los **valores**: lo que se ejecuta. Variables, funciones, objetos.
+- El de los **tipos**: lo que se comprueba. Se borra entero al compilar.
+
+Cada nombre vive en uno, en otro o en los dos:
+
+| Se declara con | ¿Valor? | ¿Tipo? |
+|---|---|---|
+| `const`, `let`, `function` | Sí | No |
+| `interface`, `type` | No | Sí |
+| `class` | Sí | Sí |
+| `enum` | Sí | Sí |
+
+Por eso puedes tener un `type Talla` y un `const Talla` en el mismo archivo. No chocan.
+
+### ¿En cuál estoy?
+
+Mira dónde está escrito. Después de `:`, de `as`, de `<` o en un `type … =`, estás en el mundo de los tipos. Después de `=` o entre paréntesis, en el de los valores.
+
+### Palabras que cambian de significado
+
+| | En valores | En tipos |
+|---|---|---|
+| `typeof x` | El texto `'object'` | El tipo de `x` |
+| `{ a: b }` | Un objeto | Una propiedad `a` de tipo `b` |
+| `a \| b` | Operación de bits | Unión |
+| `void` | Un operador | «No mires el resultado» |
+
+### El puente solo va en un sentido
+
+De un valor se saca un tipo, con `typeof`. De un tipo **no** se puede sacar un valor, porque al ejecutar ya no está. Si necesitas las opciones para pintar un menú, empieza por la lista.
+
+## El código
+
+Toca `Moneda` detrás de `:` y detrás de `new`. Cambia `class Moneda` por una `interface` y mira qué se rompe.
+
+<Editor archivo="mundos.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="Hay dos `Punto`. ¿Compila?" opciones={['Sí', 'No: el nombre está repetido']} correcta={0} codigo={`interface Punto { x: number }\nconst Punto = { origen: { x: 0 } };\n\nconst p: Punto = Punto.origen;`}>
+  <p>Uno está en cada mundo. Detrás de <code>:</code> se busca el tipo; detrás de <code>=</code>, el valor.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2749]} codigo={`const ajustes = { tema: 'claro' };\n\nfunction guardar(a: ajustes) {\n  return a.tema;\n}`}>
+  <p>«<code>ajustes</code> es un valor, y aquí se usa como un tipo. ¿Querías decir <code>typeof ajustes</code>?». Es el error contrario al del principio.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+`instanceof` necesita algo que exista al ejecutar. O usas una clase, o miras la forma:
+
+```ts
+interface Usuario { nombre: string }
+
+function esUsuario(x: unknown): x is Usuario {
+  return typeof x === 'object' && x !== null && 'nombre' in x && typeof x.nombre === 'string';
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- Los tipos se borran; los valores se ejecutan.
+- `class` y `enum` están en los dos mundos.
+- `typeof` pasa de un valor a su tipo.
+- De un tipo no se puede sacar un valor.
+
+<Esquema slot="dibujo" dos={[['Tipos', '`interface`', '`type`', '`class`'], ['Valores', '`const`', '`function`', '`class`']]} />
+
+</Resumen>

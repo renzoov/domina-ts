@@ -1,0 +1,163 @@
+---
+minutos: 8
+cabecera: 'Errores en `catch`'
+pregunta: 'En `catch (error)`, ¿por qué `error.message` no compila? ¡Si es un error!'
+resumen: Por qué error es unknown en un catch, cómo leerlo sin riesgo y cómo crear errores propios que se puedan distinguir.
+ejercicios:
+  - id: lanzar
+    tipo: opciones
+    enunciado: '¿Qué se puede lanzar con `throw`?'
+    opciones: ['Solo objetos `Error`', 'Cualquier valor', 'Solo textos']
+    correcta: 1
+    bien: 'También `throw 42`. Por eso `error` es `unknown`.'
+    mal: 'JavaScript es más permisivo que eso.'
+  - id: compilador
+    tipo: compilador
+    enunciado: '¿Qué se sabe del error en cada sitio?'
+    codigo: |-
+      try {
+        JSON.parse('{');
+      } catch (error) {
+        const crudo = error;
+        if (error instanceof Error) {
+          const mensaje = error.message;
+          console.log(mensaje);
+        }
+      }
+    preguntas:
+      - { nombre: crudo, vez: 1, opciones: ['Error', 'any', 'unknown'] }
+      - { nombre: error, vez: 4, opciones: ['Error', 'unknown', 'SyntaxError'] }
+      - { nombre: mensaje, vez: 1, opciones: ['string', 'unknown', 'string | undefined'] }
+    bien: 'Una pregunta con `instanceof` y ya se puede leer.'
+    mal: 'Antes de preguntar no se sabe nada.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Escribe `mensajeDe`: el mensaje si es un `Error`, el propio texto si es un texto, y si no «Error desconocido».'
+    inicio: |-
+      function mensajeDe(error: unknown): string {
+        return error.message;
+      }
+    solucion: |-
+      function mensajeDe(error: unknown): string {
+        if (error instanceof Error) return error.message;
+        if (typeof error === 'string') return error;
+        return 'Error desconocido';
+      }
+    prueba: "console.log(mensajeDe(new Error('Sin red')) + ' / ' + mensajeDe('Vaya') + ' / ' + mensajeDe(42));"
+    salida: 'Sin red / Vaya / Error desconocido'
+    veto: '\bas\b|\bany\b'
+    pistas:
+      - 'Tres casos, tres `return`.'
+      - '`instanceof Error` para el primero y `typeof` para el segundo.'
+    bien: 'Una función pequeña que acabarás copiando a todos tus proyectos.'
+    mal: 'Repasa los tres casos.'
+---
+
+export const MIRA = `try {
+  JSON.parse('esto no es JSON');
+} catch (error) {
+  console.log(error.message);
+}`;
+export const EDITOR = `class ErrorDeRed extends Error {
+  estado: number;
+  constructor(mensaje: string, estado: number) {
+    super(mensaje);
+    this.name = 'ErrorDeRed';
+    this.estado = estado;
+  }
+}
+
+function pedir(url: string) {
+  if (url === '') throw new Error('Falta la dirección');
+  if (url === '/roto') throw new ErrorDeRed('No se encontró', 404);
+  return 'Datos de ' + url;
+}
+
+for (const url of ['/ok', '/roto', '']) {
+  try {
+    console.log(pedir(url));
+  } catch (error) {
+    if (error instanceof ErrorDeRed) console.log('Red', error.estado);
+    else if (error instanceof Error) console.log('Otro:', error.message);
+    else throw error;
+  }
+}`;
+
+## Míralo
+
+<Codigo espera={[18046]} codigo={MIRA}>
+  <p>«<code>error</code> es <code>unknown</code>». Tú sabes que <code>JSON.parse</code> lanza un <code>Error</code>. El compilador sabe que, en general, puede ser cualquier cosa.</p>
+</Codigo>
+
+## Pruébalo
+
+<Tubo titulo="¿Qué puede llegar a un `catch`?" codigo={"function leer(error: unknown) {\n  if (error instanceof Error) return error.message;\n  return 'No es un Error';\n}"} rotulo="catch" llamadas={[
+  { v: "leer(new Error('Sin red'))", entra: "new Error('Sin red')", dice: 'Lo normal. Tiene `message`.' },
+  { v: "leer('Vaya')", entra: "'Vaya'", dice: '`throw \'Vaya\'` es JavaScript válido, y un texto no tiene `message`.' },
+  { v: 'leer(undefined)', entra: 'undefined', dice: 'Una promesa rechazada sin motivo. Leer `.message` aquí **lanzaría otro error**.' },
+]} />
+
+## La idea
+
+En JavaScript se puede lanzar cualquier cosa: `throw 'Vaya'`, `throw 42`, `throw null`. Lo que llega a `catch` puede venir de tu código, de una librería o del navegador. El tipo honrado es `unknown`.
+
+Lo decide la opción `useUnknownInCatchVariables`, incluida en `strict`. En código antiguo verás `any`.
+
+### No se puede anotar
+
+`catch (error: Error)` no compila. Tampoco puede una función declarar qué errores lanza, como en Java: TypeScript no lo sigue. Lo único que cabe es **preguntar**.
+
+### Preguntar en orden
+
+De lo más concreto a lo más general:
+
+1. `error instanceof ErrorDeRed`: uno tuyo.
+2. `error instanceof Error`: uno normal.
+3. Si no es nada conocido, **vuelve a lanzarlo**: `throw error`.
+
+### Un error propio
+
+Extiende `Error` y añade lo que haga falta. Es de las pocas veces que en este curso verás una clase sin que la pida nadie, y tiene su motivo: `instanceof` necesita algo que exista al ejecutar.
+
+### En promesas
+
+`promesa.catch((error) => …)` recibe `any`, no `unknown`. Anótalo: `(error: unknown) =>`.
+
+## El código
+
+Tres direcciones, tres finales. Cambia el orden de los dos primeros `if`: ¿qué pasa con el 404?
+
+<Editor archivo="pedir.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[1196]} codigo={`try {\n  JSON.parse('{');\n} catch (error: Error) {\n  console.log(error.message);\n}`}>
+  <p>«Si lo anotas, solo puede ser <code>any</code> o <code>unknown</code>». Escribir <code>Error</code> sería una promesa que nadie puede cumplir.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+`error` se llama así, pero puede ser cualquier cosa. Una pregunta lo resuelve:
+
+```ts
+try {
+  JSON.parse('esto no es JSON');
+} catch (error) {
+  console.log(error instanceof Error ? error.message : String(error));
+}
+```
+
+En la sección 13 verás otra forma: devolver los errores en lugar de lanzarlos.
+
+<Resumen>
+
+## En resumen
+
+- Se puede lanzar cualquier cosa, no solo `Error`.
+- Por eso en `catch` llega `unknown`.
+- Pregunta con `instanceof`, de lo concreto a lo general.
+- Lo que no conozcas, vuelve a lanzarlo.
+
+<Esquema slot="dibujo" camino={['`unknown`', '`instanceof Error`', '`error.message`']} />
+
+</Resumen>

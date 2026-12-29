@@ -1,0 +1,46 @@
+---
+minutos: 10
+cabecera: 'Reto: de 2012 a TypeScript 7'
+pregunta: 'Cuatro preguntas para comprobar lo que recuerdas, y dos historias por ordenar.'
+resumen: Reto de la sección 0. Preguntas y hechos por ordenar sobre la historia de TypeScript.
+ejercicios:
+  - { id: quien, tipo: opciones, enunciado: '¿Quién dirigió la creación de TypeScript?', opciones: ['Brendan Eich', 'Anders Hejlsberg', 'Jeremy Ashkenas'], correcta: 1, bien: 'Antes había creado Turbo Pascal y C#.', mal: 'Los otros dos crearon JavaScript y CoffeeScript.' }
+  - { id: rival, tipo: opciones, enunciado: '¿Qué ventaja tuvo TypeScript frente a Dart?', opciones: ['Se podía adoptar archivo por archivo', 'Era más rápido al ejecutar', 'Venía dentro del navegador'], correcta: 0, bien: 'Un proyecto que ya existe no se reescribe de golpe.', mal: 'Al ejecutar, TypeScript es JavaScript normal.' }
+  - { id: nulo, tipo: opciones, enunciado: '¿Desde qué versión `null` no cabe en un `string` si lo pides?', opciones: ['1.0', '2.0', '5.0'], correcta: 1, bien: 'Con `strictNullChecks`. En la 6.0 pasó a estar encendido de entrada.', mal: 'Fue en 2016.' }
+  - { id: motor, tipo: opciones, enunciado: '¿Qué va más rápido con TypeScript 7?', opciones: ['Tu programa', 'La revisión de tu programa', 'La descarga de tu página'], correcta: 1, bien: 'El JavaScript que sale es el mismo.', mal: 'El cambio está en el compilador.' }
+  - id: historia
+    tipo: ordena
+    enunciado: 'La historia completa, en seis hechos.'
+    pasos: ['Nace CoffeeScript', 'Microsoft presenta TypeScript', 'Angular elige TypeScript', 'La 2.0 separa `null` de los demás tipos', 'La 5.0 adopta los decoradores de JavaScript', 'La 7.0 estrena compilador en Go']
+    bien: 'De 2009 a 2026, en seis pasos.'
+    mal: 'Busca el que tuvo que pasar primero.'
+  - id: camino
+    tipo: ordena
+    enunciado: '¿Qué le pasa a tu código, desde que lo escribes hasta que se ejecuta?'
+    pasos: ['Escribes un archivo `.ts`', 'El compilador revisa los tipos', 'Los tipos se borran', 'Queda un archivo de JavaScript', 'El navegador lo ejecuta']
+    bien: 'Con esto empieza la próxima sección.'
+    mal: 'El navegador nunca ve un tipo.'
+---
+
+## Cómo va este Reto
+
+Los ejercicios están en «¡A practicar!». Los cuatro primeros son un repaso rápido. Los dos últimos piden ordenar.
+
+Si dudas en alguno, vuelve a la lección. No hay nota ni límite de intentos.
+
+## Lo que ya sabes
+
+- Por qué hizo falta TypeScript y quién lo creó.
+- Qué proponían CoffeeScript, Dart y Flow.
+- Qué versiones cambiaron el lenguaje.
+- Qué se reescribió en Go y qué no.
+
+<Resumen>
+
+## Lo que viene
+
+En la sección 1 escribes tu primer archivo `.ts` y aprendes a leer un error del compilador. Es lo que más vas a hacer.
+
+<Esquema slot="dibujo" camino={['2012 · se presenta', '2016 · 2.0 y `null`', '2023 · etapa 5', '2026 · motor nuevo']} />
+
+</Resumen>

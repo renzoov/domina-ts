@@ -1,0 +1,180 @@
+---
+minutos: 7
+cabecera: 'Desestructurar parámetros'
+pregunta: '`crear(''Ana'', true, false, 3)`. ¿Qué significa ese `false`?'
+resumen: Cómo recibir un objeto de opciones, desestructurarlo con su tipo y dar valores por defecto sin confundirse con los dos puntos.
+ejercicios:
+  - id: dospuntos
+    tipo: opciones
+    enunciado: '¿Qué hace esto?'
+    codigo: |-
+      function saludar({ nombre: apodo }: { nombre: string }) {
+        return 'Hola, ' + apodo;
+      }
+    opciones: ['Dice que `nombre` es de tipo `apodo`', 'Saca `nombre` y lo llama `apodo`', 'Da error']
+    correcta: 1
+    bien: 'Dentro de las llaves, los dos puntos cambian el nombre. El tipo va fuera.'
+    mal: 'Es JavaScript de toda la vida: ¿qué hacen ahí los dos puntos?'
+  - id: compilador
+    tipo: compilador
+    enunciado: '¿Qué tipo tiene cada nombre dentro de la función?'
+    codigo: |-
+      interface Opciones { ancho?: number; titulo: string; color?: string }
+
+      function pintar({ ancho = 100, titulo, ...resto }: Opciones) {
+        return [ancho, titulo, resto];
+      }
+    preguntas:
+      - { nombre: ancho, vez: 2, opciones: ['number', 'number | undefined', '100'] }
+      - { nombre: titulo, vez: 2, opciones: ['string', 'string | undefined', 'Opciones'] }
+      - { nombre: resto, vez: 1, opciones: ['Opciones', '{ color?: string; }', 'string'] }
+    bien: 'El valor por defecto quita el `undefined`, y `resto` se queda con lo que no sacaste.'
+    mal: '¿Qué pasa si no mandan `ancho`?'
+  - id: compila
+    tipo: compila
+    enunciado: 'Convierte los parámetros en un objeto de opciones. `urgente` puede faltar y entonces vale `false`.'
+    inicio: |-
+      function enviar(para: string, texto: string, urgente: boolean) {
+        return `${urgente ? '¡YA! ' : ''}${para}: ${texto}`;
+      }
+
+      const mensaje = enviar({ para: 'Ana', texto: 'Hola' });
+    solucion: |-
+      interface Opciones { para: string; texto: string; urgente?: boolean }
+
+      function enviar({ para, texto, urgente = false }: Opciones) {
+        return `${urgente ? '¡YA! ' : ''}${para}: ${texto}`;
+      }
+
+      const mensaje = enviar({ para: 'Ana', texto: 'Hola' });
+    prueba: |-
+      console.log(mensaje);
+      console.log(enviar({ para: 'Luis', texto: 'Ven', urgente: true }));
+    salida: "Ana: Hola\n¡YA! Luis: Ven"
+    pistas:
+      - 'Crea una interfaz `Opciones` con las tres propiedades.'
+      - 'Después: `function enviar({ para, texto, urgente = false }: Opciones)`.'
+    bien: 'Al llamar se lee sola.'
+    mal: 'No toques la llamada: es la forma que se busca.'
+---
+
+export const MIRA = `function crear(nombre: string, admin: boolean, activo: boolean, intentos: number) {
+  return { nombre, admin, activo, intentos };
+}
+
+crear('Ana', true, false, 3);`;
+export const CONF = `function saludar({ nombre: string, edad: number }) {
+  return nombre + ' tiene ' + edad;
+}`;
+export const EDITOR = `interface NuevoUsuario {
+  nombre: string;
+  admin?: boolean;
+  intentos?: number;
+}
+
+function crear({ nombre, admin = false, intentos = 3 }: NuevoUsuario) {
+  const papel = admin ? 'administra' : 'usa';
+  return nombre + ' ' + papel + ' la web, con ' + intentos + ' intentos';
+}
+
+console.log(crear({ nombre: 'Ana', admin: true }));
+console.log(crear({ intentos: 5, nombre: 'Luis' }));`;
+
+## Míralo
+
+Compila sin problemas. ¿Ana está activa?
+
+```ts
+function crear(nombre: string, admin: boolean, activo: boolean, intentos: number) {
+  return { nombre, admin, activo, intentos };
+}
+
+crear('Ana', true, false, 3);
+```
+
+Si cambias de sitio los dos `boolean`, seguirá compilando. Los tipos son iguales, y el compilador no puede saber que te equivocaste.
+
+## Pruébalo
+
+<Tubo titulo="Un objeto de opciones" codigo={"function crear({ nombre, admin = false }: { nombre: string; admin?: boolean }) {\n  return { nombre, admin };\n}"} rotulo="crear" llamadas={[
+  { v: "crear({ nombre: 'Ana' })", entra: "{ nombre: 'Ana' }", dice: 'Lo que falta coge su valor por defecto.' },
+  { v: "crear({ admin: true, nombre: 'Ana' })", entra: "{ admin: true, nombre: 'Ana' }", dice: 'El orden da igual: cada dato lleva su nombre.' },
+  { v: "crear({ nombre: 'Ana', admn: true })", entra: "{ nombre: 'Ana', admn: true }", espera: [2561], dice: 'Y si te equivocas al escribir, avisa.' },
+]} />
+
+## La idea
+
+**Desestructurar** es sacar propiedades de un objeto a variables sueltas. En los parámetros, el tipo se escribe **después de las llaves**, para el objeto entero:
+
+```ts
+interface Opciones { nombre: string; admin?: boolean }
+
+function crear({ nombre, admin = false }: Opciones) {
+  return { nombre, admin };
+}
+```
+
+### La confusión de los dos puntos
+
+Dentro de las llaves, los dos puntos **no son un tipo**: cambian el nombre. `{ nombre: apodo }` quiere decir «saca `nombre` y llámalo `apodo`». Así que esto no hace lo que parece:
+
+<Codigo espera={[7031, 7031, 2304, 2304]} codigo={CONF}>
+  <p>Creó dos variables llamadas <code>string</code> y <code>number</code>. Por eso no encuentra <code>nombre</code> ni <code>edad</code>.</p>
+</Codigo>
+
+### Todo opcional
+
+Si se puede llamar sin nada, pon también un valor por defecto al objeto: `({ ancho = 100 }: Opciones = {})`.
+
+### Sin nombre o con nombre
+
+Para dos propiedades, escribe el tipo ahí mismo. Con más, sácalo a una `interface`: se lee mejor y se puede reutilizar.
+
+### ¿Siempre un objeto?
+
+No. `sumar(2, 3)` está bien así. Cambia a un objeto cuando haya **más de tres datos**, varios del mismo tipo, o alguno opcional en medio.
+
+## El código
+
+Cambia el orden, quita `admin`, escribe mal una propiedad.
+
+<Editor archivo="usuarios.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="Todas las opciones pueden faltar. ¿Compila?" espera={[2554]} opciones={['Sí', 'No: falta el objeto']} correcta={1} codigo={`function pintar({ ancho = 100 }: { ancho?: number }) {\n  return ancho;\n}\n\npintar();`}>
+  <p>Las propiedades son opcionales; el objeto, no. Con <code>{'}: { ancho?: number } = {}'}</code> ya se puede llamar sin nada.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2339]} codigo={`interface Usuario { nombre: string }\n\nfunction saludar({ nombre, apodo }: Usuario) {\n  return apodo ?? nombre;\n}`}>
+  <p>«<code>apodo</code> no existe en <code>Usuario</code>». Solo puedes sacar lo que el tipo dice que hay. Añádelo a la interfaz como <code>apodo?: string</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+```ts
+interface NuevoUsuario { nombre: string; admin?: boolean; activo?: boolean }
+
+function crear({ nombre, admin = false, activo = true }: NuevoUsuario) {
+  return { nombre, admin, activo };
+}
+
+crear({ nombre: 'Ana', admin: true, activo: false });
+```
+
+Ahora sí se sabe qué es cada `true`. Y ya no se pueden cambiar de sitio.
+
+<Resumen>
+
+## En resumen
+
+- El tipo va después de las llaves.
+- Dentro, los dos puntos cambian el nombre.
+- Los valores por defecto quitan el `undefined`.
+- Con más de tres datos, un objeto.
+
+<Esquema slot="dibujo" dos={[['Por posición', "`crear('Ana', true, false)`"], ['Por nombre', "`crear({ nombre, admin })`"]]} />
+
+</Resumen>

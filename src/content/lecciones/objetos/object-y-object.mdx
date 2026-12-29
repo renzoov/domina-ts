@@ -1,0 +1,143 @@
+---
+minutos: 7
+cabecera: '`{}`, `object` y `Object`'
+pregunta: '`{}` parece un objeto vacío. ¿Por qué acepta un `42`?'
+resumen: Qué significan de verdad los tipos {}, object y Object en TypeScript y qué usar en su lugar.
+ejercicios:
+  - id: vacio
+    tipo: opciones
+    enunciado: '¿Qué **no** cabe en `{}`?'
+    opciones: ['`42`', '`''hola''`', '`null`']
+    correcta: 2
+    bien: '`{}` es «cualquier cosa menos `null` y `undefined`».'
+    mal: 'Eso sí cabe, aunque sorprenda.'
+  - id: elegir
+    tipo: opciones
+    enunciado: 'Quieres aceptar **cualquier valor**, y comprobarlo después. ¿Qué tipo usas?'
+    opciones: ['`{}`', '`unknown`', '`Object`']
+    correcta: 1
+    bien: '`unknown` acepta todo y te obliga a comprobar.'
+    mal: 'Los otros dejan fuera `null` y `undefined`, y confunden a quien lee.'
+  - id: compila
+    tipo: compila
+    enunciado: '`contar` debe aceptar objetos y rechazar números. Cambia solo el tipo.'
+    inicio: |-
+      function contar(cosa: {}) {
+        return Object.keys(cosa).length;
+      }
+
+      // @ts-expect-error: un número no debe entrar
+      contar(42);
+    solucion: |-
+      function contar(cosa: object) {
+        return Object.keys(cosa).length;
+      }
+
+      // @ts-expect-error: un número no debe entrar
+      contar(42);
+    prueba: 'console.log(contar({ a: 1, b: 2 }));'
+    salida: '2'
+    veto: '\bany\b'
+    pistas:
+      - 'El comentario espera un error que ahora no se produce.'
+      - 'Hay un tipo, en minúscula, para «lo que no es primitivo».'
+    bien: '`object`, en minúscula, deja fuera los primitivos.'
+    mal: 'Hace falta un tipo que rechace el `42`.'
+---
+
+export const VACIO = `const cosa: {} = 42;
+const otra: {} = 'hola';`;
+export const EDITOR = `function tieneAlgo(cosa: object) {
+  return Object.keys(cosa).length > 0;
+}
+
+console.log(tieneAlgo({ a: 1 }));
+console.log(tieneAlgo([]));
+
+type Vacio = Record<string, never>;
+const nada: Vacio = {};
+console.log(tieneAlgo(nada));`;
+
+## Míralo
+
+Se llama `{}`, como un objeto sin nada. Y no se queja:
+
+```ts
+const cosa: {} = 42;
+const otra: {} = 'hola';
+```
+
+Un número no es un objeto vacío. ¿Qué está pasando?
+
+## Pruébalo
+
+<Cabe titulo="Tres tipos que parecen iguales" tipos={[
+  { v: '{}', dice: 'Todo menos `null` y `undefined`. No pide **ninguna** propiedad, y un número cumple con eso.' },
+  { v: 'object', dice: 'Solo lo que no es primitivo: objetos, listas y funciones.' },
+  { v: 'Object', dice: 'Casi igual que `{}`. Es el objeto de JavaScript del que heredan todos. No lo uses.' },
+  { v: 'unknown', dice: 'Todo, sin excepción.' },
+]} valores={['{ a: 1 }', '[1, 2]', '() => 1', '42', "'hola'", 'null', 'undefined']} />
+
+## La idea
+
+Un tipo de objeto dice qué propiedades **hacen falta**. `{ nombre: string }` pide una. `{}` no pide ninguna.
+
+¿Qué valores cumplen con «no hace falta nada»? Todos los que se puedan mirar por dentro: también `42`, que tiene `toFixed`, y `'hola'`, que tiene `length`. Solo fallan `null` y `undefined`, porque entrar en ellos rompe el programa.
+
+### Lo que casi siempre querías decir
+
+| Querías decir | Escribe |
+|---|---|
+| Cualquier valor | `unknown` |
+| Cualquier objeto | `object` |
+| Un objeto con claves que no conozco | `Record<string, unknown>` |
+| Un objeto sin nada dentro | `Record<string, never>` |
+| Cualquier cosa menos `null` y `undefined` | `{}` |
+
+### `object`, en minúscula
+
+Es «lo que no es primitivo». Sirve para funciones que recorren cualquier objeto. Eso sí: no te dice qué propiedades hay, así que no podrás leer ninguna sin comprobarla.
+
+### `Object`, con mayúscula
+
+Pertenece al mismo grupo que `String` y `Number`: nombres de JavaScript que parecen tipos útiles y no lo son.
+
+### Dónde te encontrarás `{}`
+
+En los mensajes del editor y en genéricos. `T & {}` se usa para quitar `null` y `undefined` de un tipo. Así está hecho `NonNullable`, que verás en la sección 11.
+
+## El código
+
+Prueba a llamar a `tieneAlgo(42)`. Después cambia `object` por `{}` y mira cómo deja de quejarse.
+
+<Editor archivo="vacio.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2339]} codigo={`function nombre(cosa: object) {\n  return cosa.nombre;\n}`}>
+  <p>«<code>nombre</code> no existe en <code>object</code>». Sabes que es un objeto, pero no cuál. Pide lo que vas a usar: <code>{'cosa: { nombre: string }'}</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+`{}` no quiere decir «vacío», sino «sin requisitos». Para un objeto vacío de verdad:
+
+```ts
+type Vacio = Record<string, never>;
+const nada: Vacio = {};
+```
+
+«Cualquier clave tiene un valor imposible»: por eso no puede haber ninguna.
+
+<Resumen>
+
+## En resumen
+
+- `{}` acepta todo menos `null` y `undefined`.
+- `object` acepta lo que no es primitivo.
+- `Object`, con mayúscula, no se usa.
+- Para «cualquier cosa», `unknown`.
+
+<Esquema slot="dibujo" cajas={['`unknown`: todo', '`{}`: sin null ni undefined', '`object`: sin primitivos']} />
+
+</Resumen>

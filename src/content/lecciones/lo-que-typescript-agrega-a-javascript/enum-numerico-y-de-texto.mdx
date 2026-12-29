@@ -1,0 +1,161 @@
+---
+minutos: 9
+cabecera: '`enum` numérico y de texto'
+pregunta: 'Casi todo lo de TypeScript se borra. Un `enum`, no. ¿En qué se convierte?'
+resumen: Qué es un enum, qué JavaScript genera, en qué se diferencian los numéricos de los de texto y qué sorpresas guardan.
+ejercicios:
+  - id: cuantas
+    tipo: opciones
+    enunciado: '¿Qué escribe `Object.keys(Luz).length`?'
+    codigo: |-
+      enum Luz { Roja, Verde }
+    opciones: ['2', '4', '0']
+    correcta: 1
+    bien: 'El numérico guarda la ida y la vuelta: `Roja`, `Verde`, `0` y `1`.'
+    mal: 'Mira el JavaScript de la lección: cada miembro se apunta dos veces.'
+  - id: compilador
+    tipo: compilador
+    enunciado: '¿Qué tipo tiene cada cosa?'
+    codigo: |-
+      enum Rol { Admin = 'admin', Lector = 'lector' }
+      const uno = Rol.Admin;
+      const texto: string = uno;
+      const todos = Object.values(Rol);
+    preguntas:
+      - { nombre: uno, vez: 1, opciones: ['string', "'admin'", 'Rol.Admin'] }
+      - { nombre: todos, vez: 1, opciones: ['string[]', 'Rol[]', 'Rol'] }
+    bien: 'Un miembro cabe en `string`, pero su tipo es `Rol.Admin`.'
+    mal: 'Un `enum` crea sus propios tipos.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Pasa el `enum` a textos, para que lo que se guarda se entienda: `alta`, `media` y `baja`.'
+    inicio: |-
+      enum Prioridad { Alta, Media, Baja }
+
+      function guardar(p: Prioridad) {
+        return JSON.stringify({ prioridad: p });
+      }
+    solucion: |-
+      enum Prioridad { Alta = 'alta', Media = 'media', Baja = 'baja' }
+
+      function guardar(p: Prioridad) {
+        return JSON.stringify({ prioridad: p });
+      }
+    prueba: 'console.log(guardar(Prioridad.Alta), guardar(Prioridad.Baja));'
+    salida: '{"prioridad":"alta"} {"prioridad":"baja"}'
+    pistas:
+      - 'Ahora se guarda un número: `{"prioridad":0}`.'
+      - 'Cada miembro necesita su texto: `Alta = ''alta''`.'
+    bien: 'Quien abra la base de datos dentro de un año te lo agradecerá.'
+    mal: 'Los textos van en minúscula.'
+---
+
+export const NUM = `enum Luz { Roja, Ambar, Verde }
+
+const ahora: Luz = Luz.Verde;
+console.log(ahora, Luz[ahora]);`;
+export const TXT = `enum Luz { Roja = 'roja', Ambar = 'ambar', Verde = 'verde' }
+
+const ahora: Luz = Luz.Verde;
+console.log(ahora);`;
+export const EDITOR = `enum Estado {
+  Nuevo = 'nuevo',
+  Pagado = 'pagado',
+  Enviado = 'enviado',
+}
+
+function siguiente(estado: Estado): Estado {
+  switch (estado) {
+    case Estado.Nuevo: return Estado.Pagado;
+    case Estado.Pagado: return Estado.Enviado;
+    case Estado.Enviado: return Estado.Enviado;
+  }
+}
+
+console.log(siguiente(Estado.Nuevo));
+console.log(Object.values(Estado));`;
+
+## Míralo
+
+Tres líneas de TypeScript. Mira lo que sale:
+
+<Lado titulo="Un `enum` genera código" codigo={NUM} />
+
+## Pruébalo
+
+<Prueba titulo="¿Qué se guarda?" corre opciones={[
+  { v: 'Numérico', codigo: NUM, dice: 'Vale `2`. En un registro o en una base de datos, un `2` no dice nada.' },
+  { v: 'De texto', codigo: TXT, dice: 'Vale `\'verde\'`. Se entiende solo.' },
+]} />
+
+## La idea
+
+Un `enum` pone nombre a un grupo de valores relacionados. Crea **un tipo** y también **un objeto de verdad**, que existe al ejecutar.
+
+### Numéricos
+
+Si no dices nada, empieza en 0 y sube de uno en uno. Además guarda el camino de vuelta: `Luz[2]` es `'Verde'`.
+
+Tienen dos problemas:
+
+- **El orden importa.** Si metes uno en medio, los de detrás cambian de número, y lo que ya tenías guardado pasa a significar otra cosa.
+- **Un número cualquiera cuela.** `const l: Luz = n`, si `n` es un `number`, compila, aunque valga 99.
+
+### De texto
+
+Escribes tú cada valor. No hay camino de vuelta ni cambios por el orden, y al imprimirlo se lee. Si vas a usar `enum`, usa estos.
+
+### Son estrictos con los nombres
+
+El texto `'verde'` **no cabe** en `Luz`, aunque valga lo mismo. Hay que escribir `Luz.Verde`. Es la única parte de TypeScript donde manda el nombre y no la forma.
+
+| | Numérico | De texto |
+|---|---|---|
+| Valor | `0`, `1`, `2`… | El que escribas |
+| Al imprimir | Un número | Se entiende |
+| ¿Acepta un valor suelto? | Un `number` cualquiera | No |
+
+### ¿Hay que usarlos?
+
+Hoy mucha gente prefiere una unión de textos o un objeto `as const`. Las próximas lecciones cuentan por qué. Pero están en muchísimo código, y hay que saber leerlos.
+
+## El código
+
+Cambia `Estado.Nuevo` por `'nuevo'` en la última parte y mira el aviso.
+
+<Editor archivo="estados.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="¿Compila?" opciones={['Sí', 'No: 99 no es una luz']} correcta={0} codigo={`enum Luz { Roja, Ambar, Verde }\n\nlet n: number = 99;\nconst luz: Luz = n;`}>
+  <p>Un <code>number</code> cabe en un <code>enum</code> numérico. Si escribes el <code>99</code> directamente, sí avisa: ahí ve que no existe.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={`enum Rol { Admin = 'admin', Lector = 'lector' }\n\nconst mio: Rol = 'admin';`}>
+  <p>El valor es el mismo, pero el <code>enum</code> pide su nombre: <code>Rol.Admin</code>. Molesta sobre todo con datos de fuera, que siempre llegan como textos.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Se convierte en un objeto. Por eso puedes recorrerlo con `Object.values`, y por eso pesa en tu programa: no es solo un tipo.
+
+```ts
+enum Luz { Roja = 'roja', Verde = 'verde' }
+
+for (const luz of Object.values(Luz)) console.log(luz);
+```
+
+<Resumen>
+
+## En resumen
+
+- Un `enum` es un tipo y un objeto.
+- Los numéricos dependen del orden.
+- Los de texto se entienden al leerlos.
+- No acepta el texto suelto: pide su nombre.
+
+<Esquema slot="dibujo" dos={[['Numérico', '`Verde → 2`', '`2 → Verde`'], ['De texto', "`Verde → 'verde'`"]]} />
+
+</Resumen>

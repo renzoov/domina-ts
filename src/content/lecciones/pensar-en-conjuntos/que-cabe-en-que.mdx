@@ -1,0 +1,157 @@
+---
+minutos: 9
+cabecera: 'Qué cabe en qué: la asignabilidad'
+pregunta: 'Casi todos los errores dicen «is not assignable to». ¿Cuál es la regla que hay detrás?'
+resumen: Las reglas de asignabilidad de TypeScript para primitivos, objetos, listas, uniones y funciones.
+ejercicios:
+  - id: union
+    tipo: opciones
+    enunciado: '¿Cuál compila?'
+    codigo: |-
+      declare const a: 'x' | 'y';
+      declare const b: string;
+    opciones: ['`const c: string = a`', '`const c: ''x'' | ''y'' = b`', 'Las dos']
+    correcta: 0
+    bien: 'Lo pequeño cabe en lo grande.'
+    mal: '¿Todos los textos son `x` o `y`?'
+  - id: funciones
+    tipo: opciones
+    enunciado: 'Se pide `(a: number, b: number) => void`. ¿Cuál **no** cabe?'
+    opciones: ['`() => {}`', '`(a: number) => {}`', '`(a: number, b: number, c: number) => {}`']
+    correcta: 2
+    bien: 'Pide un dato que nadie le mandará.'
+    mal: 'Ignorar datos está permitido.'
+  - id: compila
+    tipo: compila
+    enunciado: 'El tercer renglón de un mensaje largo suele tener la respuesta. Arregla `pedido`.'
+    inicio: |-
+      interface Pedido {
+        cliente: { nombre: string; direccion: { calle: string; numero: number } };
+        lineas: { producto: string; unidades: number }[];
+      }
+
+      const pedido: Pedido = {
+        cliente: { nombre: 'Ana', direccion: { calle: 'Sol', numero: '4' } },
+        lineas: [{ producto: 'Taza', unidades: 2 }],
+      };
+    solucion: |-
+      interface Pedido {
+        cliente: { nombre: string; direccion: { calle: string; numero: number } };
+        lineas: { producto: string; unidades: number }[];
+      }
+
+      const pedido: Pedido = {
+        cliente: { nombre: 'Ana', direccion: { calle: 'Sol', numero: 4 } },
+        lineas: [{ producto: 'Taza', unidades: 2 }],
+      };
+    prueba: 'console.log(pedido.cliente.direccion.numero + 1);'
+    salida: '5'
+    pistas:
+      - '«`string` no cabe en `number`». ¿Qué número va entre comillas?'
+      - 'Está en la dirección.'
+    bien: 'Un mensaje de error es un camino hasta el dato que falla.'
+    mal: 'No cambies la interfaz.'
+---
+
+export const EDITOR = `interface Animal { nombre: string }
+interface Perro extends Animal { raza: string }
+
+const toby: Perro = { nombre: 'Toby', raza: 'Galgo' };
+
+const unAnimal: Animal = toby;
+const animales: Animal[] = [toby];
+const quien: Animal | null = toby;
+const dame: () => Animal = () => toby;
+const saluda: (p: Perro) => string = (a: Animal) => 'Hola, ' + a.nombre;
+
+console.log(unAnimal.nombre, animales.length, quien.nombre, dame().nombre, saluda(toby));`;
+
+## Míralo
+
+<Codigo espera={[2741]} codigo={`interface Animal { nombre: string }\ninterface Perro extends Animal { raza: string }\n\ndeclare const animal: Animal;\ndeclare const perros: Perro[];\n\nconst todos: Animal[] = perros;\nconst mio: Perro[] = [animal];`}>
+  <p>Una lista de perros vale como lista de animales. Al revés, no: a <code>animal</code> le falta la raza.</p>
+</Codigo>
+
+## Pruébalo
+
+Elige un tipo y mira qué deja entrar.
+
+<Cabe titulo="¿Cabe?" antes={"interface Animal { nombre: string }\ninterface Perro extends Animal { raza: string }\ndeclare const animal: Animal;\ndeclare const perro: Perro;"} tipos={[
+  { v: 'Animal', dice: 'Todo perro es un animal.' },
+  { v: 'Perro', dice: 'No todo animal es un perro.' },
+  { v: 'Animal | null', dice: 'Más grande que `Animal`: entra todo lo de antes, y `null`.' },
+  { v: '{ nombre?: string }', dice: 'Pide todavía menos.' },
+]} valores={['perro', 'animal', 'null', '{}', "{ nombre: 'Ana' }"]} />
+
+## La idea
+
+«`A` es asignable a `B`» quiere decir que **cualquier valor de `A` sirve donde se pide un `B`**. Es la pregunta que hace el compilador en cada `=`, en cada argumento y en cada `return`.
+
+### Pieza a pieza
+
+| Para que quepa… | Tiene que… |
+|---|---|
+| Un literal en su primitivo | Siempre: `'sol'` en `string` |
+| Un objeto en otro | Tener al menos sus propiedades, y que cada una quepa |
+| `A[]` en `B[]` | Caber `A` en `B` |
+| `A` en `B \| C` | Caber en **alguno** |
+| `A \| B` en `C` | Caber **los dos** |
+| Una función en otra | Pedir lo mismo o menos, y dar lo mismo o más preciso |
+
+### Los que se saltan las reglas
+
+- `any` cabe en todo, menos en `never`, y todo cabe en él.
+- `never` cabe en todo.
+- En `unknown` cabe todo.
+
+### Leer el mensaje
+
+Cuando el tipo es grande, el error baja por él paso a paso. La primera línea dice **qué** no cabía. La última, **por qué**. Empieza por la última:
+
+```txt
+Type '{ calle: string; numero: string }' is not assignable to type 'Direccion'.
+  Types of property 'numero' are incompatible.
+    Type 'string' is not assignable to type 'number'.
+```
+
+## El código
+
+Cinco maneras de guardar un perro donde se pide un animal. Prueba al revés: `const p: Perro = unAnimal`.
+
+<Editor archivo="animales.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="¿Compila?" espera={[2322]} opciones={['Sí', 'No: `null` no cabe']} correcta={1} codigo={`declare const nombre: string | null;\nconst texto: string | number = nombre;`}>
+  <p>Una unión cabe solo si caben <strong>todas</strong> sus opciones. <code>string</code> sí; <code>null</code>, no.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={`interface Animal { nombre: string }\ninterface Perro extends Animal { raza: string }\n\nconst pasear: (a: Animal) => string = (p: Perro) => p.raza;`}>
+  <p>Quien llame a <code>pasear</code> puede mandar cualquier animal, y tu función exige un perro. En los parámetros, la dirección se invierte. La lección 6 lo explica.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+La regla es una: **¿sirve cualquiera de estos valores para lo que se pide?** Todo lo demás son casos de esa pregunta.
+
+```ts
+interface Animal { nombre: string }
+
+const toby = { nombre: 'Toby', raza: 'Galgo' };
+const mio: Animal = toby; // sí: tiene nombre
+```
+
+<Resumen>
+
+## En resumen
+
+- `A` cabe en `B` si todo valor de `A` sirve como `B`.
+- Lo concreto cabe en lo general.
+- Una unión cabe si caben todas sus opciones.
+- En un error largo, lee la última línea.
+
+<Esquema slot="dibujo" camino={['`Perro`', '`Animal`', '`Animal | null`', '`unknown`']} />
+
+</Resumen>

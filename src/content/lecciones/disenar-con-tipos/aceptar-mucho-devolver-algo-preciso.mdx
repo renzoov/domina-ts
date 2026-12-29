@@ -1,0 +1,158 @@
+---
+minutos: 8
+cabecera: 'Aceptar mucho, devolver algo preciso'
+pregunta: 'Tu función pide `string[]` y rechaza una lista de solo lectura que ni siquiera iba a tocar. ¿Quién es el exigente?'
+resumen: Por qué los parámetros deben pedir lo mínimo y los resultados prometer lo máximo, con listas, objetos y uniones.
+ejercicios:
+  - id: minimo
+    tipo: opciones
+    enunciado: 'La función solo recorre la lista una vez. ¿Qué parámetro acepta más cosas?'
+    opciones: ['`string[]`', '`readonly string[]`', '`Iterable<string>`']
+    correcta: 2
+    bien: 'Listas, `Set`, `Map.keys()`, generadores… Todo lo que se pueda recorrer.'
+    mal: '¿Cuál deja entrar también un `Set`?'
+  - id: compila
+    tipo: compila
+    enunciado: '`iniciales` solo lee nombres. Pide lo mínimo para que entren las dos listas.'
+    inicio: |-
+      interface Usuario { id: number; nombre: string; correo: string }
+
+      function iniciales(lista: Usuario[]): string {
+        return lista.map((u) => u.nombre[0]).join('');
+      }
+
+      const equipo: readonly Usuario[] = [{ id: 1, nombre: 'Ana', correo: 'a@b.es' }];
+      const invitados = [{ nombre: 'Luis' }, { nombre: 'Eva' }];
+
+      const todas = iniciales(equipo) + iniciales(invitados);
+    solucion: |-
+      interface Usuario { id: number; nombre: string; correo: string }
+
+      function iniciales(lista: readonly { nombre: string }[]): string {
+        return lista.map((u) => u.nombre[0]).join('');
+      }
+
+      const equipo: readonly Usuario[] = [{ id: 1, nombre: 'Ana', correo: 'a@b.es' }];
+      const invitados = [{ nombre: 'Luis' }, { nombre: 'Eva' }];
+
+      const todas = iniciales(equipo) + iniciales(invitados);
+    prueba: 'console.log(todas);'
+    salida: 'ALE'
+    pistas:
+      - 'No la modifica: puede ser `readonly`.'
+      - 'De cada uno solo lee `nombre`. También vale `Pick<Usuario, ''nombre''>`.'
+    bien: 'Pide menos y sirve para más.'
+    mal: 'Son dos permisos: solo lectura, y solo el nombre.'
+  - id: salida
+    tipo: opciones
+    enunciado: '¿Qué resultado es más cómodo para quien llama?'
+    opciones: ['`Date | string | number`', '`Date`', '`Date | undefined`, por si acaso']
+    correcta: 1
+    bien: 'Una sola cosa. No hay nada que comprobar.'
+    mal: 'Cada opción de más es un `if` para quien llama.'
+---
+
+export const EDITOR = `type Fecha = Date | string | number;
+
+// Entra casi cualquier cosa. Sale siempre un Date
+function aFecha(valor: Fecha): Date {
+  return valor instanceof Date ? valor : new Date(valor);
+}
+
+interface Rango { readonly desde: Date; readonly hasta: Date }
+
+function rango(desde: Fecha, hasta: Fecha): Rango {
+  return { desde: aFecha(desde), hasta: aFecha(hasta) };
+}
+
+function dias({ desde, hasta }: Rango): number {
+  return (hasta.getTime() - desde.getTime()) / 86_400_000;
+}
+
+console.log(dias(rango('2026-01-01', new Date('2026-01-31'))));`;
+
+## Míralo
+
+<Codigo espera={[4104]} codigo={`function contar(palabras: string[]): number {\n  return palabras.filter((p) => p !== '').length;\n}\n\nconst fijas: readonly string[] = ['hola', '', 'mundo'];\ncontar(fijas);`}>
+  <p><code>contar</code> no cambia la lista. Pero <code>string[]</code> dice «puede que la cambie», y el compilador no se arriesga. Pidió más permiso del que necesita.</p>
+</Codigo>
+
+## Pruébalo
+
+<Prueba titulo="La misma función, tres puertas" opciones={[
+  { v: 'Estrecha', codigo: "function largo(xs: string[]) { let n = 0; for (const x of xs) n += x.length; return n; }\n\nlargo(['a', 'bc']);\nconst fijas = ['a', 'bc'] as const;\nlargo(fijas);\nlargo(new Set(['a', 'bc']));", espera: [4104, 2740], dice: 'Solo pasa la primera.' },
+  { v: 'Más ancha', codigo: "function largo(xs: readonly string[]) { let n = 0; for (const x of xs) n += x.length; return n; }\n\nlargo(['a', 'bc']);\nconst fijas = ['a', 'bc'] as const;\nlargo(fijas);\nlargo(new Set(['a', 'bc']));", espera: [2740], dice: 'Ya entran las de solo lectura. Una palabra, y no pierdes nada.' },
+  { v: 'Del todo', codigo: "function largo(xs: Iterable<string>) { let n = 0; for (const x of xs) n += x.length; return n; }\n\nlargo(['a', 'bc']);\nconst fijas = ['a', 'bc'] as const;\nlargo(fijas);\nlargo(new Set(['a', 'bc']));", dice: 'Si solo la recorres, pide eso: algo que se pueda recorrer.' },
+]} />
+
+## La idea
+
+Una función tiene dos caras, y conviene tratarlas al revés:
+
+- **Lo que entra: pide lo mínimo.** Cuanto menos exijas, más gente la puede usar.
+- **Lo que sale: promete lo máximo.** Cuanto más concreto, menos tiene que comprobar quien llama.
+
+### Al entrar
+
+| En lugar de | Pide |
+|---|---|
+| `string[]` | `readonly string[]` |
+| Una lista, si solo la recorres | `Iterable<T>` |
+| `Usuario` entero | `Pick<Usuario, 'nombre'>` |
+| Solo `Date` | `Date \| string`, si es cómodo |
+
+Y conviértelo **en la primera línea**. Por dentro se trabaja con una sola forma.
+
+### Al salir
+
+- Un tipo concreto, y no una unión «por comodidad».
+- Sin `undefined` si nunca ocurre.
+- `string[]` normal, si la lista es nueva: que quien la recibe haga lo que quiera con ella.
+
+### Dos tipos para lo mismo
+
+`Fecha`, la que entra, es amplia. `Date`, la que sale, precisa. Es normal tener los dos: el de fuera es cómodo, y el de dentro es fácil de usar.
+
+### Sin exagerar
+
+Cada forma que aceptas hay que probarla. `Date | string | number` está bien. Cinco maneras de pasar lo mismo son cinco sitios donde fallar.
+
+## El código
+
+Cambia el resultado de `aFecha` por `Fecha`. Mira dónde aparecen los problemas.
+
+<Editor archivo="fechas.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+Al revés: entra poco y sale demasiado.
+
+<Codigo espera={[2339]} codigo={`function leer(valor: string): string | Date {\n  return new Date(valor);\n}\n\nleer('2026-01-01').getFullYear();`}>
+  <p>Siempre devuelve un <code>Date</code>, pero su tipo dice que quizá no. Quien llama paga una comprobación que no hace falta.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+La función. Pídele que pida menos:
+
+```ts
+function contar(palabras: readonly string[]): number {
+  return palabras.filter((p) => p !== '').length;
+}
+
+const fijas: readonly string[] = ['hola', '', 'mundo'];
+contar(fijas);
+```
+
+<Resumen>
+
+## En resumen
+
+- Al entrar, pide lo mínimo que uses.
+- Al salir, promete lo más concreto.
+- `readonly` en las listas que no cambias.
+- Convierte en la primera línea.
+
+<Esquema slot="dibujo" camino={['`Date | string | number`', '`aFecha`', '`Date`']} />
+
+</Resumen>

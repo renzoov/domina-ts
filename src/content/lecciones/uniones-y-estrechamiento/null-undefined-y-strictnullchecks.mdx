@@ -1,0 +1,159 @@
+---
+minutos: 9
+cabecera: '`null`, `undefined` y `strictNullChecks`'
+pregunta: 'El error más famoso de JavaScript habla de algo que es `undefined`. ¿Se puede acabar con él?'
+resumen: Qué hace strictNullChecks, cómo tratar null y undefined en TypeScript y para qué sirven ?. y ??.
+ejercicios:
+  - id: compilador
+    tipo: compilador
+    enunciado: '¿Dónde sigue pudiendo no haber nada?'
+    codigo: |-
+      const nombres = ['Ana', 'Luis'];
+      const hallado = nombres.find((n) => n.startsWith('E'));
+      const largo = hallado?.length;
+      const seguro = hallado ?? 'Nadie';
+    preguntas:
+      - { nombre: hallado, vez: 1, opciones: ['string', 'string | undefined', 'string | null'] }
+      - { nombre: largo, vez: 1, opciones: ['number', 'number | undefined', 'undefined'] }
+      - { nombre: seguro, vez: 1, opciones: ['string', 'string | undefined', "'Nadie'"] }
+    bien: '`?.` arrastra el `undefined`; `??` lo elimina.'
+    mal: '`find` puede no encontrar nada.'
+  - id: apagado
+    tipo: opciones
+    enunciado: 'Con `strictNullChecks` **apagado**, ¿qué cabe en un `string`?'
+    opciones: ['Solo textos', 'Textos, `null` y `undefined`', 'Cualquier cosa']
+    correcta: 1
+    bien: 'Por eso el compilador no podía avisar de nada.'
+    mal: 'Apagarlo mete dos valores en todos los tipos.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Si no hay usuario, o no tiene ciudad, escribe «Desconocida».'
+    inicio: |-
+      interface Usuario { direccion?: { ciudad: string } }
+
+      function ciudad(usuario: Usuario | null): string {
+        return usuario.direccion.ciudad;
+      }
+    solucion: |-
+      interface Usuario { direccion?: { ciudad: string } }
+
+      function ciudad(usuario: Usuario | null): string {
+        return usuario?.direccion?.ciudad ?? 'Desconocida';
+      }
+    prueba: |-
+      console.log(ciudad({ direccion: { ciudad: 'Quito' } }));
+      console.log(ciudad({}), ciudad(null));
+    salida: "Quito\nDesconocida Desconocida"
+    veto: '!\.'
+    pistas:
+      - 'Hay dos sitios donde puede no haber nada.'
+      - '`?.` en cada uno.'
+      - 'Al final, `?? ''Desconocida''`.'
+    bien: 'Dos huecos y ningún `if`.'
+    mal: 'Puede faltar el usuario, y puede faltar la dirección.'
+---
+
+export const FIND = `const usuarios = [{ id: 1, nombre: 'Ana' }];
+
+const luis = usuarios.find((u) => u.id === 2);
+console.log(luis.nombre);`;
+export const EDITOR = `interface Usuario { id: number; nombre: string; apodo?: string }
+
+const usuarios: Usuario[] = [
+  { id: 1, nombre: 'Ana', apodo: 'Anita' },
+  { id: 2, nombre: 'Luis' },
+];
+
+function saludar(id: number) {
+  const usuario = usuarios.find((u) => u.id === id);
+  if (!usuario) return 'No existe';
+
+  return 'Hola, ' + (usuario.apodo ?? usuario.nombre);
+}
+
+console.log(saludar(1), '|', saludar(2), '|', saludar(3));`;
+
+## Míralo
+
+El mismo programa, con la opción apagada y encendida:
+
+<Prueba titulo="Buscar a quien no está" corre opciones={[
+  { v: 'Apagado', codigo: FIND, opciones: { strictNullChecks: false }, dice: 'Compila. Al ejecutar, el error de siempre.' },
+  { v: 'Encendido', codigo: FIND, espera: [18048], dice: '«`luis` puede ser `undefined`». Lo sabes antes de ejecutar.' },
+]} />
+
+## Pruébalo
+
+<Cabe titulo="¿Dónde caben `null` y `undefined`?" tipos={[
+  { v: 'string', dice: 'Con `strictNullChecks`, un texto es un texto.' },
+  { v: 'string | null', dice: 'Un texto, o «no hay» dicho a propósito.' },
+  { v: 'string | undefined', dice: 'Un texto, o «no está».' },
+  { v: 'string | null | undefined', dice: 'Los dos huecos. Es lo que suele llegar de fuera.' },
+]} valores={["'hola'", "''", 'null', 'undefined']} />
+
+## La idea
+
+`strictNullChecks` saca `null` y `undefined` de todos los tipos. Si algo puede no estar, hay que **decirlo**, con una unión, y **comprobarlo** antes de usarlo.
+
+Está dentro de `strict`, y desde TypeScript 6 viene encendida. Déjala así: sin ella, el compilador se calla en el fallo más común de JavaScript.
+
+### Cuatro formas de comprobar
+
+| Forma | Cuándo |
+|---|---|
+| `if (!usuario) return …` | Al principio de la función. Lo demás queda limpio |
+| `usuario?.nombre` | Quieres leer algo y te vale `undefined` |
+| `apodo ?? nombre` | Hay un valor de repuesto |
+| `usuario!` | Prometes que está. Sin pruebas: evítalo |
+
+### `??` no es `\|\|`
+
+`??` solo salta con `null` y `undefined`. `||` salta también con `0`, `''` y `false`. La lección 4 cuenta por qué importa.
+
+### ¿`null` o `undefined`?
+
+JavaScript da `undefined` por su cuenta: lo que no se encontró, lo que no se mandó. `null` siempre lo puso alguien. Muchos equipos usan solo uno de los dos en su código. Con uno basta.
+
+`x == null`, con dos iguales, comprueba los dos a la vez. Es el único `==` que suele aceptarse.
+
+## El código
+
+Toca `usuario` antes y después del `if`. Después quita el `if`.
+
+<Editor archivo="saludar.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="¿Compila?" espera={[2322]} opciones={['Sí: hay un `?.`', 'No: sigue pudiendo faltar']} correcta={1} codigo={`interface Perfil { foto?: { url: string } }\n\nfunction foto(perfil: Perfil): string {\n  return perfil.foto?.url;\n}`}>
+  <p><code>?.</code> evita que se rompa, pero devuelve <code>undefined</code>. Falta decir qué hacer entonces: <code>?? '/sin-foto.png'</code>.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={`const entrada: { nombre: string | null } = { nombre: null };\nconst nombre: string = entrada.nombre;`}>
+  <p><code>null</code> no cabe en <code>string</code>. No lo cierres con un <code>!</code>: decide qué nombre se enseña cuando no hay ninguno.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+```ts
+const usuarios = [{ id: 1, nombre: 'Ana' }];
+
+const luis = usuarios.find((u) => u.id === 2);
+console.log(luis?.nombre ?? 'No existe');
+```
+
+El tipo de `find` siempre ha dicho la verdad: «lo encontré, o no». Con la opción encendida, tienes que escucharlo.
+
+<Resumen>
+
+## En resumen
+
+- `strictNullChecks` separa «hay» de «no hay».
+- Lo que puede faltar se dice en el tipo.
+- `?.` lee sin romperse y `??` pone un repuesto.
+- Un `if` al principio lo deja todo limpio.
+
+<Esquema slot="dibujo" camino={['`string | undefined`', '`?? …`', '`string`']} />
+
+</Resumen>

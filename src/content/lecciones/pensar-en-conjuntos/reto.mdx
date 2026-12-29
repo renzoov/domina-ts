@@ -1,0 +1,103 @@
+---
+minutos: 14
+cabecera: 'Reto: pensar en conjuntos'
+pregunta: 'Sin memorizar reglas: ¿sabes decir qué cabe, qué sobra y por qué?'
+resumen: Reto de la sección 7. Conjuntos, tipado estructural, asignabilidad, ensanchamiento, varianza y huecos conocidos.
+ejercicios:
+  - { id: mas, tipo: opciones, enunciado: 'Añades una propiedad obligatoria a una interfaz. ¿Caben más objetos o menos?', opciones: ['Más', 'Menos', 'Los mismos'], correcta: 1, bien: 'Cuanto más pides, menos cumplen.', mal: 'Piensa en cuántos objetos la tienen.' }
+  - { id: forma, tipo: opciones, enunciado: 'Dos interfaces con las mismas propiedades y distinto nombre. ¿Son intercambiables?', opciones: ['Sí', 'No'], correcta: 0, bien: 'Manda la forma.', mal: 'El nombre no cuenta.' }
+  - { id: mundo, tipo: opciones, enunciado: '¿Con cuál de estos se puede hacer `instanceof`?', opciones: ['`interface`', '`type`', '`class`'], correcta: 2, bien: 'Es la única que existe al ejecutar.', mal: 'Los otros dos se borran.' }
+  - { id: varia, tipo: opciones, enunciado: 'Se pide `(p: Perro) => void`. ¿Cabe `(a: Animal) => void`?', opciones: ['Sí', 'No'], correcta: 0, bien: 'Sabe tratar cualquier animal, también perros.', mal: 'Le llegarán perros. ¿Sabrá qué hacer?' }
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Usa los conjuntos.'
+    codigo: |-
+      type Frio = 'enero' | 'febrero';
+      type Corto = 'febrero' | 'abril' | 'junio';
+      declare const a: Frio & Corto;
+      declare const b: Frio | Corto;
+
+      const x = a;
+      const y = b === 'abril' ? b : 'otro';
+      let z = x;
+    preguntas:
+      - { nombre: x, vez: 1, opciones: ["'febrero'", "'enero' | 'febrero'", 'never'] }
+      - { nombre: y, vez: 1, opciones: ["'abril' | 'otro'", 'string', "'abril'"] }
+      - { nombre: z, vez: 1, opciones: ['string', "'febrero'", 'any'] }
+    bien: 'El último no se ensancha: venía de un tipo escrito, no de un literal suelto.'
+    mal: 'Para el último: `a` tiene un tipo que escribiste tú.'
+  - id: detective
+    tipo: detective
+    enunciado: 'Un hueco conocido. ¿Qué línea deja entrar el problema?'
+    codigo: |-
+      interface Fruta { nombre: string }
+      interface Platano extends Fruta { pelar(): string }
+      const platanos: Platano[] = [];
+      const cesta: Fruta[] = platanos;
+      cesta.push({ nombre: 'Uva' });
+      console.log(platanos.map((p) => p.pelar()));
+    linea: 4
+    salida: 'TypeError: p.pelar is not a function'
+    bien: 'La misma lista con dos tipos.'
+    mal: 'Meter una uva en una cesta de fruta es normal.'
+  - id: tienda
+    tipo: compila
+    enunciado: 'Haz que `pagar` no confunda clientes con proveedores, que `estados` sirva de lista y de tipo, y que `imprimir` acepte cualquier cosa con `nombre`.'
+    inicio: |-
+      interface Cliente { nombre: string; saldo: number }
+      interface Proveedor { nombre: string; saldo: number }
+
+      type Estado = 'activo' | 'baja';
+      const estados = ['activo', 'baja'];
+      const primero: Estado = estados[0];
+
+      function pagar(p: Proveedor) { return 'Pagado a ' + p.nombre; }
+      function imprimir(c: Cliente) { return '* ' + c.nombre; }
+
+      // @ts-expect-error: a un cliente no se le paga
+      const mal = (c: Cliente) => pagar(c);
+    solucion: |-
+      interface Cliente { tipo: 'cliente'; nombre: string; saldo: number }
+      interface Proveedor { tipo: 'proveedor'; nombre: string; saldo: number }
+
+      const estados = ['activo', 'baja'] as const;
+      type Estado = (typeof estados)[number];
+      const primero: Estado = estados[0];
+
+      function pagar(p: Proveedor) { return 'Pagado a ' + p.nombre; }
+      function imprimir(c: { nombre: string }) { return '* ' + c.nombre; }
+
+      // @ts-expect-error: a un cliente no se le paga
+      const mal = (c: Cliente) => pagar(c);
+    prueba: |-
+      const papel: Proveedor = { tipo: 'proveedor', nombre: 'Papelera', saldo: 0 };
+      console.log(pagar(papel), imprimir({ nombre: 'Quito' }), primero, estados.length);
+    salida: 'Pagado a Papelera * Quito activo 2'
+    pistas:
+      - 'Dos formas iguales se separan con una etiqueta: `tipo: ''cliente''` y `tipo: ''proveedor''`.'
+      - '`as const` en la lista.'
+      - '`imprimir` solo usa el nombre: pide solo eso.'
+    bien: 'Separar lo que se parece y pedir solo lo que se usa. Es pensar en conjuntos.'
+    mal: 'Son tres cambios que no dependen unos de otros. Ve de uno en uno.'
+---
+
+## Cómo va este Reto
+
+Aquí no hay sintaxis nueva. Hay preguntas sobre qué cabe en qué, un caso para el detective y una tienda con tres problemas.
+
+## Lo que ya sabes
+
+- Mirar un tipo como una bolsa de valores.
+- Comparar formas, no nombres.
+- Distinguir lo que se ejecuta de lo que se borra.
+- Reconocer los huecos y taparlos.
+
+<Resumen>
+
+## Lo que viene
+
+La sección 8 entra en las clases: qué les añade TypeScript, qué se queda al ejecutar y qué es solo un cartel.
+
+<Esquema slot="dibujo" cajas={['`unknown`', '`Fruta`', '`Platano`', '`never`']} />
+
+</Resumen>

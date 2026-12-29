@@ -1,0 +1,155 @@
+---
+minutos: 8
+cabecera: '`as const`: tal como está'
+pregunta: '¿Cómo se le dice al compilador «esto no va a cambiar, recuérdalo todo»?'
+resumen: Qué hace as const en objetos y listas, en qué se diferencia de Object.freeze y cómo sacar un tipo de una lista.
+ejercicios:
+  - id: compilador
+    tipo: compilador
+    enunciado: '¿Qué tipo queda en cada caso?'
+    codigo: |-
+      const suelta = ['S', 'M'];
+      const fija = ['S', 'M'] as const;
+      const primera = fija[0];
+    preguntas:
+      - { nombre: suelta, vez: 1, opciones: ['string[]', "['S', 'M']", "readonly ['S', 'M']"] }
+      - { nombre: fija, vez: 1, opciones: ['readonly string[]', "readonly ['S', 'M']", 'string[]'] }
+      - { nombre: primera, vez: 1, opciones: ['string', "'S' | 'M'", "'S'"] }
+    bien: 'Con `as const` se recuerda cada valor y su sitio.'
+    mal: '`as const` hace tres cosas: exacto, en orden y sin cambios.'
+  - id: ejecutar
+    tipo: opciones
+    enunciado: '¿Qué hace `as const` cuando el programa se ejecuta?'
+    opciones: ['Congela el objeto', 'Nada: se borra', 'Lo copia']
+    correcta: 1
+    bien: 'Es una nota para el compilador. Para congelar de verdad está `Object.freeze`.'
+    mal: '¿Qué pasa con todo lo que es de tipos?'
+  - id: compila
+    tipo: compila
+    enunciado: 'Haz que `Idioma` sea `''es'' | ''en'' | ''pt''`, sin repetir la lista.'
+    inicio: |-
+      const idiomas = ['es', 'en', 'pt'];
+      type Idioma = (typeof idiomas)[number];
+
+      const saludos: { [K in Idioma]: string } = { es: 'Hola', en: 'Hello', pt: 'Olá' };
+      const elegido: 'es' | 'en' | 'pt' = idiomas[0];
+    solucion: |-
+      const idiomas = ['es', 'en', 'pt'] as const;
+      type Idioma = (typeof idiomas)[number];
+
+      const saludos: { [K in Idioma]: string } = { es: 'Hola', en: 'Hello', pt: 'Olá' };
+      const elegido: 'es' | 'en' | 'pt' = idiomas[0];
+    prueba: 'console.log(saludos[elegido]);'
+    salida: Hola
+    pistas:
+      - 'Ahora `idiomas` es `string[]`, y se pierde qué textos son.'
+      - 'Solo hacen falta dos palabras, al final de la primera línea.'
+    bien: 'Una lista y un tipo que nunca se desacompasan.'
+    mal: 'El arreglo está en la primera línea.'
+---
+
+export const SIN = `function ponerTema(tema: 'claro' | 'oscuro') {}
+
+const ajustes = { tema: 'oscuro', letra: 16 };
+ponerTema(ajustes.tema);`;
+export const L1 = `const lista = ['S', 'M'];`;
+export const L2 = `const lista = ['S', 'M'] as const;`;
+export const O1 = `const mapa = { x: 1, zona: ['a'] };`;
+export const O2 = `const mapa = { x: 1, zona: ['a'] } as const;`;
+export const EDITOR = `const tallas = ['S', 'M', 'L'] as const;
+type Talla = (typeof tallas)[number];
+
+function esTalla(texto: string) {
+  return tallas.some((talla) => talla === texto);
+}
+
+const mia: Talla = 'M';
+console.log(tallas.length, mia, esTalla('XL'));`;
+export const CAMBIA = `const ajustes = { tema: 'oscuro' } as const;
+ajustes.tema = 'claro';`;
+
+## Míralo
+
+Es el error con el que terminó la lección anterior:
+
+<Codigo espera={[2345]} codigo={SIN}>
+  <p>La propiedad <code>tema</code> es <code>string</code>. Tú sabes que nunca vas a cambiar <code>ajustes</code>. Falta decírselo al compilador.</p>
+</Codigo>
+
+## Pruébalo
+
+<Prueba titulo="Con y sin `as const`" opciones={[
+  { v: 'Lista', codigo: `${L1}\nconst primera = lista[0]; // string`, dice: 'Una lista de textos: ni cuántos, ni cuáles.' },
+  { v: 'Lista as const', codigo: `${L2}\nconst primera = lista[0]; // 'S'`, dice: 'Una tupla de solo lectura, con cada valor exacto.' },
+  { v: 'Objeto as const', codigo: `${O2}\nconst zona = mapa.zona[0]; // 'a'`, dice: 'Llega hasta el fondo: también la lista de dentro queda fija.' },
+]} />
+
+## La idea
+
+`as const` le dice al compilador: **«toma esto tal como está»**. Hace tres cosas a la vez, y en todos los niveles:
+
+1. Cada valor conserva su **tipo literal**: `'oscuro'`, no `string`.
+2. Cada propiedad pasa a ser **`readonly`**.
+3. Cada lista se vuelve una **tupla**: se sabe cuántos hay y en qué orden.
+
+No hay que escribir ningún tipo. Se deduce, pero sin ensanchar nada.
+
+### No confundir con `const`
+
+| | `const` | `as const` |
+|---|---|---|
+| Protege | La variable | El valor, por dentro |
+| Existe al ejecutar | Sí | No, se borra |
+| `x = otro` | Prohibido | |
+| `x.tema = 'otro'` | Permitido | Prohibido |
+
+Lo normal es usarlos juntos: `const ajustes = { … } as const`.
+
+### No congela nada
+
+Como todo lo que es de tipos, desaparece al compilar. Si otro código, sin tipos, cambia el objeto, cambiará. Para impedirlo al ejecutar está `Object.freeze`, que solo llega al primer nivel.
+
+### El uso más útil: una lista y su tipo
+
+A menudo quieres las opciones **como valores**, para pintarlas en un menú, y **como tipo**, para revisarlas. Escríbelas una vez:
+
+```ts
+const tallas = ['S', 'M', 'L'] as const;
+type Talla = (typeof tallas)[number]; // 'S' | 'M' | 'L'
+```
+
+Se lee: «el tipo de `tallas`, en cualquiera de sus posiciones». Si mañana añades `'XL'` a la lista, el tipo se entera. La sección 11 lo explica pieza a pieza.
+
+## El código
+
+Añade `'XL'` a la lista. `Talla` cambia solo y `esTalla('XL')` pasa a dar `true`.
+
+<Editor archivo="tallas.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2540]} codigo={CAMBIA}>
+  <p>«<code>tema</code> es de solo lectura». Dijiste que no iba a cambiar. Si tiene que poder cambiar entre dos opciones, no uses <code>as const</code>: anota el tipo, <code>{'{ tema: Tema }'}</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+```ts
+function ponerTema(tema: 'claro' | 'oscuro') {}
+
+const ajustes = { tema: 'oscuro', letra: 16 } as const;
+ponerTema(ajustes.tema); // 'oscuro', exacto
+```
+
+<Resumen>
+
+## En resumen
+
+- `as const` recuerda los valores exactos.
+- Lo vuelve todo de solo lectura, hasta el fondo.
+- Una lista se convierte en tupla.
+- Se borra al ejecutar: no congela.
+
+<Esquema slot="dibujo" dos={[["`['S', 'M']`", '`string[]`'], ["`… as const`", "`readonly ['S', 'M']`"]]} />
+
+</Resumen>

@@ -1,0 +1,157 @@
+---
+minutos: 9
+cabecera: 'Qué es TypeScript y qué no es'
+pregunta: 'JavaScript te deja escribir un error y no dice nada. ¿Quién podría avisarte antes de que lo vea otra persona?'
+resumen: Qué es TypeScript, en qué se diferencia de JavaScript, qué hace el compilador y qué cosas no hace.
+ejercicios:
+  - id: que-es
+    tipo: opciones
+    enunciado: '¿Cuál describe mejor a TypeScript?'
+    opciones: ['Un lenguaje que reemplaza a JavaScript', 'JavaScript con una revisión de tipos por delante', 'Una librería que se carga en la página']
+    correcta: 1
+    bien: 'Todo lo que sabes de JavaScript te sirve.'
+    mal: 'Lo que se ejecuta al final sigue siendo JavaScript.'
+  - id: compila
+    tipo: compila
+    enunciado: 'El nombre de la propiedad está mal escrito. Lee el error y corrígelo.'
+    inicio: |-
+      const pelicula = { titulo: 'Coco', anio: 2017 };
+
+      const texto = pelicula.titutlo + ', ' + pelicula.anio;
+    solucion: |-
+      const pelicula = { titulo: 'Coco', anio: 2017 };
+
+      const texto = pelicula.titulo + ', ' + pelicula.anio;
+    prueba: 'console.log(texto);'
+    salida: 'Coco, 2017'
+    pistas:
+      - 'El mensaje termina con una propuesta: «Did you mean…?».'
+      - 'Compara `titutlo` con la primera línea.'
+    bien: 'JavaScript habría escrito «undefined, 2017» sin quejarse.'
+    mal: 'Busca la palabra que no existe en el objeto.'
+  - id: no-hace
+    tipo: opciones
+    enunciado: '¿Cuál de estos fallos **no** te avisa TypeScript?'
+    opciones: ['Llamar a una función que no existe', 'Escribir mal una propiedad', 'Sumar el IVA dos veces']
+    correcta: 2
+    bien: 'Las cuentas encajan en los tipos aunque estén mal. Para eso están las pruebas.'
+    mal: 'Ese sí: se ve comparando nombres y tipos.'
+---
+
+export const TOTAL = `const pedido = { precio: 20, cantidad: 3 };
+
+const total = pedido.precio * pedido.cantidda;`;
+export const BIEN = `const pedido = { precio: 20, cantidad: 3 };
+
+const total = pedido.precio * pedido.cantidad;
+console.log(total);`;
+export const TEXTO = `const pedido = { precio: 20, cantidad: '3' };
+
+const total = pedido.precio * pedido.cantidad;
+console.log(total);`;
+export const FALTA = `const pedido = { precio: 20 };
+
+const total = pedido.precio * pedido.cantidad;
+console.log(total);`;
+export const EDITOR = `const pedido = { cliente: 'Ana', precio: 20, cantidad: 3 };
+
+const total = pedido.precio * pedido.cantidad;
+const aviso = pedido.cliente + ' paga ' + total;
+
+console.log(aviso);`;
+export const DESC = `function descuento(precio: number) {
+  return precio + precio * 0.1;
+}
+console.log(descuento(100));`;
+export const LLAMA = `const total = 60;
+total.toUpperCase();`;
+
+## Míralo
+
+Multiplicas el precio por la cantidad. Hay una letra cambiada de sitio.
+
+<Codigo espera={[2551]} codigo={TOTAL}>
+  <p>«La propiedad <code>cantidda</code> no existe. ¿Querías decir <code>cantidad</code>?».</p>
+</Codigo>
+
+En JavaScript, esto se ejecuta. `pedido.cantidda` vale `undefined`, y el total es `NaN`: «no es un número». Nadie te avisa. Lo descubre quien iba a pagar.
+
+## Pruébalo
+
+Cambia solo el pedido. Mira qué dice el compilador y qué pasa si se ejecuta de todas formas.
+
+<Prueba titulo="¿Quién avisa?" corre opciones={[
+  { v: 'Correcto', codigo: BIEN, dice: 'Todo encaja: no hay nada que decir.' },
+  { v: 'Cantidad en texto', codigo: TEXTO, espera: [2363], dice: 'JavaScript convierte `\'3\'` en número y sale bien por suerte. TypeScript no confía en la suerte.' },
+  { v: 'Sin cantidad', codigo: FALTA, espera: [2339], dice: 'JavaScript escribe `NaN` y sigue adelante. El compilador lo ve antes de empezar.' },
+]} />
+
+## La idea
+
+**TypeScript es JavaScript con un revisor.** Escribes el mismo lenguaje de siempre, y un programa llamado **compilador** lo lee antes de que se ejecute. Busca cosas que no encajan: un nombre mal escrito, un texto donde iba un número, algo que puede faltar.
+
+### Un tipo es lo que un valor puede ser
+
+El compilador trabaja con **tipos**. El tipo de `20` es `number`. El de `'Ana'`, `string`. Si algo es `number`, se puede multiplicar. Si es `string`, tiene `toUpperCase`. Con esas pocas reglas encuentra muchísimos fallos.
+
+### Revisa y después borra
+
+<Recorre titulo="El mismo fallo, dos momentos" codigo={TEXTO} espera={[2363]} pasos={[
+  { l: 1, ve: ['pedido'], dice: 'Escribes el pedido. El compilador apunta qué lleva: un número y un texto.' },
+  { l: 3, ve: ['cantidad', 2], dice: 'Aquí se multiplica. `cantidad` es un texto, y lo subraya **mientras escribes**.' },
+  { l: 4, ve: ['total', 2], dice: 'En JavaScript llegarías hasta aquí sin saber nada. El fallo aparecería **al ejecutar**, si aparece.' },
+]} />
+
+Cuando termina de revisar, el compilador quita los tipos y deja JavaScript normal. Eso es lo que recibe el navegador.
+
+### Lo que no es
+
+- **No es otro lenguaje que aprender desde cero.** Es el que ya conoces, con anotaciones.
+- **No hace más rápido tu programa.** Al ejecutar, los tipos ya no están.
+- **No comprueba tus cuentas.** Si restas donde había que sumar, los tipos encajan igual.
+- **No vigila lo que llega de fuera.** Si un servidor manda otra cosa, nadie lo revisa al ejecutar. La ruta 2 le dedica una sección.
+
+## El código
+
+Toca cualquier nombre para ver su tipo. No escribiste ninguno: los dedujo el compilador. Después pulsa «Editar» y rompe algo.
+
+<Editor archivo="pedido.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="El descuento está mal: suma en vez de restar. ¿Avisa el compilador?" opciones={['Sí', 'No']} correcta={1} codigo={DESC}>
+  <p>Entra un número y sale un número. Los tipos encajan, aunque la cuenta esté mal. TypeScript no sustituye a las pruebas.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2339]} codigo={LLAMA}>
+  <p>«La propiedad <code>toUpperCase</code> no existe en el tipo <code>number</code>». Los números no se ponen en mayúsculas. En JavaScript, esta línea detiene el programa con un error.</p>
+</Codigo>
+
+Fíjate en la forma del mensaje: dice **qué** falta y **en qué tipo**. Casi todos los errores se leen así.
+
+## Ahora lo entiendes
+
+El código del principio, con la letra en su sitio:
+
+```ts
+const pedido = { precio: 20, cantidad: 3 };
+
+const total = pedido.precio * pedido.cantidad; // number
+```
+
+No añadiste ni un tipo. Bastó con que alguien leyera el código antes que tus usuarios.
+
+<Resumen>
+
+## En resumen
+
+- TypeScript es JavaScript con un revisor delante.
+- El compilador lee, avisa y después borra los tipos.
+- Encuentra lo que no encaja, no lo que está mal pensado.
+- Al ejecutar solo queda JavaScript.
+
+<Esquema slot="dibujo" camino={['Escribes `.ts`', 'El compilador revisa', 'Los tipos se borran', 'Se ejecuta `.js`']} />
+
+</Resumen>

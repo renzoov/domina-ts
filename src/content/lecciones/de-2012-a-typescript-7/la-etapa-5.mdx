@@ -1,0 +1,89 @@
+---
+minutos: 8
+cabecera: 'La etapa 5: menos sorpresas'
+pregunta: 'Entre 2023 y 2025 salieron diez versiones 5.x. ¿Qué cambió en el código que escribes cada día?'
+resumen: Lo más importante de TypeScript 5.0 a 5.9. Decoradores estándar, using, guardas inferidas, sintaxis borrable y node en la práctica.
+ejercicios:
+  - id: guarda
+    tipo: opciones
+    enunciado: 'Desde la 5.5, ¿qué tipo tiene `textos`?'
+    codigo: |-
+      const datos = ['hola', null, 'adiós'];
+      const textos = datos.filter((d) => d !== null);
+    opciones: ['`(string | null)[]`', '`string[]`', '`any[]`']
+    correcta: 1
+    bien: 'El compilador deduce que tu función descarta los `null`. Antes había que decírselo.'
+    mal: 'Ese era el resultado antes de la 5.5.'
+  - id: borrable
+    tipo: opciones
+    enunciado: '¿Por qué importa que la sintaxis sea «borrable»?'
+    opciones: ['Porque ocupa menos', 'Porque Node puede quitar los tipos y ejecutar el `.ts` directamente', 'Porque compila sin errores']
+    correcta: 1
+    bien: 'Node 22.18 y las siguientes ya lo hacen sin pedirte nada.'
+    mal: 'Piensa en quién borra los tipos si no usas el compilador.'
+  - id: orden
+    tipo: ordena
+    enunciado: 'Ordena las novedades de la etapa 5.'
+    pasos: ['Decoradores estándar (5.0)', '`using` (5.2)', 'Guardas inferidas (5.5)', '`erasableSyntaxOnly` (5.8)']
+    bien: 'Cada tres meses, más o menos, una versión nueva.'
+    mal: 'La 5.0 abrió la etapa con un cambio en las clases.'
+---
+
+## La pregunta
+
+Filtras una lista para quitar los `null`. Hasta la 5.4, TypeScript seguía creyendo que podía quedar alguno. Hoy lo entiende solo:
+
+```ts
+const datos = ['hola', null, 'adiós'];
+const textos = datos.filter((d) => d !== null); // string[]
+textos[0].toUpperCase();
+```
+
+La etapa 5 está llena de mejoras así: el mismo código, con menos explicaciones.
+
+## Dos años y medio
+
+<Linea titulo="De la 5.0 a la 5.9" hitos={[
+  { f: '5.0', t: 'Marzo de 2023', d: 'Decoradores estándar, los de JavaScript, y parámetros `const` en los genéricos.' },
+  { f: '5.2', t: 'Agosto de 2023', d: '`using`: un recurso que se cierra solo al salir del bloque.' },
+  { f: '5.4', t: 'Marzo de 2024', d: 'El tipo estrechado se conserva dentro de más funciones, y llega `NoInfer`.' },
+  { f: '5.5', t: 'Junio de 2024', d: 'Las guardas se deducen solas: `filter` ya sabe lo que quitas.' },
+  { f: '5.8', t: 'Febrero de 2025', d: '`erasableSyntaxOnly` avisa si usas algo que no se puede borrar sin más, como `enum`.' },
+  { f: '5.9', t: 'Agosto de 2025', d: '`import defer`, y un `tsc --init` más corto. Es la última de la etapa 5.' },
+]} />
+
+## Cómo pasó
+
+### Los decoradores, por fin de JavaScript
+
+TypeScript tenía decoradores desde 2015, según un borrador que JavaScript acabó cambiando. La 5.0 trajo los definitivos. Los antiguos siguen disponibles con una opción, porque Angular y NestJS se construyeron con ellos.
+
+### Node aprendió a leer `.ts`
+
+En 2025, Node empezó a ejecutar archivos `.ts` quitándoles los tipos, sin compilador. Solo funciona si lo que hay que quitar se puede **borrar**. Un `enum` no se borra: genera código. Por eso apareció `erasableSyntaxOnly`, que te avisa.
+
+<Lado codigo={`function doble(n: number): number {\n  return n * 2;\n}\nconst total: number = doble(21);`} titulo="Esto sí se puede borrar" />
+
+### El rendimiento se volvió el problema
+
+Los proyectos crecieron más rápido que el compilador. En uno de más de un millón de líneas, revisar todo tardaba más de un minuto. Con ajustes ya no bastaba. En marzo de 2025, el equipo anunció algo mayor, y es la siguiente lección.
+
+## Fuentes
+
+- [Announcing TypeScript 5.0](https://devblogs.microsoft.com/typescript/announcing-typescript-5-0/) y [5.2](https://devblogs.microsoft.com/typescript/announcing-typescript-5-2/), 2023.
+- [Announcing TypeScript 5.5](https://devblogs.microsoft.com/typescript/announcing-typescript-5-5/), 2024.
+- [Announcing TypeScript 5.8](https://devblogs.microsoft.com/typescript/announcing-typescript-5-8/) y [5.9](https://devblogs.microsoft.com/typescript/announcing-typescript-5-9/), 2025.
+- [Running TypeScript natively](https://nodejs.org/en/learn/typescript/run-natively), Node.js.
+
+<Resumen>
+
+## En resumen
+
+- La 5.0 adoptó los decoradores de JavaScript.
+- La 5.5 deduce las guardas por ti.
+- Node ejecuta `.ts` si los tipos se pueden borrar.
+- El compilador empezaba a quedarse pequeño.
+
+<Esquema slot="dibujo" pares={[['5.0', 'Decoradores'], ['5.2', '`using`'], ['5.5', '`filter` entiende'], ['5.8', 'Solo lo borrable']]} />
+
+</Resumen>

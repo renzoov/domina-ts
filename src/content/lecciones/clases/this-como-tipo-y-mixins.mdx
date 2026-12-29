@@ -1,0 +1,184 @@
+---
+minutos: 9
+cabecera: '`this` como tipo y mixins'
+pregunta: 'Encadenas métodos, `caja.ancho(3).alto(2)`, y al heredar se pierde un método por el camino. ¿Por qué?'
+resumen: Cómo usar this como tipo de retorno para encadenar con herencia y qué es un mixin en TypeScript.
+ejercicios:
+  - id: compilador
+    tipo: compilador
+    enunciado: '`this` se adapta a quien llama.'
+    codigo: |-
+      class Base {
+        uno() { return this; }
+        dos(): Base { return this; }
+      }
+      class Hija extends Base { tres() { return 3; } }
+
+      const a = new Hija().uno();
+      const b = new Hija().dos();
+    preguntas:
+      - { nombre: a, vez: 1, opciones: ['Hija', 'Base', 'any'] }
+      - { nombre: b, vez: 1, opciones: ['Hija', 'Base', 'any'] }
+    bien: 'Si no escribes nada, `return this` ya se deduce como `this`.'
+    mal: 'Una dice «quien me llame». La otra dice siempre `Base`.'
+  - id: mixin
+    tipo: opciones
+    enunciado: '¿Qué es un mixin?'
+    opciones: ['Una interfaz con código', 'Una función que recibe una clase y devuelve otra ampliada', 'Una clase con dos padres']
+    correcta: 1
+    bien: 'JavaScript solo permite un padre, y así se añaden piezas de una en una.'
+    mal: 'Piensa en una función.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Haz que se pueda encadenar `donde` después de `limite` también en la hija.'
+    inicio: |-
+      class Consulta {
+        partes: string[] = [];
+        limite(n: number): Consulta { this.partes.push('límite ' + n); return this; }
+      }
+      class ConsultaUsuarios extends Consulta {
+        donde(ciudad: string) { this.partes.push('en ' + ciudad); return this; }
+      }
+
+      const q = new ConsultaUsuarios().limite(5).donde('Lima');
+    solucion: |-
+      class Consulta {
+        partes: string[] = [];
+        limite(n: number): this { this.partes.push('límite ' + n); return this; }
+      }
+      class ConsultaUsuarios extends Consulta {
+        donde(ciudad: string) { this.partes.push('en ' + ciudad); return this; }
+      }
+
+      const q = new ConsultaUsuarios().limite(5).donde('Lima');
+    prueba: "console.log(q.partes.join(', '));"
+    salida: 'límite 5, en Lima'
+    pistas:
+      - '`limite` promete una `Consulta` a secas.'
+      - 'Cambia su retorno por `this`, o quítalo.'
+    bien: 'Una palabra.'
+    mal: 'Mira qué devuelve `limite`.'
+---
+
+export const PIERDE = `class Caja {
+  medidas: string[] = [];
+  ancho(n: number): Caja { this.medidas.push('ancho ' + n); return this; }
+}
+
+class CajaRegalo extends Caja {
+  lazo(color: string): CajaRegalo { this.medidas.push('lazo ' + color); return this; }
+}
+
+new CajaRegalo().ancho(3).lazo('rojo');`;
+export const BIEN = `class Caja {
+  medidas: string[] = [];
+  ancho(n: number): this { this.medidas.push('ancho ' + n); return this; }
+}
+
+class CajaRegalo extends Caja {
+  lazo(color: string): this { this.medidas.push('lazo ' + color); return this; }
+}
+
+new CajaRegalo().ancho(3).lazo('rojo');`;
+export const EDITOR = `type Clase<T = object> = new (...datos: any[]) => T;
+
+function ConFecha<B extends Clase>(Base: B) {
+  return class extends Base {
+    creado = '2026-12-28';
+  };
+}
+
+function ConVotos<B extends Clase>(Base: B) {
+  return class extends Base {
+    votos = 0;
+    votar() { this.votos++; return this; }
+  };
+}
+
+class Nota {
+  texto: string;
+  constructor(texto: string) { this.texto = texto; }
+}
+
+const NotaCompleta = ConVotos(ConFecha(Nota));
+const nota = new NotaCompleta('Comprar pan').votar().votar();
+
+console.log(nota.texto, nota.creado, nota.votos);`;
+
+## Míralo
+
+<Prueba titulo="Encadenar con herencia" opciones={[
+  { v: 'Devuelve Caja', codigo: PIERDE, espera: [2339], dice: '`ancho` dice que devuelve una `Caja` normal. El lazo se ha perdido, aunque el objeto sea el mismo.' },
+  { v: 'Devuelve this', codigo: BIEN, dice: '`this` quiere decir «lo mismo que me llamó». Una caja de regalo sigue siéndolo.' },
+]} />
+
+## Pruébalo
+
+<Recorre titulo="Añadir piezas a una clase" codigo={EDITOR} pasos={[
+  { l: 1, dice: '«Una clase cualquiera»: algo a lo que se le puede hacer `new`.' },
+  { l: 3, dice: '`ConFecha` es una función. **Entra una clase y sale otra** con algo más.' },
+  { l: 21, dice: 'Se pueden apilar. `Nota` gana fecha, y después votos.' },
+  { l: 24, dice: 'El objeto final tiene lo de las tres, y todo con su tipo.' },
+]} />
+
+## La idea
+
+### `this` como tipo
+
+En una clase, `this` puede ser un tipo: **el del objeto con el que se llamó al método**. En `Caja` es `Caja`; en `CajaRegalo`, `CajaRegalo`.
+
+Si un método termina con `return this` y no escribes el retorno, se deduce solo. El problema aparece cuando lo escribes a mano y pones el nombre de la clase.
+
+Lo usan las librerías que encadenan: consultas, validaciones, pruebas.
+
+### Mixins
+
+Una clase solo puede tener un padre. Cuando quieres mezclar varias capacidades sueltas, se usa una **función que recibe una clase y devuelve otra ampliada**.
+
+La restricción se escribe siempre parecida:
+
+```ts
+type Clase<T = object> = new (...datos: any[]) => T;
+```
+
+Se lee «algo que se puede crear con `new`, con los datos que sean, y da un `T`». Es de los pocos sitios donde `any[]` es obligatorio: el compilador lo exige para los mixins.
+
+### ¿Los necesitas?
+
+Rara vez. Una función o un objeto dentro de otro suelen bastar. Merece la pena reconocerlos, porque hay librerías que los usan.
+
+## El código
+
+Toca `nota`: su tipo es una mezcla de los tres. Quita `ConFecha` de la cadena y mira qué se rompe.
+
+<Editor archivo="mixins.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={`class Nota {\n  texto = '';\n  copia(): this {\n    return new Nota();\n  }\n}`}>
+  <p><code>this</code> promete «lo mismo que me llamó». Una hija que llame a <code>copia</code> recibiría una <code>Nota</code> pelada. Aquí el retorno correcto es <code>Nota</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+El método no se pierde: lo pierde **el tipo**. Al decir `Caja`, olvidaste quién llamaba.
+
+```ts
+class Caja {
+  medidas: number[] = [];
+  ancho(n: number) { this.medidas.push(n); return this; } // this, deducido
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- `this` como tipo es «quien me llamó».
+- Sirve para encadenar sin perder a las hijas.
+- Un mixin es una función de clase a clase.
+- Antes de un mixin, prueba con una función.
+
+<Esquema slot="dibujo" camino={['`Nota`', '`ConFecha`', '`ConVotos`', '`NotaCompleta`']} />
+
+</Resumen>

@@ -1,0 +1,158 @@
+---
+minutos: 9
+cabecera: 'Cambiar modificadores y renombrar claves'
+pregunta: 'De `nombre` y `edad` quieres sacar `getNombre` y `getEdad`. ¿Pueden los tipos escribir nombres nuevos?'
+resumen: Cómo quitar ? y readonly en un tipo mapeado y cómo renombrar o eliminar propiedades con as.
+ejercicios:
+  - id: menos
+    tipo: opciones
+    enunciado: '¿Qué hace `-?` en un tipo mapeado?'
+    opciones: ['Quita la propiedad', 'Quita el `?`: la hace obligatoria', 'La hace opcional']
+    correcta: 1
+    bien: 'Así está hecho `Required`.'
+    mal: 'El menos quita **el signo**, no la propiedad.'
+  - id: mutable
+    tipo: tipos
+    enunciado: 'Escribe `Mutable<T>`: quita todos los `readonly`.'
+    inicio: 'type Mutable<T> = { [K in keyof T]: T[K] };'
+    solucion: 'type Mutable<T> = { -readonly [K in keyof T]: T[K] };'
+    pruebas:
+      - { si: 'Mutable<{ readonly a: 1; b: 2 }>', da: '{ a: 1; b: 2 }' }
+      - { si: 'Mutable<{ readonly a?: 1 }>', da: '{ a?: 1 }' }
+    pistas:
+      - 'El `readonly` va delante de los corchetes.'
+      - 'Con un menos: `-readonly`.'
+    bien: 'TypeScript no trae este, y muchos proyectos se lo hacen.'
+    mal: 'El menos va pegado a `readonly`.'
+  - id: soloTextos
+    tipo: tipos
+    enunciado: 'Escribe `SoloTextos<T>`: se queda con las propiedades de tipo `string`.'
+    inicio: 'type SoloTextos<T> = { [K in keyof T]: T[K] };'
+    solucion: 'type SoloTextos<T> = { [K in keyof T as T[K] extends string ? K : never]: T[K] };'
+    pruebas:
+      - { si: 'SoloTextos<{ a: string; b: number; c: string }>', da: '{ a: string; c: string }' }
+      - { si: 'keyof SoloTextos<{ x: number }>', da: 'never' }
+    pistas:
+      - 'Una clave convertida en `never` desaparece.'
+      - 'Después de `keyof T`, escribe `as` y una pregunta.'
+      - '`as T[K] extends string ? K : never`'
+    bien: 'Mapeado, condicional y `never`, los tres juntos.'
+    mal: 'La pregunta es sobre lo que hay en la clave: `T[K]`.'
+---
+
+export const EDITOR = `interface Usuario { nombre: string; edad: number }
+
+type Lectores<T> = {
+  [K in keyof T & string as \`get\${Capitalize<K>}\`]: () => T[K];
+};
+
+function crearLectores<T extends object>(datos: T) {
+  const salida: Record<string, unknown> = {};
+  for (const [clave, valor] of Object.entries(datos)) {
+    salida['get' + clave.charAt(0).toUpperCase() + clave.slice(1)] = () => valor;
+  }
+  return salida as Lectores<T>;
+}
+
+const ana: Usuario = { nombre: 'Ana', edad: 30 };
+const lectores = crearLectores(ana);
+
+console.log(lectores.getNombre(), lectores.getEdad() + 1);`;
+
+## Míralo
+
+Un mapeado copia los `?` y los `readonly`. A veces estorban:
+
+<Codigo espera={[18048]} codigo={`interface Ajustes { tema?: string; letra?: number }\n\nfunction completar(a: Ajustes): Ajustes {\n  return { tema: 'claro', letra: 16, ...a };\n}\n\nconst listos = completar({});\nlistos.letra.toFixed();`}>
+  <p>Acabas de rellenarlos todos, y el tipo sigue diciendo que pueden faltar. Hay que <strong>quitar</strong> el signo.</p>
+</Codigo>
+
+## Pruébalo
+
+<Tubo titulo="Quitar y poner" tipos antes={"interface Nota { readonly id: number; texto?: string }\ntype A<T> = { [K in keyof T]-?: T[K] };\ntype B<T> = { -readonly [K in keyof T]: T[K] };\ntype C<T> = { [K in keyof T & string as `nota_${K}`]: T[K] };\ntype D<T> = { [K in keyof T as Exclude<K, 'id'>]: T[K] };"} codigo={'type Nada = never'} rotulo="mapeado" llamadas={[
+  { v: 'A<Nota>', entra: '{ readonly id: number; texto?: string }', dice: '`-?` quita los opcionales.' },
+  { v: 'B<Nota>', entra: '{ readonly id: number; texto?: string }', dice: '`-readonly` quita los de solo lectura.' },
+  { v: 'C<Nota>', entra: '{ readonly id: number; texto?: string }', dice: '`as` con una plantilla **cambia el nombre** de cada clave.' },
+  { v: 'D<Nota>', entra: '{ readonly id: number; texto?: string }', dice: 'Si la clave se vuelve `never`, **desaparece**.' },
+]} />
+
+## La idea
+
+### Signos con más y con menos
+
+| Se escribe | Hace |
+|---|---|
+| `[K in keyof T]?:` | Añade `?` |
+| `[K in keyof T]-?:` | Quita `?` |
+| `readonly [K in keyof T]:` | Añade `readonly` |
+| `-readonly [K in keyof T]:` | Quita `readonly` |
+
+`-?` quita también el `undefined` que traía el `?`.
+
+### Renombrar con `as`
+
+Después de las claves se puede escribir `as` y el nombre nuevo:
+
+```ts
+type Lectores<T> = {
+  [K in keyof T & string as `get${Capitalize<K>}`]: () => T[K];
+};
+```
+
+Este `as` no promete nada: solo dice «la clave de esta vuelta se llamará así».
+
+- **`keyof T & string`** deja fuera las claves que son números o símbolos, que no se pueden meter en un texto.
+- **`Capitalize`** pone la primera letra en mayúscula. Viene con TypeScript, junto con `Uncapitalize`, `Uppercase` y `Lowercase`.
+
+### Quitar con `never`
+
+Una clave `never` no crea propiedad. Con una pregunta se filtra:
+
+```ts
+type SinFunciones<T> = {
+  [K in keyof T as T[K] extends Function ? never : K]: T[K];
+};
+```
+
+### El tipo no hace el trabajo
+
+`Lectores<T>` dice que habrá un `getNombre`. Crearlo es cosa de tu código, y ahí hace falta un `as`, porque el compilador no puede seguir un bucle que inventa nombres. Encerrado en una función pequeña, es aceptable.
+
+## El código
+
+Toca `lectores` y mira su tipo. Añade `ciudad` al usuario y prueba `lectores.getCiudad()`.
+
+<Editor archivo="lectores.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={"type Lectores<T> = {\n  [K in keyof T as `get${K}`]: () => T[K];\n};"}>
+  <p>Una clave puede ser un texto, un número o un símbolo, y un símbolo no cabe en una plantilla. Quédate solo con los textos: <code>keyof T &amp; string</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Sí: con `as` y una plantilla. Y el ejemplo del principio se arregla con `Required`, que es un `-?`:
+
+```ts
+interface Ajustes { tema?: string; letra?: number }
+
+function completar(a: Ajustes): Required<Ajustes> {
+  return { tema: a.tema ?? 'claro', letra: a.letra ?? 16 };
+}
+
+completar({}).letra.toFixed();
+```
+
+<Resumen>
+
+## En resumen
+
+- `-?` y `-readonly` quitan los signos.
+- `as` cambia el nombre de la clave.
+- Una clave `never` desaparece.
+- El tipo describe; el objeto lo creas tú.
+
+<Esquema slot="dibujo" pares={[['`nombre`', '`getNombre`'], ['`edad`', '`getEdad`'], ['`id`', '`never`: fuera']]} />
+
+</Resumen>

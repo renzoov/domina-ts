@@ -1,0 +1,82 @@
+---
+minutos: 8
+cabecera: '6 y 7: el cambio de motor'
+pregunta: '¿Cómo se cambia el motor de un compilador que usa medio mundo sin que nadie lo note?'
+resumen: Por qué TypeScript se reescribió en Go, qué hizo la versión 6 de puente y qué traen la 7.0 y la 7.1.
+ejercicios:
+  - id: go
+    tipo: opciones
+    enunciado: '¿Qué cambió con la 7.0?'
+    opciones: ['Que tu código se ejecuta en Go', 'Que el **compilador** está escrito en Go', 'Que TypeScript deja de producir JavaScript']
+    correcta: 1
+    bien: 'Tu programa sigue siendo JavaScript. Lo que va más rápido es revisarlo.'
+    mal: 'Tu código no cambia: cambia el programa que lo revisa.'
+  - id: seis
+    tipo: opciones
+    enunciado: '¿Para qué sirvió la 6.0?'
+    opciones: ['Para probar un lenguaje nuevo', 'Para preparar los proyectos: avisó de todo lo que la 7 iba a quitar', 'Para añadir clases']
+    correcta: 1
+    bien: 'Fue un puente: la última escrita en JavaScript.'
+    mal: 'Está entre dos motores distintos.'
+  - id: orden
+    tipo: ordena
+    enunciado: 'Ordena el cambio de motor.'
+    pasos: ['Se anuncia la versión en Go (marzo de 2025)', 'Sale la 6.0, el puente (marzo de 2026)', 'Sale la 7.0 (julio de 2026)', 'Sale la 7.1, con una API nueva (diciembre de 2026)']
+    bien: 'Dieciséis meses entre el anuncio y la 7.0.'
+    mal: 'El puente se cruza antes de llegar al otro lado.'
+---
+
+## La pregunta
+
+El compilador de TypeScript estaba escrito en TypeScript. Era elegante, y también su límite: corría sobre JavaScript, casi siempre en un solo hilo. Para revisar el código de VS Code necesitaba más de un minuto.
+
+## Año y medio de mudanza
+
+<Linea titulo="Del motor viejo al nuevo" hitos={[
+  { f: 'mar 2025', t: 'El anuncio', d: 'Anders Hejlsberg cuenta que están pasando el compilador a Go y que ya va unas diez veces más rápido.' },
+  { f: 'mar 2026', t: 'TypeScript 6.0', d: 'La última escrita en JavaScript. Pone `strict` por defecto y avisa de lo que va a desaparecer.' },
+  { f: 'jul 2026', t: 'TypeScript 7.0', d: 'El compilador nuevo pasa a ser el normal. Entre 8 y 12 veces más rápido en proyectos completos.' },
+  { f: 'dic 2026', t: 'TypeScript 7.1', d: 'Devuelve a las herramientas una forma de usar el compilador por dentro, e incluye una versión experimental en WebAssembly.' },
+]} />
+
+## Cómo pasó
+
+### Traducir, no reinventar
+
+Se eligió Go porque se parecía a cómo estaba escrito el compilador: funciones y datos, con la memoria gestionada sola. Eso permitió pasar el código pieza por pieza, sin cambiar la lógica. Así los errores que da el nuevo son los mismos que daba el viejo.
+
+### Los números del equipo
+
+| Proyecto | Con la 6 | Con la 7 | |
+|---|---|---|---|
+| VS Code | 125,7 s | 10,6 s | 11,9 veces |
+| Sentry | 139,8 s | 15,7 s | 8,9 veces |
+| Playwright | 12,8 s | 1,47 s | 8,7 veces |
+
+La mejora viene de dos sitios: el código nativo corre más rápido, y ahora se reparte entre varios hilos.
+
+### La 6 hizo la limpieza
+
+La 7 no quería cargar con opciones de hace diez años. La 6 las marcó como obsoletas y la 7 las quitó. Ya no se puede compilar a `es5`, no existe `baseUrl` y `alwaysStrict` no se puede apagar. A cambio, un proyecto nuevo empieza con buenos valores: `strict` está encendido sin que lo pidas.
+
+### Y en esta web
+
+Los ejemplos que ves aquí los revisa ese mismo compilador: TypeScript 7.1 en WebAssembly, dentro de tu navegador. Cuando un mensaje aparece en rojo, no lo escribimos nosotros. Lo dijo él.
+
+## Fuentes
+
+- [A 10x Faster TypeScript](https://devblogs.microsoft.com/typescript/typescript-native-port/), Anders Hejlsberg, 2025.
+- [Announcing TypeScript 6.0](https://devblogs.microsoft.com/typescript/announcing-typescript-6-0/), [7.0](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/) y [7.1](https://devblogs.microsoft.com/typescript/announcing-typescript-7-1/), 2026.
+
+<Resumen>
+
+## En resumen
+
+- El compilador pasó de JavaScript a Go.
+- La 6.0 fue el puente; la 7.0, el cambio.
+- Revisar un proyecto es entre 8 y 12 veces más rápido.
+- Tu código y sus errores siguen siendo los mismos.
+
+<Esquema slot="dibujo" camino={['5.9 · todo en JavaScript', '6.0 · avisa y limpia', '7.0 · compilador en Go', '7.1 · API nueva']} />
+
+</Resumen>

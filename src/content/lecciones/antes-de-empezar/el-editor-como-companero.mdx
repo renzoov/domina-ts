@@ -1,0 +1,144 @@
+---
+minutos: 7
+cabecera: 'El editor como compañero'
+pregunta: '¿Y si pudieras cambiar un nombre en cincuenta archivos sin miedo a olvidar uno?'
+resumen: Ver tipos, renombrar, ir a la definición, autocompletar y arreglos rápidos. Lo que el editor hace por ti gracias a TypeScript.
+ejercicios:
+  - id: renombrar
+    tipo: opciones
+    enunciado: '¿En qué se diferencia «Renombrar símbolo» de «Buscar y reemplazar»?'
+    opciones: ['En nada', 'Renombrar entiende el código: solo cambia esa variable, no otras palabras iguales', 'Renombrar es más lento, pero igual']
+    correcta: 1
+    bien: 'Sabe que `total` de una función no es el `total` de otra.'
+    mal: 'Imagina dos funciones que usan el mismo nombre para cosas distintas.'
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Haz lo que hace el editor cuando pasas el ratón: di el tipo de cada nombre.'
+    codigo: |-
+      const frutas = ['pera', 'uva'];
+      const primera = frutas[0];
+      const largos = frutas.map((fruta) => fruta.length);
+    preguntas:
+      - { nombre: frutas, vez: 1, opciones: ['string', 'string[]', 'number[]'] }
+      - { nombre: primera, vez: 1, opciones: ['string', 'string[]', 'undefined'] }
+      - { nombre: largos, vez: 1, opciones: ['number', 'string[]', 'number[]'] }
+    bien: 'Nadie escribió un solo tipo: todos se dedujeron.'
+    mal: 'Sigue el valor: ¿es una lista o un elemento?'
+  - id: rapido
+    tipo: opciones
+    enunciado: 'Sale una bombilla junto a un error. ¿Qué es?'
+    opciones: ['Un aviso de que falta memoria', 'Un arreglo que el editor puede escribir por ti', 'Un enlace a la documentación']
+    correcta: 1
+    bien: 'En VS Code se abre con Ctrl y punto. Lee lo que propone antes de aceptarlo.'
+    mal: 'En VS Code se abre con Ctrl y punto. Pruébalo.'
+---
+
+export const TIENDA = `interface Producto {
+  nombre: string;
+  precio: number;
+}
+
+const tienda: Producto[] = [
+  { nombre: 'Taza', precio: 8 },
+  { nombre: 'Libro', precio: 15 },
+];
+
+const caro = tienda.find((p) => p.precio > 10);
+const nombres = tienda.map((p) => p.nombre);
+
+console.log(caro?.nombre, nombres);`;
+export const RENOMBRA = `interface Producto {
+  nombre: string;
+  coste: number;
+}
+
+const taza: Producto = { nombre: 'Taza', precio: 8 };
+console.log(taza.precio);`;
+
+## Míralo
+
+Cambias `precio` por `coste` en la interfaz, a mano. Estos son los sitios que se rompen:
+
+<Codigo espera={[2353, 2339]} codigo={RENOMBRA}>
+  <p>El compilador señala cada sitio que aún usa el nombre antiguo. En JavaScript tendrías que encontrarlos tú.</p>
+</Codigo>
+
+Hay algo mejor: pedirle al editor que lo cambie él.
+
+## Pruébalo
+
+El editor sabe el tipo de todo. Recorre este código como si pasaras el ratón por encima.
+
+<Recorre titulo="Lo que ve el editor" codigo={TIENDA} pasos={[
+  { l: 6, ve: ['tienda'], dice: 'Aquí el tipo está escrito.' },
+  { l: 11, ve: ['p'], dice: 'Aquí no, y lo sabe igual: `find` pasa los productos de uno en uno. Al escribir `p.` te ofrece `nombre` y `precio`.' },
+  { l: 11, ve: ['caro'], dice: '`find` puede no encontrar nada. El editor te lo recuerda: `| undefined`.' },
+  { l: 12, ve: ['nombres'], dice: 'Una lista de textos, deducida de lo que devuelve la función.' },
+]} />
+
+## La idea
+
+El mismo compilador que revisa tu código trabaja dentro del editor mientras escribes. Por eso sabe tanto. VS Code lo trae de serie; WebStorm, Zed y otros también lo usan.
+
+### Cinco cosas que conviene usar desde hoy
+
+| Qué | En VS Code | Para qué |
+|---|---|---|
+| Ver el tipo | Ratón encima | Saber qué hay en una variable |
+| Autocompletar | Ctrl + Espacio | Ver qué puedes escribir ahí |
+| Ir a la definición | F12 | Saltar a donde se creó |
+| Renombrar | F2 | Cambiar un nombre en todo el proyecto |
+| Arreglo rápido | Ctrl + . | Que el editor escriba la solución |
+
+### Renombrar no es buscar y reemplazar
+
+Si buscas `precio` y lo reemplazas, cambias también comentarios, textos y otras variables con el mismo nombre. **Renombrar** sigue el significado: cambia ese `precio`, en todos los archivos donde se usa, y ninguno más.
+
+### Los arreglos rápidos, con cuidado
+
+El editor propone importar lo que falta, añadir una propiedad o completar un `switch`. Acierta mucho. A veces ofrece callar el error en vez de arreglarlo. Lee antes de aceptar.
+
+### Úsalo para aprender
+
+Cuando no sepas qué tipo tiene algo, no lo adivines: pasa el ratón. En los ejemplos de esta web es igual, tocando los nombres subrayados.
+
+## El código
+
+Toca `caro`, `p` y `nombres`. Después edita: escribe `caro.precio` en una línea nueva y mira qué responde.
+
+<Editor archivo="tienda.ts" codigo={TIENDA} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[18048]} codigo={`const precios = [8, 15];\nconst caro = precios.find((p) => p > 100);\ncaro.toFixed(2);`}>
+  <p>«<code>caro</code> puede ser <code>undefined</code>». <code>find</code> no promete encontrar algo. Antes de verlo aquí, ya estaba en el globo que sale con el ratón encima: <code>number | undefined</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Con F2 sobre `precio`, el editor cambia los tres sitios a la vez y no queda ningún error:
+
+```ts
+interface Producto {
+  nombre: string;
+  coste: number;
+}
+
+const taza: Producto = { nombre: 'Taza', coste: 8 };
+console.log(taza.coste);
+```
+
+Esa seguridad para cambiar código es una de las razones por las que TypeScript existe.
+
+<Resumen>
+
+## En resumen
+
+- El editor lleva el compilador dentro.
+- Ratón encima: el tipo. F12: la definición.
+- F2 renombra con sentido, no por parecido.
+- Ctrl + . propone arreglos: léelos antes.
+
+<Esquema slot="dibujo" pares={[['Ratón', 'Ver el tipo'], ['F12', 'Ir al origen'], ['F2', 'Renombrar'], ['Ctrl + .', 'Arreglar']]} />
+
+</Resumen>

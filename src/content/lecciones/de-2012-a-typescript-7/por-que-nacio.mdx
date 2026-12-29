@@ -1,0 +1,82 @@
+---
+minutos: 7
+cabecera: 'Por qué nació TypeScript'
+pregunta: 'JavaScript se hizo para añadir detalles a una página. ¿Qué pasa cuando con él se escribe un programa de cien mil líneas?'
+resumen: Por qué Microsoft creó TypeScript en 2012, qué problema resolvía y qué reglas se puso el equipo de Anders Hejlsberg.
+ejercicios:
+  - id: problema
+    tipo: opciones
+    enunciado: '¿Qué problema quería resolver TypeScript en 2012?'
+    opciones: ['Que JavaScript era lento', 'Que los programas grandes en JavaScript eran difíciles de mantener', 'Que los navegadores no entendían JavaScript']
+    correcta: 1
+    bien: 'El primer anuncio ya hablaba de «JavaScript a escala de aplicación».'
+    mal: 'No se trataba de la velocidad ni de los navegadores.'
+  - id: reglas
+    tipo: opciones
+    enunciado: '¿Cuál de estas ideas va **en contra** de lo que TypeScript se propuso?'
+    opciones: ['Que todo JavaScript siga funcionando igual', 'Que los tipos se puedan borrar', 'Que los tipos hagan más rápido el programa al ejecutarse']
+    correcta: 2
+    bien: 'Los tipos se borran antes de ejecutar. No aceleran ni frenan nada.'
+    mal: 'Esa sí es una de sus reglas.'
+  - id: orden
+    tipo: ordena
+    enunciado: 'Toca los hechos en el orden en que pasaron.'
+    pasos:
+      - 'JavaScript aparece en Netscape (1995)'
+      - 'ECMAScript 4, que traía tipos, se abandona (2008)'
+      - 'Microsoft presenta TypeScript (2012)'
+      - 'Sale TypeScript 1.0 (2014)'
+    bien: 'Los tipos ya se habían intentado dentro del propio JavaScript, y no salió.'
+    mal: 'Fíjate en cuál tuvo que pasar antes.'
+---
+
+## La pregunta
+
+En 1995, JavaScript servía para comprobar un formulario. Quince años después, había correos, mapas y editores de texto completos dentro del navegador. El lenguaje era casi el mismo. Los programas, no.
+
+En un archivo de cien líneas recuerdas qué lleva cada objeto. En un proyecto de cien mil, escrito entre muchas personas, nadie lo recuerda. Cambias el nombre de una propiedad y no sabes qué se rompió hasta que alguien pulsa ese botón.
+
+## Así empezó
+
+<Linea titulo="Antes de TypeScript" hitos={[
+  { f: '1995', t: 'Nace JavaScript', d: 'Brendan Eich escribe la primera versión en diez días, en Netscape. No tiene tipos escritos: una variable puede guardar cualquier cosa.' },
+  { f: '2008', t: 'Se abandona ECMAScript 4', d: 'Iba a añadir tipos, clases y módulos a JavaScript. Era un cambio tan grande que no hubo acuerdo, y se dejó.' },
+  { f: '2010', t: 'Un proyecto interno', d: 'En Microsoft, un equipo empieza a trabajar en lo que llamaban «Strada». Lo dirige Anders Hejlsberg, que ya había creado Turbo Pascal y C#.' },
+  { f: '2012', t: 'TypeScript, en público', d: 'El 1 de octubre se presenta la versión 0.8, gratis y con su código abierto desde el primer día.' },
+  { f: '2014', t: 'TypeScript 1.0', d: 'El 2 de abril sale la primera versión que Microsoft da por estable.' },
+]} />
+
+## Cómo pasó
+
+### El problema venía de dentro
+
+Los equipos de Microsoft que hacían programas grandes para la web pedían ayuda. Algunos escribían en C# y lo traducían a JavaScript, solo para tener un editor que les avisara de los errores. La pregunta de Hejlsberg fue otra: ¿y si, en vez de huir de JavaScript, lo arreglamos?
+
+### Tres reglas que siguen en pie
+
+1. **Todo JavaScript es bienvenido.** Pegas tu código en un archivo `.ts` y se ejecuta igual que antes. Puede que el compilador proteste, pero no cambia lo que hace.
+2. **Los tipos se borran.** Sirven mientras escribes. Al ejecutar no queda nada de ellos, así que no cuestan nada.
+3. **Se describe lo que ya existe.** El equipo no inventó una forma nueva de programar: miró cómo se escribía JavaScript y buscó tipos para describirlo.
+
+### Muchos no lo creyeron
+
+En 2012, una herramienta de Microsoft para la web despertaba sospechas. El propio equipo lo contó diez años después: a algunos les sonó a «un plan malvado o una broma». La confianza llegó poco a poco, con el código a la vista y sin romper lo que la gente ya tenía.
+
+## Fuentes
+
+- [TypeScript: JavaScript Development at Application Scale](https://devblogs.microsoft.com/somasegar/typescript-javascript-development-at-application-scale/), el anuncio de 2012.
+- [Ten Years of TypeScript](https://devblogs.microsoft.com/typescript/ten-years-of-typescript/), el repaso del equipo en 2022.
+- [Announcing TypeScript 1.0](https://devblogs.microsoft.com/typescript/announcing-typescript-1-0/), 2014.
+
+<Resumen>
+
+## En resumen
+
+- JavaScript creció mucho más de lo que nadie esperaba.
+- TypeScript nació en Microsoft para poder mantener programas grandes.
+- Se presentó el 1 de octubre de 2012, dirigido por Anders Hejlsberg.
+- Todo JavaScript vale, y los tipos se borran.
+
+<Esquema slot="dibujo" titulo="TypeScript es…" cajas={['TypeScript', 'JavaScript, entero']} />
+
+</Resumen>

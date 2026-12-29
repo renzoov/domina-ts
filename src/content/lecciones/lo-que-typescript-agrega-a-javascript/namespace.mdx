@@ -1,0 +1,128 @@
+---
+minutos: 7
+cabecera: '`namespace`: leerlo en código antiguo'
+pregunta: 'Encuentras `Utiles.Fechas.formatear()` en un proyecto de 2014. ¿De dónde sale `Utiles`?'
+resumen: Qué es un namespace, qué código genera, por qué lo sustituyeron los módulos y dónde sigue apareciendo.
+ejercicios:
+  - id: fuera
+    tipo: opciones
+    enunciado: '¿Qué se puede usar desde fuera?'
+    codigo: |-
+      namespace Tienda {
+        const iva = 21;
+        export const moneda = '€';
+      }
+    opciones: ['`Tienda.iva`', '`Tienda.moneda`', 'Las dos']
+    correcta: 1
+    bien: 'Solo lo que lleva `export`.'
+    mal: 'Una de las dos es asunto interno.'
+  - id: hoy
+    tipo: opciones
+    enunciado: '¿Qué se usa hoy en lugar de `namespace` para repartir el código?'
+    opciones: ['Clases con todo `static`', 'Módulos: archivos con `import` y `export`', 'Objetos globales']
+    correcta: 1
+    bien: 'Cada archivo ya es su propio espacio.'
+    mal: 'Es algo que tiene JavaScript desde 2015.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Convierte el `namespace` en un objeto normal, sin que cambie cómo se usa.'
+    inicio: |-
+      namespace Fechas {
+        const dos = (n: number) => String(n).padStart(2, '0');
+        export function hora(h: number, m: number) { return dos(h) + ':' + dos(m); }
+      }
+    solucion: |-
+      const dos = (n: number) => String(n).padStart(2, '0');
+      const Fechas = {
+        hora(h: number, m: number) { return dos(h) + ':' + dos(m); },
+      };
+    prueba: 'console.log(Fechas.hora(9, 5));'
+    salida: '09:05'
+    veto: '\bnamespace\b'
+    pistas:
+      - 'Lo que no se exporta puede quedarse fuera del objeto.'
+      - '`const Fechas = { hora(h: number, m: number) { … } }`'
+    bien: 'En un proyecto real, mejor un archivo `fechas.ts` con `export function hora`.'
+    mal: '`Fechas.hora(9, 5)` tiene que seguir funcionando.'
+---
+
+export const EDITOR = `namespace Utiles {
+  export namespace Textos {
+    export const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  }
+  export interface Opciones { largo: number }
+  export function cortar(t: string, o: Opciones) { return t.slice(0, o.largo) + '…'; }
+}
+
+const opciones: Utiles.Opciones = { largo: 6 };
+console.log(Utiles.Textos.mayuscula('hola'), Utiles.cortar('Rayuela larga', opciones));`;
+
+## Míralo
+
+<Lado titulo="Una función que se llama a sí misma" codigo={"namespace Mates {\n  export const pi = 3.14;\n  const oculto = 1;\n  export function area(r: number) {\n    return pi * r * r;\n  }\n}\n\nconsole.log(Mates.area(2));"} />
+
+`Mates` es un objeto. Lo que lleva `export` se cuelga de él; lo demás se queda dentro.
+
+## Pruébalo
+
+<Prueba titulo="¿Genera código?" opciones={[
+  { v: 'Con valores', codigo: 'namespace Mates {\n  export const pi = 3.14;\n}', opciones: { erasableSyntaxOnly: true }, espera: [1294], dice: 'Hay que crear un objeto. No se puede solo borrar.' },
+  { v: 'Solo tipos', codigo: 'namespace Formas {\n  export interface Punto { x: number }\n}\n\nconst p: Formas.Punto = { x: 1 };', opciones: { erasableSyntaxOnly: true }, dice: 'Dentro solo hay tipos: se borra entero.' },
+  { v: 'module', codigo: 'module Viejo {\n  export const a = 1;\n}', espera: [1540], dice: 'Antes se escribía con `module`. Ya no se admite.' },
+]} />
+
+## La idea
+
+En 2012, JavaScript no tenía módulos. Todo compartía el mismo espacio, y dos archivos podían pisarse los nombres. TypeScript creó `namespace` para agruparlos.
+
+En 2015 llegaron `import` y `export`, y con ellos la solución de verdad: **cada archivo es su propio espacio**. Desde entonces, `namespace` sobra en el código nuevo.
+
+### Dónde lo verás todavía
+
+- **En proyectos antiguos**, a veces unidos con líneas `/// <reference path="…" />`.
+- **En los tipos de librerías**: `declare namespace Express { … }`. Describe algo global sin generar nada. Es el único uso que sigue teniendo sentido.
+- **Pegado a una función o a una clase** con el mismo nombre, para colgarle propiedades.
+
+### Cómo se cambia
+
+Cada `namespace` pasa a ser un archivo, y cada `export` de dentro, un `export` de ese archivo:
+
+```txt
+utiles.ts    export function cortar(…) { … }
+otro.ts      import { cortar } from './utiles.ts';
+```
+
+No hagas `export namespace` dentro de un módulo: es guardar una caja dentro de otra caja.
+
+## El código
+
+Los hay dentro de otros, y pueden llevar tipos. Quita un `export` y mira quién se queja.
+
+<Editor archivo="utiles.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2339]} codigo={`namespace Tienda {\n  const iva = 21;\n  export const moneda = '€';\n}\n\nconsole.log(Tienda.moneda, Tienda.iva);`}>
+  <p><code>iva</code> existe, pero no se exportó. Desde fuera, es como si no estuviera.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+`Utiles` es un objeto global que se fue llenando desde varios archivos. Hoy, cada grupo es un archivo:
+
+```ts
+export const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+```
+
+<Resumen>
+
+## En resumen
+
+- Un `namespace` agrupa nombres en un objeto.
+- Lo sustituyeron los módulos en 2015.
+- En tipos de librerías, `declare namespace` sigue vivo.
+- No lo uses en código nuevo.
+
+<Esquema slot="dibujo" dos={[['2012', '`namespace Fechas`'], ['Hoy', '`fechas.ts`', '`import`']]} />
+
+</Resumen>

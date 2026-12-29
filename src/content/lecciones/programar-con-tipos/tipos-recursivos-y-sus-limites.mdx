@@ -1,0 +1,165 @@
+---
+minutos: 10
+cabecera: 'Tipos recursivos y sus límites'
+pregunta: 'Un comentario tiene respuestas, que tienen respuestas, que tienen respuestas. ¿Cuántos niveles escribes?'
+resumen: Tipos que se usan a sí mismos en TypeScript, árboles, JSON y transformaciones en profundidad, y qué hacer cuando el compilador dice basta.
+ejercicios:
+  - id: freno
+    tipo: opciones
+    enunciado: '¿Qué necesita todo tipo recursivo que calcula?'
+    opciones: ['Un caso en el que pare', 'Un `any`', 'Una `interface`']
+    correcta: 0
+    bien: 'Como cualquier función que se llama a sí misma.'
+    mal: '¿Qué le pasa a una función que se llama a sí misma sin fin?'
+  - id: profundo
+    tipo: tipos
+    enunciado: 'Escribe `ParcialProfundo<T>`: todo opcional, hasta el fondo.'
+    inicio: 'type ParcialProfundo<T> = Partial<T>;'
+    solucion: 'type ParcialProfundo<T> = T extends object ? { [K in keyof T]?: ParcialProfundo<T[K]> } : T;'
+    pruebas:
+      - { si: 'ParcialProfundo<{ a: { b: number } }>', da: '{ a?: { b?: number } }' }
+      - { si: 'ParcialProfundo<string>', da: 'string' }
+    pistas:
+      - 'Si `T` no es un objeto, devuélvelo tal cual: ese es el freno.'
+      - 'Si lo es, recorre sus claves y llama otra vez a `ParcialProfundo`.'
+    bien: 'Una vuelta por nivel.'
+    mal: 'Dentro del mapeado, usa `ParcialProfundo<T[K]>`.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Describe `Carpeta`: tiene un `nombre`, y un `dentro` con archivos (textos) y otras carpetas.'
+    inicio: |-
+      function contar(c: Carpeta): number {
+        return c.dentro.reduce((n, x) => n + (typeof x === 'string' ? 1 : contar(x)), 0);
+      }
+    solucion: |-
+      interface Carpeta { nombre: string; dentro: (string | Carpeta)[] }
+
+      function contar(c: Carpeta): number {
+        return c.dentro.reduce((n, x) => n + (typeof x === 'string' ? 1 : contar(x)), 0);
+      }
+    prueba: |-
+      console.log(contar({ nombre: 'raiz', dentro: ['a.ts', { nombre: 'src', dentro: ['b.ts', 'c.ts', { nombre: 'vacia', dentro: [] }] }] }));
+    salida: '3'
+    pistas:
+      - 'Una `interface` puede nombrarse a sí misma.'
+      - '`dentro: (string | Carpeta)[]`'
+    bien: 'Una interfaz que cabe dentro de sí misma.'
+    mal: 'Cada cosa de `dentro` es un texto **o** una carpeta.'
+---
+
+export const EDITOR = `interface Comentario {
+  texto: string;
+  respuestas: Comentario[];
+}
+
+type SoloLectura<T> = T extends object
+  ? { readonly [K in keyof T]: SoloLectura<T[K]> }
+  : T;
+
+function contar(c: SoloLectura<Comentario>): number {
+  return 1 + c.respuestas.reduce((n, r) => n + contar(r), 0);
+}
+
+const hilo: Comentario = {
+  texto: '¿Tabs o espacios?',
+  respuestas: [
+    { texto: 'Espacios', respuestas: [{ texto: 'Nunca', respuestas: [] }] },
+    { texto: 'Tabs', respuestas: [] },
+  ],
+};
+
+console.log(contar(hilo));`;
+
+## Míralo
+
+Escrito a mano, solo llega hasta donde te canses:
+
+<Codigo espera={[2339]} codigo={`interface Respuesta { texto: string }\ninterface Comentario { texto: string; respuestas: Respuesta[] }\n\nfunction tercera(c: Comentario) {\n  return c.respuestas[0].respuestas[0].texto;\n}`}>
+  <p>El segundo nivel ya no tiene respuestas. Un comentario es <strong>lo mismo</strong> a cualquier altura.</p>
+</Codigo>
+
+## Pruébalo
+
+<Recorre titulo="Un tipo que se usa a sí mismo" codigo={EDITOR} pasos={[
+  { l: 3, dice: '`Comentario`, dentro de `Comentario`. No hay ningún problema: la lista puede estar vacía, y ahí se acaba.' },
+  { l: 6, dice: 'Este **calcula**. Se pregunta: ¿es un objeto?' },
+  { l: 7, dice: 'Si lo es, recorre sus claves y se llama otra vez con cada una.' },
+  { l: 8, dice: 'Si no, lo devuelve igual. **Este es el freno.**' },
+  { l: 10, dice: 'El resultado es de solo lectura a cualquier profundidad.' },
+]} />
+
+## La idea
+
+### Datos dentro de datos
+
+Una interfaz puede nombrarse a sí misma. Sirve para todo lo que tiene forma de árbol: comentarios, menús, carpetas, JSON.
+
+```ts
+type Json = string | number | boolean | null | Json[] | { [clave: string]: Json };
+```
+
+Aquí no se calcula nada. No tiene límite de profundidad.
+
+### Tipos que calculan
+
+Un condicional o un mapeado también puede llamarse a sí mismo, como una función recursiva. Y necesita lo mismo que ella: **un caso en el que pare**.
+
+### Hasta dónde llega
+
+El compilador no puede calcular para siempre. Si se pasa, se planta:
+
+<Codigo espera={[2589]} codigo={`type Repite<N extends number, A extends unknown[] = []> =\n  A['length'] extends N ? A : Repite<N, [...A, 0]>;\n\ntype Tres = Repite<3>;\ntype Muchos = Repite<5000>;`}>
+  <p>«La instanciación es demasiado profunda y puede ser infinita». Con 3 funciona; con 5000, no.</p>
+</Codigo>
+
+Si te sale este error:
+
+1. **¿Tiene freno?** Mira qué pasa con `never`, con `any` y con una unión.
+2. **¿Es demasiado grande?** Calcúlalo en JavaScript, y no en los tipos.
+3. **¿Hace falta de verdad?** Muchas veces un tipo más simple basta.
+
+### Lo que se paga
+
+Un tipo recursivo sobre objetos grandes puede hacer lento el editor de todo el equipo. Antes de escribir un `ParcialProfundo` para todo, piensa si no te basta con dos niveles escritos a mano.
+
+Y cuidado: `SoloLectura` recorre también las fechas, los mapas y las funciones, que no son datos. Las versiones de librería los apartan.
+
+## El código
+
+Prueba a añadir `c.respuestas.push(…)` dentro de `contar`: está protegido hasta el fondo.
+
+<Editor archivo="hilo.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2456]} codigo={`type Texto = Texto | string;`}>
+  <p>«Se refiere a sí mismo en círculo». Para saber qué es <code>Texto</code> hay que saber qué es <code>Texto</code>. Dentro de una propiedad o de una lista sí se puede: ahí hay algo en medio.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Uno. Y se usa a sí mismo:
+
+```ts
+interface Comentario {
+  texto: string;
+  respuestas: Comentario[];
+}
+
+function tercera(c: Comentario) {
+  return c.respuestas[0]?.respuestas[0]?.texto;
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- Un tipo puede contenerse a sí mismo.
+- Si además calcula, necesita un freno.
+- El compilador tiene un límite de profundidad.
+- Cuanto más recursivo, más lento el editor.
+
+<Esquema slot="dibujo" cajas={['`Comentario`', '`Comentario`', '`Comentario`', '…']} />
+
+</Resumen>

@@ -1,0 +1,92 @@
+---
+minutos: 13
+cabecera: 'Reto: lo que TypeScript agrega'
+pregunta: 'Te toca modernizar un archivo de 2015 para que Node lo ejecute sin compilar. ¿Qué cambias?'
+resumen: Reto de la sección 9. enum, const enum, namespace, sintaxis borrable y using en un archivo que hay que modernizar.
+ejercicios:
+  - { id: queda, tipo: opciones, enunciado: '¿Cuál deja código al compilar?', opciones: ['`type Luz = ''roja''`', '`enum Luz { Roja }`', '`interface Luz {}`'], correcta: 1, bien: 'Un objeto entero.', mal: 'Ese se borra.' }
+  - { id: numero, tipo: opciones, enunciado: 'Añades un miembro **en medio** de un `enum` numérico. ¿Qué pasa con los datos ya guardados?', opciones: ['Nada', 'Algunos pasan a significar otra cosa', 'El compilador avisa'], correcta: 1, bien: 'Los números de detrás se corren.', mal: '¿Qué número tenía el siguiente? ¿Y ahora?' }
+  - { id: node, tipo: opciones, enunciado: '¿Qué hace Node con un `.ts`?', opciones: ['Lo compila y lo comprueba', 'Borra los tipos y lo ejecuta', 'No puede ejecutarlo'], correcta: 1, bien: 'Comprobar sigue siendo cosa de `tsc`.', mal: 'Es más rápido y más simple que eso.' }
+  - { id: cierre, tipo: opciones, enunciado: 'Dos `using` seguidos. ¿Cuál se cierra antes?', opciones: ['El primero', 'El segundo', 'A la vez'], correcta: 1, bien: 'Al revés de como se abrieron.', mal: 'Piensa en una pila de platos.' }
+  - id: detective
+    tipo: detective
+    enunciado: 'Se guardó un pedido «pagado» con un 1. Después alguien tocó el `enum`. ¿Qué línea cambió su significado?'
+    codigo: |-
+      enum Estado {
+        Nuevo,
+        Revisado,
+        Pagado,
+      }
+      const guardado = 1;
+      console.log(Estado[guardado]);
+    linea: 3
+    salida: Revisado
+    bien: 'Se metió en medio y corrió los números. Con textos no habría pasado.'
+    mal: 'El `1` era correcto cuando se guardó. ¿Qué se añadió después?'
+  - id: moderniza
+    tipo: compila
+    enunciado: 'Moderniza el archivo. El proyecto tiene `erasableSyntaxOnly`. Se tiene que seguir usando igual: `Nivel.Alto`, `Registro.apuntar(…)` y `new Aviso(texto, nivel)`.'
+    opcionesTs: { erasableSyntaxOnly: true }
+    inicio: |-
+      enum Nivel { Bajo = 'bajo', Alto = 'alto' }
+
+      namespace Registro {
+        const lineas: string[] = [];
+        export function apuntar(texto: string) { lineas.push(texto); return lineas.length; }
+      }
+
+      class Aviso {
+        constructor(public texto: string, private nivel: Nivel) {}
+        urgente() { return this.nivel === Nivel.Alto; }
+      }
+    solucion: |-
+      const Nivel = { Bajo: 'bajo', Alto: 'alto' } as const;
+      type Nivel = (typeof Nivel)[keyof typeof Nivel];
+
+      const lineas: string[] = [];
+      const Registro = {
+        apuntar(texto: string) { lineas.push(texto); return lineas.length; },
+      };
+
+      class Aviso {
+        texto: string;
+        #nivel: Nivel;
+        constructor(texto: string, nivel: Nivel) {
+          this.texto = texto;
+          this.#nivel = nivel;
+        }
+        urgente() { return this.#nivel === Nivel.Alto; }
+      }
+    prueba: |-
+      const a = new Aviso('Fuego', Nivel.Alto);
+      const b = new Aviso('Pan', 'bajo');
+      console.log(a.texto, a.urgente(), b.urgente(), Registro.apuntar('uno') + Registro.apuntar('dos'));
+    salida: 'Fuego true false 3'
+    pistas:
+      - 'El `enum` pasa a ser un objeto `as const` con un tipo del mismo nombre.'
+      - '`Registro` puede ser un objeto con un método. `lineas`, una constante de fuera.'
+      - 'En `Aviso`, declara las propiedades y asígnalas en el constructor.'
+    bien: 'De 2015 a hoy, y sin perder ni un tipo.'
+    mal: 'Son tres piezas. Los errores te dicen cuáles quedan.'
+---
+
+## Cómo va este Reto
+
+Repaso, un dato que cambió de significado sin que nadie lo tocara, y un archivo antiguo para poner al día.
+
+## Lo que ya sabes
+
+- Qué genera un `enum`, y con qué sustituirlo.
+- Por qué `const enum` y `namespace` ya no hacen falta.
+- Qué se puede borrar y qué no.
+- Cerrar lo que abres con `using`.
+
+<Resumen>
+
+## Lo que viene
+
+La sección 10 trae los genéricos: funciones y tipos con un hueco que se rellena al usarlos. Es la puerta a la parte más potente de TypeScript.
+
+<Esquema slot="dibujo" dos={[['2015', '`enum`', '`namespace`', '`public x`'], ['Hoy', '`as const`', 'Módulos', '`#x`']]} />
+
+</Resumen>

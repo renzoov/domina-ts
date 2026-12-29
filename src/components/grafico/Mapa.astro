@@ -1,0 +1,27 @@
+---
+// Mapa de tipos, de `unknown` arriba a `never` abajo. Qué cabe en qué lo responde el compilador.
+import { enNodo } from '../../motor/nodo';
+import { enLinea } from '../../util/pinta';
+const PISOS = [['unknown'], ['string', 'number', 'boolean', 'object', 'null', 'undefined'], ["'hola'", '42', 'true', 'Date', 'string[]'], ['never'], ['any']], ts = PISOS.flat(), m = await enNodo();
+const pares = ts.flatMap((a, i) => ts.map((b, j) => ({ a, b, i, j })));
+const e = new Set(m.revisar(pares.map(({ a, b, i, j }) => `declare const _${i}_${j}: ${a}; const x${i}_${j}: ${b} = _${i}_${j};`).join('\n')).errores.map((x) => x.linea - 1));
+const cabe = ts.map((_, i) => ts.map((_, j) => !e.has(i * ts.length + j)));
+if (!cabe[ts.indexOf('never')][ts.indexOf('string')] || cabe[0][1]) throw new Error('Mapa: respuestas raras');
+const DICE: Record<string, string> = { unknown: '`unknown` está en lo más alto: recibe cualquier cosa, pero no cabe en casi nada. Hay que comprobar antes de usarlo.', never: '`never` está en el fondo: cabe en todos, porque no existe ningún valor que pueda llevar la contraria.', any: '`any` se salta el mapa: entra y sale de todas partes, salvo hacia `never`. Por eso apaga la revisión.' };
+---
+<div class="panel" data-mapa={JSON.stringify(cabe)} data-dices={JSON.stringify(ts.map((t) => enLinea(DICE[t] ?? `Un valor de tipo \`${t}\` se puede guardar en los que están encendidos.`)))}>
+  <div class="cab"><b>¿Dónde cabe este tipo?</b></div>
+  <div class="mapa">{PISOS.map((p, k) => <div class:list={{ aparte: k === 4 }}>{p.map((t) => <button type="button" aria-pressed="false">{t}</button>)}</div>)}</div>
+  <p class="di" aria-live="polite" data-dice>Toca un tipo: se encienden los tipos donde cabe.</p>
+</div>
+<script>
+  import { todos, uno } from '../../guiones/comun';
+  todos('[data-mapa]').forEach((c) => {
+    const cabe = JSON.parse(c.dataset.mapa!) as boolean[][], dices = JSON.parse(c.dataset.dices!) as string[], bs = todos('.mapa button', c);
+    bs.forEach((b, i) => { b.onclick = () => { bs.forEach((x, j) => { x.setAttribute('aria-pressed', String(i === j)); x.classList.toggle('cabe', cabe[i][j] && i !== j); x.classList.toggle('nada', !cabe[i][j]); }); const van = bs.filter((_, j) => cabe[i][j] && i !== j).map((x) => x.textContent); uno('[data-dice]', c).innerHTML = `${dices[i]}<span class="oculto"> Cabe en: ${van.join(', ')}</span>`; }; });
+    bs[6].click();
+  });
+</script>
+<style is:global>
+  .mapa{display:grid;gap:22px;padding:20px 16px;background:var(--codf);border-bottom:1px solid var(--borde);background-image:linear-gradient(180deg,#ff844030,#0000 35%,#6fc8ff30)}.mapa div{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.mapa button{min-height:44px;border:2px solid var(--borde);border-radius:22px;background:var(--fondo);padding:4px 16px;font:700 15px var(--fm);transition:.3s}.mapa button:hover{border-color:var(--a2)}.mapa [aria-pressed=true]{background:var(--a2);color:var(--sobre);border-color:var(--a2)}.mapa .cabe{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 24%,var(--fondo))}.mapa .nada{opacity:.5}.mapa .aparte{border-top:2px dashed var(--borde);padding-top:16px}
+</style>

@@ -1,0 +1,127 @@
+---
+minutos: 15
+cabecera: 'Reto: tipos a partir de tipos'
+pregunta: 'Una tabla de productos es la única verdad. ¿Sacas todo lo demás de ella?'
+resumen: Reto de la sección 11. typeof, keyof, acceso indexado y los tipos de utilidad en una tienda sin tipos repetidos.
+ejercicios:
+  - { id: puente, tipo: opciones, enunciado: '¿Qué hace falta para pasar de un valor a su tipo?', opciones: ['`keyof`', '`typeof`', '`as`'], correcta: 1, bien: 'Y no hay camino de vuelta.', mal: 'Uno da claves, el otro promete.' }
+  - { id: omite, tipo: opciones, enunciado: 'Quitar `''anulado''` de una unión de textos se hace con…', opciones: ['`Omit`', '`Exclude`', '`Pick`'], correcta: 1, bien: '`Omit` y `Pick` son para objetos.', mal: 'Una unión no tiene propiedades.' }
+  - { id: llaves, tipo: opciones, enunciado: '¿Por qué `Object.keys(p)` no da `(keyof Punto)[]`?', opciones: ['Es un olvido de TypeScript', 'Porque `p` puede traer más claves que su tipo', 'Porque las claves se borran'], correcta: 1, bien: 'El tipo solo dice el mínimo.', mal: 'Piensa en las propiedades de más.' }
+  - { id: errata, tipo: opciones, enunciado: '¿Cuál avisa si la clave no existe?', opciones: ['`Pick`', '`Omit`', 'Los dos'], correcta: 0, bien: '`Omit` acepta cualquier texto.', mal: 'Uno de los dos es más permisivo de lo que parece.' }
+  - id: tipos
+    tipo: tipos
+    enunciado: 'Todo sale de `productos` y de `cobrar`. Escribe los cuatro tipos.'
+    inicio: |-
+      const productos = {
+        taza: { precio: 8, tags: ['cocina', 'regalo'] },
+        libro: { precio: 15, tags: ['ocio'] },
+      } as const;
+
+      async function cobrar(codigo: string, total: number) { return { codigo, total, fecha: new Date() }; }
+
+      type Nombre = unknown;
+      type Precio = unknown;
+      type Tag = unknown;
+      type Recibo = unknown;
+    solucion: |-
+      const productos = {
+        taza: { precio: 8, tags: ['cocina', 'regalo'] },
+        libro: { precio: 15, tags: ['ocio'] },
+      } as const;
+
+      async function cobrar(codigo: string, total: number) { return { codigo, total, fecha: new Date() }; }
+
+      type Nombre = keyof typeof productos;
+      type Precio = (typeof productos)[Nombre]['precio'];
+      type Tag = (typeof productos)[Nombre]['tags'][number];
+      type Recibo = Omit<Awaited<ReturnType<typeof cobrar>>, 'fecha'>;
+    pruebas:
+      - { si: 'Nombre', da: "'taza' | 'libro'" }
+      - { si: 'Precio', da: '8 | 15' }
+      - { si: 'Tag', da: "'cocina' | 'regalo' | 'ocio'" }
+      - { si: 'keyof Recibo', da: "'codigo' | 'total'" }
+    pistas:
+      - '`Nombre`: las claves del objeto.'
+      - '`Precio` y `Tag`: entra con `[Nombre]` y sigue bajando. Una lista se abre con `[number]`.'
+      - '`Recibo` es lo que devuelve `cobrar`, sin la promesa y sin `fecha`.'
+    bien: 'Cuatro tipos y ni un dato repetido.'
+    mal: 'Ve en orden: cada uno se apoya en el anterior.'
+  - id: tienda
+    tipo: compila
+    enunciado: 'Termina la tienda. `crear` no pide el `id`, `cambiar` acepta cualquier cambio menos el `id`, y `columna` saca una propiedad de todos.'
+    inicio: |-
+      interface Producto { id: number; nombre: string; precio: number }
+
+      let siguiente = 1;
+      const tienda: Producto[] = [];
+
+      function crear(datos) {
+        const nuevo = { id: siguiente++, ...datos };
+        tienda.push(nuevo);
+        return nuevo;
+      }
+
+      function cambiar(id, cambios) {
+        const p = tienda.find((x) => x.id === id);
+        return p && Object.assign(p, cambios);
+      }
+
+      function columna(clave) {
+        return tienda.map((p) => p[clave]);
+      }
+    solucion: |-
+      interface Producto { id: number; nombre: string; precio: number }
+      type Nuevo = Omit<Producto, 'id'>;
+
+      let siguiente = 1;
+      const tienda: Producto[] = [];
+
+      function crear(datos: Nuevo): Producto {
+        const nuevo = { id: siguiente++, ...datos };
+        tienda.push(nuevo);
+        return nuevo;
+      }
+
+      function cambiar(id: Producto['id'], cambios: Partial<Nuevo>) {
+        const p = tienda.find((x) => x.id === id);
+        return p && Object.assign(p, cambios);
+      }
+
+      function columna<K extends keyof Producto>(clave: K): Producto[K][] {
+        return tienda.map((p) => p[clave]);
+      }
+    prueba: |-
+      crear({ nombre: 'Taza', precio: 8 });
+      crear({ nombre: 'Libro', precio: 15 });
+      cambiar(2, { precio: 12 });
+      const suma: number = columna('precio').reduce((a, b) => a + b, 0);
+      console.log(columna('nombre').join(' '), suma);
+    salida: 'Taza Libro 20'
+    pistas:
+      - 'Crea `type Nuevo = Omit<Producto, ''id''>` y úsalo dos veces.'
+      - 'Los cambios son `Partial<Nuevo>`.'
+      - '`columna` necesita un hueco: `<K extends keyof Producto>`.'
+    bien: 'Una interfaz, y todo lo demás sale de ella.'
+    mal: 'La suma necesita que `columna(''precio'')` sean números, no una mezcla.'
+---
+
+## Cómo va este Reto
+
+Repaso, cuatro tipos que hay que sacar de un objeto y una función, y una pequeña tienda. La norma es una: no copies ningún dato que ya esté escrito.
+
+## Lo que ya sabes
+
+- Pasar de un valor a su tipo.
+- Leer claves y entrar en ellas.
+- Usar los tipos de utilidad, y sus trampas.
+- Recorrer un objeto sin mentir.
+
+<Resumen>
+
+## Lo que viene
+
+`Partial`, `Exclude` y los demás no son magia: están escritos en TypeScript. En la sección 12 aprenderás a escribir los tuyos.
+
+<Esquema slot="dibujo" camino={['`productos`', '`typeof`', '`keyof`', '`[…]`']} />
+
+</Resumen>

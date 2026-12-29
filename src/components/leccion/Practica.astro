@@ -4,7 +4,7 @@ import { enLinea, pinta } from '../../util/pinta';
 import { resolver } from '../../util/ejercicios';
 interface Props { leccion: string; ejercicios: Ejercicio[] }
 const { leccion, ejercicios } = Astro.props;
-const NOMBRE = { opciones: 'Elige la respuesta', compilador: 'Sé el compilador', compila: 'Haz que compile', tipos: 'Reto de tipos', detective: 'Detective' };
+const NOMBRE = { opciones: 'Elige la respuesta', compilador: 'Sé el compilador', compila: 'Haz que compile', tipos: 'Reto de tipos', detective: 'Detective', ordena: 'Ordena' };
 const es = await Promise.all(ejercicios.map(async (e) => ({ e, d: await resolver(e) as any })));
 /** Marca con un número las variables por las que se pregunta. */
 const conMarcas = (c: string, ps: { ini: number; fin: number }[]) => { let h = '', i = 0; ps.map((p, n) => ({ ...p, n })).sort((a, b) => a.ini - b.ini).forEach((p) => { h += pinta(c.slice(i, p.ini)) + `<span class="pq" data-n="${p.n + 1}">${pinta(c.slice(p.ini, p.fin))}</span>`; i = p.fin; }); return h + pinta(c.slice(i)); };
@@ -25,6 +25,7 @@ const conMarcas = (c: string, ps: { ini: number; fin: number }[]) => { let h = '
         <ul class="ya"></ul>
         <fieldset class="ops"><legend></legend></fieldset>
       </>}
+      {e.tipo === 'ordena' && <><ol class="ya or"></ol><div class="ops" role="group" aria-label="Toca los pasos en orden"></div></>}
       {e.tipo === 'detective' && <>
         <pre class="cod lineas"><code>{e.codigo.split('\n').map((l, n) => <button type="button" class="li-b" aria-label={`Línea ${n + 1}: ${l}`} set:html={pinta(l) || ' '} />)}</code></pre>
         <p class="pru">Al ejecutar: <code>{e.salida}</code></p>

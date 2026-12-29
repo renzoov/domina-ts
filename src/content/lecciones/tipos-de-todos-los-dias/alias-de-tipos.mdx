@@ -1,0 +1,167 @@
+---
+minutos: 7
+cabecera: 'Alias de tipos'
+pregunta: 'Escribes el mismo tipo largo en seis funciones. ¿Qué pasa el día que cambia?'
+resumen: Cómo dar nombre a un tipo con type, qué se puede nombrar y por qué dos alias iguales son el mismo tipo.
+ejercicios:
+  - id: igual
+    tipo: opciones
+    enunciado: '¿Compila?'
+    codigo: |-
+      type Euros = number;
+      type Dolares = number;
+
+      const precio: Euros = 10;
+      const cobro: Dolares = precio;
+    opciones: ['No: son monedas distintas', 'Sí: los dos son `number`']
+    correcta: 1
+    bien: 'Un alias es un apodo, no un tipo nuevo. La sección 13 enseña a separarlos de verdad.'
+    mal: 'Cambia cada nombre por lo que significa.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Crea el tipo `Contacto` para no repetirlo. Lleva `nombre` y `telefono`, los dos textos.'
+    inicio: |-
+      function llamar(quien: Contacto) {
+        return `Llamando a ${quien.nombre}: ${quien.telefono}`;
+      }
+
+      function esDeMadrid(quien: Contacto) {
+        return quien.telefono.startsWith('91');
+      }
+    solucion: |-
+      type Contacto = { nombre: string; telefono: string };
+
+      function llamar(quien: Contacto) {
+        return `Llamando a ${quien.nombre}: ${quien.telefono}`;
+      }
+
+      function esDeMadrid(quien: Contacto) {
+        return quien.telefono.startsWith('91');
+      }
+    prueba: |-
+      const ana: Contacto = { nombre: 'Ana', telefono: '915550101' };
+      console.log(llamar(ana));
+      console.log(esDeMadrid(ana));
+    salida: "Llamando a Ana: 915550101\ntrue"
+    pistas:
+      - 'Empieza por `type Contacto =`.'
+      - 'Un objeto se describe con llaves: `{ nombre: string; … }`.'
+    bien: 'Si mañana hay un correo, se añade en un solo sitio.'
+    mal: '`Contacto` todavía no existe: créalo arriba.'
+  - id: opciones
+    tipo: opciones
+    enunciado: '¿A qué **no** se le puede poner nombre con `type`?'
+    opciones: ['A una unión: `''S'' | ''M''`', 'A una función: `(n: number) => string`', 'A un valor: `42 + 1`']
+    correcta: 2
+    bien: '`type` nombra tipos. Para los valores está `const`.'
+    mal: 'Eso es un tipo, así que sí se puede.'
+---
+
+export const REPITE = `function crear(id: number, estado: 'nuevo' | 'pagado' | 'enviado') {
+  return { id, estado };
+}
+function avisar(estado: 'nuevo' | 'pagado' | 'enviada') {
+  return 'Pedido ' + estado;
+}
+
+const pedido = crear(1, 'enviado');
+avisar(pedido.estado);`;
+export const EDITOR = `type Id = number;
+type Estado = 'nuevo' | 'pagado' | 'enviado';
+type Pedido = { id: Id; estado: Estado };
+type Aviso = (pedido: Pedido) => string;
+
+const corto: Aviso = (pedido) => \`#\${pedido.id}: \${pedido.estado}\`;
+const largo: Aviso = (pedido) => \`Tu pedido \${pedido.id} está \${pedido.estado}\`;
+
+const pedido: Pedido = { id: 7, estado: 'pagado' };
+console.log(corto(pedido));
+console.log(largo(pedido));`;
+
+## Míralo
+
+El mismo tipo, escrito dos veces. En una se coló una letra:
+
+<Codigo espera={[2345]} codigo={REPITE}>
+  <p>«<code>'enviado'</code> no cabe en <code>'nuevo' | 'pagado' | 'enviada'</code>». Copiar tipos trae el mismo problema que copiar código: un día dejan de coincidir.</p>
+</Codigo>
+
+## Pruébalo
+
+Un alias puede nombrar cualquier tipo.
+
+<Cabe titulo="Cuatro nombres" antes={"type Edad = number;\ntype Talla = 'S' | 'M' | 'L';\ntype Persona = { nombre: string };\ntype Notas = number[];"} tipos={[
+  { v: 'Edad', dice: '`type Edad = number`. Otro nombre para lo mismo.' },
+  { v: 'Talla', dice: "`type Talla = 'S' | 'M' | 'L'`. Una lista de opciones." },
+  { v: 'Persona', dice: '`type Persona = { nombre: string }`. La forma de un objeto.' },
+  { v: 'Notas', dice: '`type Notas = number[]`. Una lista.' },
+]} valores={['30', "'M'", "{ nombre: 'Ana' }", '[7, 9]', "'grande'"]} />
+
+## La idea
+
+`type` le pone nombre a un tipo. Donde escribas el nombre, el compilador lee lo que hay detrás.
+
+```ts
+type Estado = 'nuevo' | 'pagado' | 'enviado';
+type Pedido = { id: number; estado: Estado };
+```
+
+Los nombres de tipos van con **mayúscula inicial**. No es obligatorio, pero todos lo hacen, y así no se confunden con las variables.
+
+### Un apodo, no un tipo nuevo
+
+`type Euros = number` no crea una moneda. Es `number` con otro nombre: cabe todo lo que cabe en `number`, y al revés. Sirve para leer mejor, no para separar.
+
+### ¿Cuándo vale la pena?
+
+- **Cuando se repite.** A la segunda vez, ponle nombre.
+- **Cuando tiene significado.** `Estado` se entiende mejor que tres textos sueltos.
+- **Cuando es largo.** Una función con un tipo de cinco líneas no hay quien la lea.
+
+Y cuándo no: `type Texto = string` solo añade una palabra más que buscar.
+
+### Se pueden usar antes de crearlos
+
+El orden da igual. Los tipos no se ejecutan, así que puedes poner los detalles al final del archivo.
+
+También existe `interface`, que solo describe objetos. En la sección 3 se comparan.
+
+## El código
+
+Cuatro alias que se apoyan unos en otros. Añade `'devuelto'` a `Estado`: todo lo demás se entera.
+
+<Editor archivo="pedidos.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2300, 2300]} codigo={`type Id = number;\ntype Id = string;`}>
+  <p>«Identificador repetido». Un alias se define una vez. Si vale cualquiera de los dos, escribe <code>type Id = number | string</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+```ts
+type Estado = 'nuevo' | 'pagado' | 'enviado';
+
+function crear(id: number, estado: Estado) {
+  return { id, estado };
+}
+function avisar(estado: Estado) {
+  return 'Pedido ' + estado;
+}
+```
+
+Una sola lista de estados. Ya no hay dos que puedan llevarse la contraria.
+
+<Resumen>
+
+## En resumen
+
+- `type` pone nombre a cualquier tipo.
+- Es un apodo: no crea nada distinto.
+- Nombra lo que se repite o tiene significado.
+- Mayúscula inicial, por costumbre.
+
+<Esquema slot="dibujo" pares={[['`Edad`', '`number`'], ['`Talla`', "`'S' | 'M' | 'L'`"], ['`Notas`', '`number[]`']]} />
+
+</Resumen>

@@ -1,0 +1,186 @@
+---
+minutos: 9
+cabecera: '`override`, accesores y `static`'
+pregunta: 'Cambias el nombre de un método del padre. ¿Quién avisa a los hijos?'
+resumen: Para qué sirve override y su opción, cómo se tipan get y set y qué pertenece a la clase con static.
+ejercicios:
+  - id: compilador
+    tipo: compilador
+    enunciado: '¿De la clase o del objeto?'
+    codigo: |-
+      class Ficha {
+        static total = 0;
+        #n = 1;
+        get numero() { return this.#n; }
+        static crear() { return new Ficha(); }
+      }
+      const f = Ficha.crear();
+      const n = f.numero;
+      const t = Ficha.total;
+    preguntas:
+      - { nombre: f, vez: 1, opciones: ['Ficha', 'typeof Ficha', 'any'] }
+      - { nombre: n, vez: 1, opciones: ['() => number', 'number', '1'] }
+      - { nombre: t, vez: 1, opciones: ['number', '0', 'Ficha'] }
+    bien: 'Un accesor se lee como una propiedad, sin paréntesis.'
+    mal: 'Un `get` parece un método, pero no se llama.'
+  - id: solo
+    tipo: opciones
+    enunciado: 'Una propiedad tiene `get` y no tiene `set`. ¿Qué es?'
+    opciones: ['De solo lectura', 'Privada', 'Un error']
+    correcta: 0
+    bien: 'TypeScript la trata como `readonly`.'
+    mal: '¿Cómo le darías un valor?'
+  - id: compila
+    tipo: compila
+    enunciado: 'El padre cambió el nombre de su método y el hijo no se enteró. Con `override`, ahora se ve. Arréglalo.'
+    opcionesTs: { noImplicitOverride: true }
+    inicio: |-
+      class Boton {
+        alPulsar() { return 'clic'; }
+        pulsar() { return this.alPulsar(); }
+      }
+
+      class BotonRojo extends Boton {
+        override alClicar() { return '¡Peligro!'; }
+      }
+    solucion: |-
+      class Boton {
+        alPulsar() { return 'clic'; }
+        pulsar() { return this.alPulsar(); }
+      }
+
+      class BotonRojo extends Boton {
+        override alPulsar() { return '¡Peligro!'; }
+      }
+    prueba: 'console.log(new BotonRojo().pulsar());'
+    salida: '¡Peligro!'
+    pistas:
+      - 'El método `alClicar` ya no existe en el padre.'
+      - 'Ahora se llama `alPulsar`.'
+    bien: 'Sin `override`, habría compilado y el botón diría «clic».'
+    mal: 'Cambia el nombre en el hijo.'
+---
+
+export const SIN = `class Pantalla {
+  dibujar() { return 'Pantalla vacía'; }
+  mostrar() { return this.dibujar(); }
+}
+
+class Inicio extends Pantalla {
+  pintar() { return 'Bienvenida'; }
+}
+
+console.log(new Inicio().mostrar());`;
+export const CON = `class Pantalla {
+  dibujar() { return 'Pantalla vacía'; }
+  mostrar() { return this.dibujar(); }
+}
+
+class Inicio extends Pantalla {
+  override pintar() { return 'Bienvenida'; }
+}
+
+console.log(new Inicio().mostrar());`;
+export const EDITOR = `class Termometro {
+  static creados = 0;
+  static desdeFahrenheit(f: number) { return new Termometro((f - 32) / 1.8); }
+
+  #grados: number;
+  constructor(grados: number) {
+    this.#grados = grados;
+    Termometro.creados++;
+  }
+
+  get grados() { return this.#grados; }
+  set grados(valor: number | string) { this.#grados = Number(valor); }
+
+  toString() { return this.#grados.toFixed(1) + ' °C'; }
+}
+
+const horno = Termometro.desdeFahrenheit(212);
+const calle = new Termometro(20);
+calle.grados = '25';
+
+console.log(String(horno), calle.grados, Termometro.creados);`;
+
+## Míralo
+
+El padre llamaba `pintar` a su método y ahora lo llama `dibujar`. El hijo sigue con el nombre viejo:
+
+<Prueba titulo="¿Quién se entera?" corre opciones={[
+  { v: 'Sin override', codigo: SIN, dice: 'Compila. `Inicio` tiene un método de más que nadie llama, y sale la pantalla vacía.' },
+  { v: 'Con override', codigo: CON, espera: [4113], dice: '«Dices que sustituyes a uno del padre, y el padre no lo tiene».' },
+]} />
+
+## Pruébalo
+
+<Recorre titulo="De la clase y del objeto" codigo={EDITOR} pasos={[
+  { l: 2, dice: '`static`: hay **un** contador, y es de la clase. Se lee `Termometro.creados`.' },
+  { l: 3, dice: 'Un método estático que crea objetos. Es como tener un segundo constructor con nombre.' },
+  { l: 11, dice: 'Un `get` parece una propiedad y ejecuta código al leerla.' },
+  { l: 12, dice: 'El `set` puede aceptar más de lo que el `get` devuelve: aquí, también textos.' },
+  { l: 19, ve: ['calle', 2], dice: 'Se asigna como una propiedad normal. Por dentro, se convierte.' },
+]} />
+
+## La idea
+
+### `override`
+
+Dice: «este método sustituye a uno del padre». Si el padre no lo tiene, error.
+
+Con la opción `noImplicitOverride`, además, es **obligatorio** escribirlo cuando sustituyes algo. Así tampoco sustituyes sin querer. No viene con `strict`: vale la pena si usas herencia.
+
+### Accesores: `get` y `set`
+
+Son métodos que se usan como si fueran propiedades. Sirven para calcular al leer o comprobar al escribir.
+
+- Con solo `get`, la propiedad es de solo lectura.
+- `get` y `set` pueden tener tipos distintos.
+- Si el cálculo es lento, usa un método: nadie espera que leer una propiedad cueste.
+
+### `static`
+
+Pertenece a la **clase**, no a cada objeto. Se usa para constantes, contadores y métodos que crean.
+
+Si una clase solo tiene cosas `static`, probablemente no necesitas una clase. Un archivo con funciones exportadas hace lo mismo.
+
+## El código
+
+Prueba a escribir `calle.creados`. El mensaje te lleva al sitio correcto.
+
+<Editor archivo="termometro.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2540]} codigo={`class Pedido {\n  #lineas = [10, 5];\n  get total() { return this.#lineas.reduce((a, b) => a + b, 0); }\n}\n\nconst pedido = new Pedido();\npedido.total = 0;`}>
+  <p><code>total</code> tiene <code>get</code> y no <code>set</code>. Y está bien así: el total se calcula, no se inventa.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Nadie avisa, salvo que lo pidas. Enciende `noImplicitOverride` y escribe `override`:
+
+```ts
+class Pantalla {
+  dibujar() { return 'Pantalla vacía'; }
+}
+
+class Inicio extends Pantalla {
+  override dibujar() { return 'Bienvenida'; }
+}
+```
+
+El día que el padre cambie, cada hijo dará un error en su sitio.
+
+<Resumen>
+
+## En resumen
+
+- `override` comprueba que el padre tenga ese método.
+- `noImplicitOverride` obliga a escribirlo.
+- `get` y `set` se usan como propiedades.
+- `static` es de la clase, no del objeto.
+
+<Esquema slot="dibujo" dos={[['La clase', '`static creados`', '`static crear()`'], ['El objeto', '`grados`', '`toString()`']]} />
+
+</Resumen>

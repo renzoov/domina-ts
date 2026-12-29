@@ -1,0 +1,159 @@
+---
+minutos: 9
+version: '5.4'
+cabecera: 'Parámetros `const` y `NoInfer`'
+pregunta: 'El compilador deduce de menos, o deduce de más. ¿Se le puede corregir desde la función?'
+resumen: Cómo afinar la inferencia de un genérico con const, para conservar los literales, y con NoInfer, para que un argumento no opine.
+ejercicios:
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Con `const` y sin él.'
+    codigo: |-
+      const suelta = <T,>(x: T) => x;
+      const exacta = <const T,>(x: T) => x;
+
+      const a = suelta(['S', 'M']);
+      const b = exacta(['S', 'M']);
+    preguntas:
+      - { nombre: a, vez: 1, opciones: ['string[]', "readonly ['S', 'M']", "['S', 'M']"] }
+      - { nombre: b, vez: 1, opciones: ['string[]', "readonly ['S', 'M']", 'readonly string[]'] }
+    bien: 'Es como si quien llama hubiera escrito `as const`.'
+    mal: 'La segunda no ensancha nada.'
+  - id: quien
+    tipo: opciones
+    enunciado: 'En `(opciones: T[], inicial: NoInfer<T>)`, ¿quién decide qué es `T`?'
+    opciones: ['Los dos', 'Solo `opciones`', 'Solo `inicial`']
+    correcta: 1
+    bien: '`inicial` se comprueba, pero no opina.'
+    mal: '`NoInfer` quiere decir «no deduzcas de aquí».'
+  - id: compila
+    tipo: compila
+    enunciado: 'Haz que `menu` dé error si la opción inicial no está en la lista.'
+    inicio: |-
+      function menu<T extends string>(opciones: T[], inicial: T) {
+        return opciones.map((o) => (o === inicial ? '[' + o + ']' : o)).join(' ');
+      }
+
+      // @ts-expect-error: «te» no está en la lista
+      menu(['cafe', 'agua'], 'te');
+    solucion: |-
+      function menu<T extends string>(opciones: T[], inicial: NoInfer<T>) {
+        return opciones.map((o) => (o === inicial ? '[' + o + ']' : o)).join(' ');
+      }
+
+      // @ts-expect-error: «te» no está en la lista
+      menu(['cafe', 'agua'], 'te');
+    prueba: "console.log(menu(['cafe', 'agua'], 'agua'));"
+    salida: 'cafe [agua]'
+    pistas:
+      - 'Ahora `T` se deduce de los dos argumentos, y se amplía hasta incluir «te».'
+      - 'Pide que el segundo no participe: `NoInfer<T>`.'
+    bien: 'Un argumento manda y el otro obedece.'
+    mal: 'Solo cambia el tipo de `inicial`.'
+---
+
+export const EDITOR = `function definirRutas<const T extends Record<string, string>>(rutas: T) {
+  return rutas;
+}
+
+function crearMenu<T extends string>(opciones: readonly T[], inicial: NoInfer<T>) {
+  return { opciones, actual: inicial };
+}
+
+const rutas = definirRutas({ inicio: '/', ayuda: '/ayuda' });
+const ayuda = rutas.ayuda;
+
+const menu = crearMenu(['cafe', 'agua', 'zumo'], 'agua');
+const elegido = menu.actual;
+
+console.log(ayuda, elegido);`;
+
+## Míralo
+
+`'te'` no está en la lista, y compila:
+
+<Prueba titulo="Una opción que no existe" mira="actual" opciones={[
+  { v: 'Sin NoInfer', codigo: "function crear<T extends string>(opciones: T[], inicial: T) { return inicial; }\n\nconst actual = crear(['cafe', 'agua'], 'te');", dice: 'Dedujo `T` de los dos argumentos, y metió `"te"` en el saco. Quiso ayudar.' },
+  { v: 'Con NoInfer', codigo: "function crear<T extends string>(opciones: T[], inicial: NoInfer<T>) { return inicial; }\n\nconst actual = crear(['cafe', 'agua'], 'te');", espera: [2345], dice: 'Ahora solo la lista decide. `"te"` se compara con ella, y no está.' },
+]} />
+
+## Pruébalo
+
+El problema contrario: olvida demasiado pronto.
+
+<Tubo titulo="¿Qué recuerda del camino?" codigo={'const normal = <T,>(x: T) => x;\nconst exacta = <const T,>(x: T) => x;'} rotulo="función" llamadas={[
+  { v: "normal(['ajustes', 'perfil'])", entra: "['ajustes', 'perfil']", dice: 'Una lista de textos. Se perdió cuáles eran y en qué orden iban.' },
+  { v: "exacta(['ajustes', 'perfil'])", entra: "['ajustes', 'perfil']", dice: 'Los dos textos exactos, en su sitio y de solo lectura.' },
+  { v: "exacta({ url: '/api', veces: 3 })", entra: "{ url: '/api', veces: 3 }", dice: 'También con objetos, hasta el fondo.' },
+]} />
+
+## La idea
+
+### `const T`: no ensanches
+
+Desde la 5.0, un hueco puede llevar `const` delante. El compilador trata lo que mandas **como si llevara `as const`**. Antes había que pedírselo a quien llamaba, y se olvidaba.
+
+```ts
+function lista<const T extends readonly unknown[]>(cosas: T) {
+  return cosas;
+}
+
+const tallas = lista(['S', 'M']); // readonly ['S', 'M']
+```
+
+Si pones una condición con listas, que sea `readonly`. Si no, lo exacto no cabe y vuelve a ensanchar.
+
+Solo funciona con lo que se escribe **en la propia llamada**. Si mandas una variable, ya se ensanchó antes.
+
+### `NoInfer<T>`: comprueba, pero no opines
+
+Desde la 5.4, `NoInfer` envuelve un parámetro para que **no participe** al deducir. Se resuelve `T` con los demás, y ese se compara con el resultado.
+
+Es para funciones donde un argumento es la lista buena y otro tiene que salir de ella: valor inicial, opción por defecto, clave de un mapa.
+
+### ¿Los usarás?
+
+En una aplicación, poco. En una función que usa todo tu equipo, son la diferencia entre avisar y callar.
+
+## El código
+
+Toca `ayuda`: no es `string`, es `"/ayuda"`. Cambia `'agua'` por `'te'`.
+
+<Editor archivo="menu.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="¿Qué tipo tiene `r`?" opciones={['`string[]`', "`readonly ['a', 'b']`"]} correcta={0} codigo={`const exacta = <const T,>(x: T) => x;\n\nconst letras = ['a', 'b'];\nconst r = exacta(letras);`}>
+  <p><code>letras</code> ya era <code>string[]</code> antes de llegar. <code>const T</code> no puede recuperar lo que se olvidó.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2345]} codigo={`function elegir<T extends string>(opciones: readonly T[], una: NoInfer<T>) {\n  return una;\n}\n\nlet mia = 'agua';\nelegir(['cafe', 'agua'], mia);`}>
+  <p><code>mia</code> vale <code>'agua'</code>, pero es <code>let</code>: su tipo es <code>string</code>. <code>NoInfer</code> no tiene la culpa. Declárala con <code>const</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Sí. `const T` para que no olvide, y `NoInfer<T>` para que no invente:
+
+```ts
+function crear<const T extends string>(opciones: readonly T[], inicial: NoInfer<T>) {
+  return { opciones, inicial };
+}
+
+crear(['cafe', 'agua'], 'agua');
+```
+
+<Resumen>
+
+## En resumen
+
+- `const T` conserva los valores exactos.
+- Solo con lo escrito en la llamada.
+- `NoInfer<T>` comprueba sin participar.
+- Úsalos en funciones que llama mucha gente.
+
+<Esquema slot="dibujo" pares={[['`const T`', 'No olvida'], ['`NoInfer<T>`', 'No inventa']]} />
+
+</Resumen>

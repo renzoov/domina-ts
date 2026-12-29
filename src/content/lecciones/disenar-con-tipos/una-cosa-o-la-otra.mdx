@@ -1,0 +1,149 @@
+---
+minutos: 8
+cabecera: 'Una cosa o la otra: «o exclusivo»'
+pregunta: 'Pides un correo **o** un teléfono, y te mandan los dos. ¿Por qué compila?'
+resumen: Por qué una unión admite las dos opciones a la vez y cómo exigir solo una con never o con una etiqueta.
+ejercicios:
+  - id: ambos
+    tipo: opciones
+    enunciado: '¿Qué significa el `?: never` de `{ correo: string; telefono?: never }`?'
+    opciones: ['Que `telefono` da igual', 'Que `telefono` no puede llevar un valor', 'Que `telefono` es obligatorio']
+    correcta: 1
+    bien: 'Puede faltar, y si está, no hay valor que le sirva.'
+    mal: '¿Qué valores caben en `never`?'
+  - id: compila
+    tipo: compila
+    enunciado: 'Un botón lleva `alPulsar` **o** `enlace`, nunca los dos.'
+    inicio: |-
+      type Boton = { texto: string } & ({ alPulsar: () => void } | { enlace: string });
+
+      const a: Boton = { texto: 'Guardar', alPulsar: () => {} };
+      const b: Boton = { texto: 'Ayuda', enlace: '/ayuda' };
+
+      // @ts-expect-error: los dos a la vez no
+      const c: Boton = { texto: 'Raro', enlace: '/', alPulsar: () => {} };
+    solucion: |-
+      type Boton = { texto: string } & (
+        | { alPulsar: () => void; enlace?: never }
+        | { enlace: string; alPulsar?: never }
+      );
+
+      const a: Boton = { texto: 'Guardar', alPulsar: () => {} };
+      const b: Boton = { texto: 'Ayuda', enlace: '/ayuda' };
+
+      // @ts-expect-error: los dos a la vez no
+      const c: Boton = { texto: 'Raro', enlace: '/', alPulsar: () => {} };
+    prueba: 'console.log(a.texto, b.enlace);'
+    salida: 'Guardar /ayuda'
+    pistas:
+      - 'Cada opción tiene que prohibir lo de la otra.'
+      - 'En la primera, `enlace?: never`. En la segunda, `alPulsar?: never`.'
+    bien: 'Y de paso, `a.enlace` se puede leer sin comprobar la variante.'
+    mal: 'Falta prohibir en los dos lados.'
+  - id: tipos
+    tipo: tipos
+    enunciado: 'Escribe `Prohibe<T>`: las claves de `T`, opcionales y sin valor posible.'
+    inicio: 'type Prohibe<T> = T;'
+    solucion: 'type Prohibe<T> = { [K in keyof T]?: never };'
+    pruebas:
+      - { si: 'Prohibe<{ a: string; b: number }>', da: '{ a?: never; b?: never }' }
+      - { si: '{ a: 1 } extends Prohibe<{ a: number }> ? 1 : 2', da: '2' }
+    pistas:
+      - 'Un tipo mapeado, como en la sección 12.'
+      - '`?: never` en cada clave.'
+    bien: 'Es la pieza con la que se construye un `Xor`.'
+    mal: 'Recorre las claves y pon `never` en todas.'
+---
+
+export const EDITOR = `type Contacto = { nombre: string } & (
+  | { correo: string; telefono?: never }
+  | { telefono: string; correo?: never }
+);
+
+function avisar(c: Contacto): string {
+  if (c.correo !== undefined) return 'Correo a ' + c.correo;
+  return 'Llamada al ' + c.telefono;
+}
+
+console.log(avisar({ nombre: 'Ana', correo: 'ana@correo.es' }));
+console.log(avisar({ nombre: 'Luis', telefono: '600 123' }));`;
+
+## Míralo
+
+<Prueba titulo="¿Correo o teléfono?" opciones={[
+  { v: 'Unión sola', codigo: "type Contacto = { correo: string } | { telefono: string };\n\nconst c: Contacto = { correo: 'ana@correo.es', telefono: '600' };", dice: 'Los dos a la vez, y compila. `|` significa «al menos una de estas».' },
+  { v: 'Con never', codigo: "type Contacto =\n  | { correo: string; telefono?: never }\n  | { telefono: string; correo?: never };\n\nconst c: Contacto = { correo: 'ana@correo.es', telefono: '600' };", espera: [2322], dice: 'Ahora cada opción prohíbe lo de la otra.' },
+  { v: 'Con etiqueta', codigo: "type Contacto =\n  | { via: 'correo'; correo: string }\n  | { via: 'telefono'; telefono: string };\n\nconst c: Contacto = { via: 'correo', correo: 'ana@correo.es', telefono: '600' };", espera: [2353], dice: 'Con una etiqueta no hace falta `never`: el compilador sabe con cuál comparar.' },
+]} />
+
+## Pruébalo
+
+<Conjuntos titulo="Por qué se cuelan los dos" a="Correo" b="Telefono" soloA={['solo correo']} ambos={['los dos']} soloB={['solo teléfono']} dice={[
+  'Todo objeto con `correo`. **También los que traen además un teléfono.**',
+  'Todo objeto con `telefono`. También los que traen además un correo.',
+  'La unión abarca los dos círculos enteros, **con el centro incluido**. Por eso compila con los dos datos.',
+  'El centro es lo que quieres prohibir. Con `?: never` a cada lado, desaparece, y los círculos ya no se tocan.',
+]} />
+
+## La idea
+
+`A | B` no es «una de las dos y solo una». Es «cabe en `A`, o en `B`, **o en ambas**». Un objeto con todo cabe en las dos.
+
+El aviso de propiedades de más tampoco salta: `telefono` existe en **alguna** de las opciones, y con eso se conforma si no hay etiqueta.
+
+### Tres soluciones, por orden de preferencia
+
+1. **Una etiqueta.** Si el tipo es tuyo, es lo mejor: se lee bien, y también ayuda al ejecutar.
+2. **`?: never`.** Cuando no puedes poner etiqueta: propiedades de un componente, opciones de una función.
+3. **Dos funciones.** `buscarPorId(id)` y `buscarPorCorreo(correo)`. A veces la elección sobra.
+
+### El tipo `Xor`
+
+Con lo de la sección 12 se puede escribir una vez para siempre:
+
+```ts
+type Xor<A, B> =
+  | (A & { [K in Exclude<keyof B, keyof A>]?: never })
+  | (B & { [K in Exclude<keyof A, keyof B>]?: never });
+
+type Contacto = Xor<{ correo: string }, { telefono: string }>;
+```
+
+Con dos opciones de una propiedad, escribirlo a mano se entiende mejor. Si lo repites en cinco sitios, adelante.
+
+## El código
+
+Mira que `c.correo` se puede leer sin preguntar antes: gracias a `?: never`, existe en las dos opciones.
+
+<Editor archivo="contacto.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2339, 2339]} codigo={`type Contacto = { correo: string } | { telefono: string };\n\nfunction avisar(c: Contacto) {\n  if (c.correo) return c.correo;\n}`}>
+  <p>Sin <code>never</code> ni etiqueta, <code>correo</code> no existe en la segunda opción, y no se puede ni mirar. Se queja las dos veces que lo lees.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Porque los dos juntos también caben en la unión. Prohíbelo:
+
+```ts
+type Contacto =
+  | { correo: string; telefono?: never }
+  | { telefono: string; correo?: never };
+
+const ana: Contacto = { correo: 'ana@correo.es' };
+```
+
+<Resumen>
+
+## En resumen
+
+- `A | B` admite también las dos a la vez.
+- Una etiqueta es la mejor solución.
+- `?: never` prohíbe una propiedad.
+- `Xor` lo automatiza, si se repite.
+
+<Esquema slot="dibujo" pares={[['`A | B`', 'Una, otra o las dos'], ['`?: never`', 'Solo una'], ['Etiqueta', 'Solo una, y se sabe cuál']]} />
+
+</Resumen>

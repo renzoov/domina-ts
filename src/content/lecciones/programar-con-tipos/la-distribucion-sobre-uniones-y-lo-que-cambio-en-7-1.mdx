@@ -1,0 +1,146 @@
+---
+minutos: 11
+version: '7.1'
+cabecera: 'La distribución sobre uniones'
+pregunta: 'Le das `string | number` a un tipo condicional y te devuelve dos respuestas. ¿Por qué?'
+resumen: Cómo reparte un tipo condicional las uniones, cómo evitarlo y qué comprueba TypeScript 7.1 que antes dejaba pasar.
+ejercicios:
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Uno reparte y el otro no.'
+    codigo: |-
+      type Reparte<T> = T extends unknown ? T[] : never;
+      type Junta<T> = [T] extends [unknown] ? T[] : never;
+
+      declare const a: Reparte<string | number>;
+      declare const b: Junta<string | number>;
+      const x = a, y = b;
+    preguntas:
+      - { nombre: x, vez: 1, opciones: ['string[] | number[]', '(string | number)[]', 'never'] }
+      - { nombre: y, vez: 1, opciones: ['string[] | number[]', '(string | number)[]', 'never'] }
+    bien: 'Los corchetes impiden el reparto.'
+    mal: 'En uno se pregunta por cada tipo; en el otro, por todos juntos.'
+  - id: nunca
+    tipo: opciones
+    enunciado: '`type EsNunca<T> = T extends never ? ''sí'' : ''no''`. ¿Qué da `EsNunca<never>`?'
+    opciones: ['`''sí''`', '`''no''`', '`never`']
+    correcta: 2
+    bien: '`never` es una unión vacía: no hay a quién preguntar.'
+    mal: '¿Cuántas veces se hace la pregunta si la unión no tiene opciones?'
+  - id: omite
+    tipo: tipos
+    enunciado: '`Omit` aplasta las uniones. Escribe `OmitCada<T, K>`, que lo haga en cada opción por separado.'
+    inicio: 'type OmitCada<T, K extends PropertyKey> = Omit<T, K>;'
+    solucion: 'type OmitCada<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;'
+    pruebas:
+      - { si: "OmitCada<{ t: 'a'; id: 1; x: 1 } | { t: 'b'; id: 1; y: 2 }, 'id'> extends infer R ? R extends { t: 'a' } ? keyof R : never : never", da: "'t' | 'x'" }
+      - { si: "OmitCada<{ t: 'a'; id: 1; x: 1 } | { t: 'b'; id: 1; y: 2 }, 'id'>['t']", da: "'a' | 'b'" }
+    pistas:
+      - 'Hace falta una pregunta que siempre diga que sí, solo para repartir.'
+      - '`T extends unknown ? … : never`'
+    bien: '`T extends unknown` parece no hacer nada, y lo hace todo.'
+    mal: 'Envuelve `Omit<T, K>` en un condicional sobre `T`.'
+---
+
+export const EDITOR = `type Evento =
+  | { tipo: 'clic'; id: number; x: number }
+  | { tipo: 'tecla'; id: number; codigo: string };
+
+type OmitCada<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+type Nuevo = OmitCada<Evento, 'id'>;
+
+let siguiente = 1;
+function crear(evento: Nuevo): Evento {
+  return { id: siguiente++, ...evento };
+}
+
+const a = crear({ tipo: 'clic', x: 10 });
+const b = crear({ tipo: 'tecla', codigo: 'Enter' });
+console.log(a, b);`;
+
+## Míralo
+
+`Omit` sobre una unión pierde lo que no es común:
+
+<Codigo espera={[2353]} codigo={`type Evento =\n  | { tipo: 'clic'; id: number; x: number }\n  | { tipo: 'tecla'; id: number; codigo: string };\n\nconst nuevo: Omit<Evento, 'id'> = { tipo: 'clic', x: 10 };`}>
+  <p>«<code>x</code> no existe». <code>Omit</code> miró la unión <strong>de una vez</strong>, y lo único común, quitando <code>id</code>, es <code>tipo</code>. Hace falta preguntar opción por opción.</p>
+</Codigo>
+
+## Pruébalo
+
+<Tubo titulo="Repartir o no repartir" tipos antes={"type Lista<T> = T extends unknown ? T[] : never;\ntype Junta<T> = [T] extends [unknown] ? T[] : never;"} codigo={'type Nada = never'} rotulo="Lista<T>" llamadas={[
+  { v: 'Lista<string>', entra: 'string', hueco: 'string', dice: 'Un solo tipo: una sola pregunta.' },
+  { v: 'Lista<string | number>', entra: 'string | number', hueco: 'string | number', dice: 'La pregunta se hace dos veces, y las respuestas se unen: una lista de textos **o** una de números.' },
+  { v: 'Lista<never>', entra: 'never', hueco: 'never', dice: 'Una unión sin opciones: cero preguntas, cero respuestas.' },
+  { v: 'Junta<string | number>', entra: 'string | number', hueco: 'string | number', dice: 'Con corchetes, la unión pasa entera: una lista donde se mezclan.' },
+]} />
+
+## La idea
+
+Cuando en `T extends …` la `T` es un hueco **suelto** y le das una unión, la pregunta se reparte: se hace a cada opción por separado, y los resultados se vuelven a unir. Se llama **distribución**.
+
+```ts
+type SinNulo<T> = T extends null ? never : T;
+
+type A = SinNulo<string | null>;
+// (string extends null ? never : string) | (null extends null ? never : null)
+// string | never
+// string
+```
+
+Gracias a eso funcionan `Exclude`, `Extract` y `NonNullable`.
+
+### Cuándo no se reparte
+
+Si `T` no está sola: `[T] extends [string]`, `T[] extends …`, `keyof T extends …`. El truco de los corchetes es la forma normal de evitarlo.
+
+### Dos sorpresas
+
+- **`boolean` es una unión**, `true | false`. También se reparte: `Lista<boolean>` es `false[] | true[]`.
+- **`never` da `never`**, siempre. Para preguntar por él, corchetes: `[T] extends [never]`.
+
+### Lo que cambió en 7.1
+
+Dentro de la rama, `T` ya no es la unión entera: es **una** de sus opciones. Hasta la 7.0, el compilador lo olvidaba al comprobar otros huecos atados a `T`:
+
+<Codigo espera={[2344]} codigo={"type Frase<A extends number, B extends A> = `${B} cabe en ${A}`;\n\ntype Prueba<A extends number, B extends A> =\n  A extends B ? never : Frase<A, B>;"}>
+  <p>«<code>B</code> solo cabe en la <code>A</code> sin repartir, y aquí <code>A</code> ya está repartida». Con <code>Prueba&lt;0 | 1, 0&gt;</code>, en una vuelta <code>A</code> es <code>1</code> y <code>B</code> sigue siendo <code>0</code>: no cabe. Antes compilaba y daba un resultado falso.</p>
+</Codigo>
+
+Es raro que te toque. Si te pasa al actualizar, normalmente basta con pedirle menos al segundo hueco: `B extends number`.
+
+## El código
+
+Cambia `OmitCada` por `Omit` y mira qué ocurre con las dos llamadas.
+
+<Editor archivo="eventos.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="¿Qué tipo es `R`?" opciones={["`'sí' | 'no'`", "`'no'`", "`'sí'`"]} correcta={1} codigo={`type TodoTexto<T> = [T] extends [string] ? 'sí' : 'no';\n\ntype R = TodoTexto<string | number>;`}>
+  <p>Con corchetes hay una sola pregunta: ¿cabe <code>string | number</code>, entero, en <code>string</code>? No. Sin ellos, saldrían las dos respuestas.</p>
+</Predice>
+
+## Ahora lo entiendes
+
+Porque se hacen dos preguntas. Y aprovechándolo, `Omit` funciona con uniones:
+
+```ts
+type OmitCada<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+
+type Evento = { tipo: 'clic'; id: number; x: number } | { tipo: 'tecla'; id: number; codigo: string };
+const nuevo: OmitCada<Evento, 'id'> = { tipo: 'clic', x: 10 };
+```
+
+<Resumen>
+
+## En resumen
+
+- Una unión se reparte: una pregunta por opción.
+- `[T] extends [U]` lo evita.
+- `T extends unknown` sirve solo para repartir.
+- Con `never` no hay preguntas: sale `never`.
+
+<Esquema slot="dibujo" dos={[['`T extends …`', '`string[] | number[]`'], ['`[T] extends […]`', '`(string | number)[]`']]} />
+
+</Resumen>

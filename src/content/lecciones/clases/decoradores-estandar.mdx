@@ -1,0 +1,183 @@
+---
+minutos: 11
+version: '5.0'
+cabecera: 'Decoradores estándar'
+pregunta: 'Quieres apuntar cada llamada a diez métodos. ¿Copias la misma línea diez veces?'
+resumen: Qué es un decorador, cómo se escribe uno con la sintaxis estándar de TypeScript 5 y qué recibe.
+ejercicios:
+  - id: cuando
+    tipo: opciones
+    enunciado: '¿Cuándo se ejecuta la función decoradora?'
+    opciones: ['Cada vez que se llama al método', 'Una vez, al crear la clase', 'Al hacer `new`']
+    correcta: 1
+    bien: 'Se ejecuta una vez y devuelve la función que se usará después.'
+    mal: 'Lo que se ejecuta en cada llamada es lo que **devuelve** el decorador.'
+  - id: detective
+    tipo: detective
+    enunciado: 'El método ha dejado de devolver su resultado. ¿Qué línea se lo come?'
+    codigo: |-
+      function avisa<T, A extends unknown[], R>(metodo: (this: T, ...a: A) => R, _: ClassMethodDecoratorContext) {
+        return function (this: T, ...a: A) {
+          metodo.call(this, ...a);
+        } as typeof metodo;
+      }
+      class Suma { @avisa dos(n: number) { return n + 2; } }
+      console.log(new Suma().dos(5));
+    linea: 3
+    salida: undefined
+    bien: 'Faltaba un `return`. Y el `as` de la línea siguiente tapó el aviso.'
+    mal: 'El decorador llama al método, ¿y qué hace con lo que le da?'
+  - id: compila
+    tipo: compila
+    enunciado: 'Completa `doble`: un decorador que multiplica por dos lo que devuelve el método.'
+    inicio: |-
+      function doble<T, A extends unknown[]>(
+        metodo: (this: T, ...datos: A) => number,
+        contexto: ClassMethodDecoratorContext,
+      ) {
+        return function (this: T, ...datos: A): number {
+          return 0;
+        };
+      }
+
+      class Tienda {
+        @doble
+        puntos(euros: number) { return euros; }
+      }
+    solucion: |-
+      function doble<T, A extends unknown[]>(
+        metodo: (this: T, ...datos: A) => number,
+        contexto: ClassMethodDecoratorContext,
+      ) {
+        return function (this: T, ...datos: A): number {
+          return metodo.call(this, ...datos) * 2;
+        };
+      }
+
+      class Tienda {
+        @doble
+        puntos(euros: number) { return euros; }
+      }
+    prueba: 'console.log(new Tienda().puntos(15));'
+    salida: '30'
+    pistas:
+      - 'Hay que llamar al método original.'
+      - 'Con su `this` y sus datos: `metodo.call(this, ...datos)`.'
+    bien: 'El método no sabe que lo han doblado.'
+    mal: 'Usa `metodo.call(…)` y multiplica.'
+---
+
+export const DECO = `function registrar<T, A extends unknown[], R>(
+  metodo: (this: T, ...datos: A) => R,
+  contexto: ClassMethodDecoratorContext,
+) {
+  return function (this: T, ...datos: A): R {
+    console.log('→ ' + String(contexto.name) + '(' + datos.join(', ') + ')');
+    return metodo.call(this, ...datos);
+  };
+}
+`;
+export const EDITOR = `${DECO}
+class Calculadora {
+  @registrar
+  sumar(a: number, b: number) { return a + b; }
+
+  @registrar
+  mitad(n: number) { return n / 2; }
+}
+
+const calc = new Calculadora();
+console.log(calc.sumar(2, 3));
+console.log(calc.mitad(10));`;
+
+## Míralo
+
+Una línea con `@`, y el método avisa cada vez que lo llaman:
+
+<Prueba titulo="Con y sin" corre opciones={[
+  { v: 'Sin decorador', codigo: "class Calculadora {\n  sumar(a: number, b: number) { return a + b; }\n}\n\nconsole.log(new Calculadora().sumar(2, 3));", dice: 'El método hace lo suyo.' },
+  { v: 'Con @registrar', codigo: DECO + "\nclass Calculadora {\n  @registrar\n  sumar(a: number, b: number) { return a + b; }\n}\n\nconsole.log(new Calculadora().sumar(2, 3));", dice: 'El método no ha cambiado, y ahora escribe antes de sumar.' },
+]} />
+
+## Pruébalo
+
+<Recorre titulo="Dentro de un decorador" codigo={EDITOR} pasos={[
+  { l: 2, dice: 'Recibe **el método original**.' },
+  { l: 3, dice: 'Y un **contexto**: cómo se llama, si es estático, si es privado…' },
+  { l: 5, dice: 'Devuelve otra función. Es la que se quedará en la clase.' },
+  { l: 7, dice: 'Llama al original con su `this` y sus datos, y devuelve lo que devuelva.' },
+  { l: 12, dice: '`@registrar` encima del método: «pásalo por esa función».' },
+]} />
+
+## La idea
+
+Un **decorador** es una función que recibe una pieza de una clase y puede devolver otra en su lugar. Se escribe con `@` delante de la pieza.
+
+`@registrar sumar() {…}` es, más o menos, `sumar = registrar(sumar, contexto)`.
+
+### Qué se puede decorar
+
+| Pieza | Recibe | Tipo del contexto |
+|---|---|---|
+| Método | El método | `ClassMethodDecoratorContext` |
+| Propiedad | `undefined` | `ClassFieldDecoratorContext` |
+| `get` / `set` | El accesor | `ClassGetterDecoratorContext` |
+| La clase | La clase | `ClassDecoratorContext` |
+
+Los **parámetros no** se pueden decorar en el estándar. En el sistema antiguo, sí.
+
+### Decoradores con datos
+
+`@limite(3)` es una función que **devuelve** un decorador. Primero se llama con el 3, y lo que sale se aplica al método.
+
+### Un poco de historia
+
+TypeScript tuvo unos decoradores propios en 2015, con `experimentalDecorators`. Después JavaScript diseñó los suyos, distintos. Desde la 5.0, TypeScript usa los del estándar si no enciendes esa opción. **No son compatibles entre sí.**
+
+Todavía no todos los navegadores los entienden. `tsc` los traduce si tu `target` es `ES2022` o anterior.
+
+### ¿Cuándo?
+
+Cuando la misma envoltura se repite en muchos métodos: registrar, medir, comprobar permisos. Para uno solo, una llamada normal es más clara.
+
+## El código
+
+Los tipos `T`, `A` y `R` son genéricos: el decorador sirve para cualquier método sin perder sus tipos. La sección 10 los explica.
+
+<Editor archivo="registrar.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[1241, 1270]} codigo={`function soloTextos(metodo: () => string, contexto: ClassMethodDecoratorContext) {\n  return metodo;\n}\n\nclass Reloj {\n  @soloTextos\n  hora() { return 10; }\n}`}>
+  <p>El decorador pide un método que devuelva texto, y <code>hora</code> devuelve un número. Los decoradores estándar <strong>se comprueban</strong> como cualquier función.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+No copias la línea: la escribes una vez, en el decorador, y marcas los métodos.
+
+```ts
+function una<T, A extends unknown[], R>(metodo: (this: T, ...datos: A) => R, contexto: ClassMethodDecoratorContext) {
+  return function (this: T, ...datos: A): R {
+    console.log(String(contexto.name));
+    return metodo.call(this, ...datos);
+  };
+}
+
+class Tienda {
+  @una abrir() { return 'Abierta'; }
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- Un decorador recibe una pieza y devuelve otra.
+- Se ejecuta una vez, al crear la clase.
+- El contexto dice qué pieza es.
+- Los estándar y los antiguos no son compatibles.
+
+<Esquema slot="dibujo" camino={['`sumar`', '`@registrar`', '`sumar` que avisa']} />
+
+</Resumen>

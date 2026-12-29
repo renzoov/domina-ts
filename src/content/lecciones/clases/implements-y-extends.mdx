@@ -1,0 +1,168 @@
+---
+minutos: 9
+cabecera: '`implements` y `extends`'
+pregunta: 'Una clase puede cumplir un contrato o heredar de otra. ¿En qué se nota?'
+resumen: Qué comprueba implements, qué hereda extends y por qué implements no da tipos a tus parámetros.
+ejercicios:
+  - id: borra
+    tipo: opciones
+    enunciado: '¿Cuál de los dos queda en el JavaScript?'
+    opciones: ['`implements`', '`extends`', 'Los dos']
+    correcta: 1
+    bien: '`implements` solo es una comprobación.'
+    mal: 'Uno habla con una interfaz, y las interfaces se borran.'
+  - id: puede
+    tipo: opciones
+    enunciado: '¿Cuántas interfaces puede cumplir una clase, y de cuántas clases puede heredar?'
+    opciones: ['Una y una', 'Varias y una', 'Varias y varias']
+    correcta: 1
+    bien: '`class A extends B implements C, D`.'
+    mal: 'JavaScript solo permite un padre.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Escribe `Lista`, una clase que cumpla `Almacen` guardando los textos en un array.'
+    inicio: |-
+      interface Almacen {
+        guardar(texto: string): void;
+        todos(): string[];
+      }
+
+      class Lista implements Almacen {
+      }
+    solucion: |-
+      interface Almacen {
+        guardar(texto: string): void;
+        todos(): string[];
+      }
+
+      class Lista implements Almacen {
+        #textos: string[] = [];
+        guardar(texto: string) { this.#textos.push(texto); }
+        todos() { return [...this.#textos]; }
+      }
+    prueba: |-
+      const a: Almacen = new Lista();
+      a.guardar('uno'); a.guardar('dos');
+      console.log(a.todos().join(' '));
+    salida: 'uno dos'
+    pistas:
+      - 'Hacen falta los dos métodos que nombra el error.'
+      - 'Los parámetros hay que anotarlos: `implements` no los rellena.'
+      - 'Guarda los textos en una propiedad: `#textos: string[] = []`.'
+    bien: 'Quien pida un `Almacen` no necesita saber cómo está hecho.'
+    mal: 'Repasa qué pide la interfaz.'
+---
+
+export const FALTA = `interface Reproductor {
+  titulo: string;
+  sonar(): string;
+}
+
+class Cancion implements Reproductor {
+  titulo = 'Volver';
+}`;
+export const EDITOR = `interface Reproductor {
+  titulo: string;
+  sonar(): string;
+}
+
+class Audio implements Reproductor {
+  titulo: string;
+  constructor(titulo: string) { this.titulo = titulo; }
+  sonar() { return '♪ ' + this.titulo; }
+}
+
+class Directo extends Audio {
+  ciudad: string;
+  constructor(titulo: string, ciudad: string) {
+    super(titulo);
+    this.ciudad = ciudad;
+  }
+  sonar() { return super.sonar() + ' en ' + this.ciudad; }
+}
+
+const lista: Reproductor[] = [new Audio('Volver'), new Directo('Volver', 'Lima')];
+for (const pieza of lista) console.log(pieza.sonar());`;
+
+## Míralo
+
+<Codigo espera={[2420]} codigo={FALTA}>
+  <p>«<code>Cancion</code> no cumple <code>Reproductor</code>: le falta <code>sonar</code>». El aviso sale en la clase, no en el sitio donde la uses.</p>
+</Codigo>
+
+## Pruébalo
+
+<Lado titulo="Uno se borra y el otro no" codigo={"interface Volador { volar(): string }\n\nclass Animal {\n  respira = true;\n}\n\nclass Ave extends Animal implements Volador {\n  volar() { return 'Allá va'; }\n}"} />
+
+## La idea
+
+| | `implements` | `extends` |
+|---|---|---|
+| Se escribe con | Una interfaz o un tipo de objeto | Otra clase |
+| ¿Qué te da? | Nada: solo comprueba | Las propiedades y métodos del padre |
+| ¿Al ejecutar? | Se borra | Sigue ahí |
+| ¿Cuántas? | Las que quieras | Una |
+
+### `implements` es una pregunta
+
+«¿Esta clase cumple con esto?». Si falta algo, te enteras ahí mismo. No añade nada a la clase ni cambia sus tipos.
+
+De hecho, no es obligatorio. Como manda la forma, una clase con `titulo` y `sonar` ya vale como `Reproductor`. Escribirlo sirve para que el error salga **donde está la causa**.
+
+### No rellena los parámetros
+
+Esto sorprende a casi todos. Aunque la interfaz diga que `x` es un `string`, en la clase hay que repetirlo:
+
+<Codigo espera={[7006]} codigo={`interface Lector { leer(x: string): string }\n\nclass Voz implements Lector {\n  leer(x) { return x; }\n}`} />
+
+### `super`
+
+En un constructor hijo, `super(…)` va **antes** de usar `this`. Primero se monta el padre.
+
+### ¿Heredar o componer?
+
+`extends` ata las dos clases: si cambia el padre, cambian los hijos. A menudo es más sencillo que una clase **tenga** otra dentro, o usar funciones. Hereda solo si de verdad «es un».
+
+## El código
+
+Quita `sonar` de `Directo`: sigue compilando, porque lo hereda. Quítalo de `Audio` y verás dos avisos.
+
+<Editor archivo="musica.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="`Perro` no dice `implements`. ¿Compila?" opciones={['Sí', 'No']} correcta={0} codigo={`interface ConNombre { nombre: string }\n\nclass Perro { nombre = 'Toby'; }\n\nconst alguien: ConNombre = new Perro();`}>
+  <p>Tiene un <code>nombre</code>, y con eso basta. <code>implements</code> no da permiso: solo avisa antes.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2416]} codigo={`class Figura {\n  area(): number { return 0; }\n}\n\nclass Cuadro extends Figura {\n  area() { return '9 m²'; }\n}`}>
+  <p>Un <code>Cuadro</code> tiene que valer donde se pida una <code>Figura</code>, y quien pida el área espera un número. Un hijo puede ser más preciso que su padre, no distinto.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+`implements` dice «prometo tener esto». `extends` dice «dame lo del padre».
+
+```ts
+interface Reproductor { titulo: string; sonar(): string }
+
+class Cancion implements Reproductor {
+  titulo = 'Volver';
+  sonar() { return '♪ ' + this.titulo; }
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- `implements` comprueba y se borra.
+- `extends` hereda y se queda.
+- Los parámetros se anotan aunque haya interfaz.
+- Un hijo tiene que valer como su padre.
+
+<Esquema slot="dibujo" dos={[['`implements`', 'Cumplir', 'Varias'], ['`extends`', 'Heredar', 'Una']]} />
+
+</Resumen>

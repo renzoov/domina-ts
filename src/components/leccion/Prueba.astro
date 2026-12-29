@@ -8,7 +8,7 @@ interface Props { titulo: string; opciones: Opcion[]; /** Variable cuyo tipo se 
 const { titulo, opciones, mira, corre: conSalida } = Astro.props;
 const casos = await Promise.all(opciones.map(async (o) => {
   const r = await revisa(o.codigo, { espera: o.espera, opciones: o.opciones, donde: `Prueba «${o.v}»` });
-  return { ...o, r, tipo: mira && tipoDe(r, mira).tipo, sale: conSalida ? await corre(r.js) : [] };
+  return { ...o, r, tipo: mira && tipoDe(r, mira).tipo, sale: conSalida ? await corre(r.correr) : [] };
 }));
 ---
 <div class="panel pb" data-prueba>

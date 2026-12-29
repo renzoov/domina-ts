@@ -1,0 +1,155 @@
+---
+minutos: 9
+cabecera: 'Aserciones `as` y `!`: prometer sin pruebas'
+pregunta: '`dato as Usuario` hace desaparecer el error. ¿Qué ha cambiado en el dato?'
+resumen: Qué hacen as y el signo de exclamación, por qué no convierten nada, cuándo tienen sentido y qué usar antes.
+ejercicios:
+  - id: detective
+    tipo: detective
+    enunciado: 'El precio sale mal. ¿Dónde está la promesa falsa?'
+    codigo: |-
+      const formulario: unknown = { precio: '20' };
+      const compra = formulario as { precio: number };
+      const total = compra.precio + 5;
+      console.log(total);
+    linea: 2
+    salida: '205'
+    bien: '`as` no convirtió el texto en número. Solo calló al compilador.'
+    mal: 'La suma hace lo que puede con lo que le dan.'
+  - id: posible
+    tipo: opciones
+    enunciado: '¿Cuál da error?'
+    opciones: ['`''hola'' as unknown`', '`''hola'' as ''adios''`', '`''hola'' as number`']
+    correcta: 2
+    bien: 'Los tipos tienen que parecerse. Un texto y un número no se cruzan en nada.'
+    mal: 'Ese lo permite, aunque pueda ser mentira.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Quita el `!` y el `as`: haz que sin foto devuelva `/nadie.png`.'
+    inicio: |-
+      interface Perfil { foto?: string | null }
+
+      function url(perfil: Perfil) {
+        return (perfil.foto as string)!.toLowerCase();
+      }
+    solucion: |-
+      interface Perfil { foto?: string | null }
+
+      function url(perfil: Perfil) {
+        return (perfil.foto ?? '/nadie.png').toLowerCase();
+      }
+    prueba: "console.log(url({ foto: '/ANA.png' }), url({ foto: null }), url({}));"
+    salida: '/ana.png /nadie.png /nadie.png'
+    veto: '\bas\b|\)!'
+    pistas:
+      - 'Ahora compila, pero se rompe con `null`.'
+      - 'Un repuesto: `??`.'
+    bien: 'Un valor de repuesto en lugar de una promesa.'
+    mal: '¿Qué pasa cuando no hay foto?'
+---
+
+export const A1 = `interface Usuario { nombre: string }
+
+const dato: unknown = JSON.parse('{"nick":"ana"}');
+const usuario = dato as Usuario;
+
+console.log(usuario.nombre.toUpperCase());`;
+export const A2 = `interface Usuario { nombre: string }
+
+const dato: unknown = JSON.parse('{"nick":"ana"}');
+const esUsuario = (x: unknown): x is Usuario =>
+  typeof x === 'object' && x !== null && 'nombre' in x && typeof x.nombre === 'string';
+
+console.log(esUsuario(dato) ? dato.nombre.toUpperCase() : 'No es un usuario');`;
+export const EDITOR = `const colores = new Map([['rojo', '#f00'], ['azul', '#00f']]);
+
+const conPromesa = colores.get('rojo')!;
+const conRepuesto = colores.get('verde') ?? '#000';
+
+const claves = Object.keys({ a: 1, b: 2 }) as ('a' | 'b')[];
+
+console.log(conPromesa, conRepuesto, claves);`;
+
+## Míralo
+
+<Prueba titulo="Un dato de fuera" corre opciones={[
+  { v: 'Con as', codigo: A1, dice: 'Sin errores. El dato no tiene `nombre`, y se rompe.' },
+  { v: 'Comprobando', codigo: A2, dice: 'Más largo, y no se rompe.' },
+]} />
+
+## Pruébalo
+
+Mira qué queda de `as` y `!` al compilar:
+
+<Lado titulo="Nada" codigo={`const entrada: unknown = '20';\nconst numero = entrada as number;\n\nconst lista = [1, 2, 3];\nconst dos = lista.find((n) => n === 2)!;`} />
+
+No hay ninguna conversión. `numero` sigue siendo el texto `'20'`.
+
+## La idea
+
+`x as T` dice: **«sé más que tú; trátalo como `T`»**. El compilador deja de discutir. No comprueba ni convierte nada.
+
+`x!` es la versión corta para quitar `null` y `undefined`: «está, seguro».
+
+En C# o Java, un *cast* se comprueba al ejecutar, y falla si no es verdad. Aquí no hay nada que falle: el error saldrá más tarde, en otro sitio.
+
+### Cuándo tienen sentido
+
+- **Sabes algo que los tipos no pueden saber**: `document.querySelector('#nombre') as HTMLInputElement`, si ese elemento lo escribiste tú.
+- **Lo acabas de comprobar** de una forma que el compilador no sigue.
+- **En una prueba**, para montar un objeto a medias.
+
+### Qué probar antes
+
+1. Preguntar: `typeof`, `in`, `instanceof`.
+2. Un repuesto: `??`, `?.`.
+3. Una guarda, si se repite.
+4. `satisfies`, si solo querías comprobar un objeto. Es la próxima lección.
+
+### El freno
+
+`as` no te deja pasar entre tipos que no se parecen en nada, como `string` y `number`. La gente lo rodea con dos: `x as unknown as number`. Si te ves escribiendo eso, para: casi seguro hay un tipo mal puesto antes.
+
+### `as const` es otra cosa
+
+Comparte la palabra, pero no promete nada: pide el tipo más exacto. Úsalo sin miedo.
+
+## El código
+
+`conPromesa` acierta porque `'rojo'` está. Cámbialo por `'verde'`: compila igual, y vale `undefined`.
+
+<Editor archivo="colores.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="¿Compila?" opciones={['Sí', 'No: faltan propiedades']} correcta={0} codigo={`interface Usuario { nombre: string; edad: number }\n\nconst vacio = {} as Usuario;`}>
+  <p>Compila, y <code>vacio.nombre</code> es <code>undefined</code> con tipo <code>string</code>. Con <code>const vacio: Usuario = {'{}'}</code> te habría avisado. La anotación comprueba; <code>as</code>, no.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2352]} codigo={`const precio = '20' as number;`}>
+  <p>«Puede ser un error: ninguno de los dos tipos se parece bastante al otro». Quieres <strong>convertir</strong>, no prometer: <code>Number('20')</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+En el dato no ha cambiado nada. Ha cambiado lo que el compilador cree de él. Si te equivocas, nadie lo sabrá hasta que se rompa.
+
+```ts
+const texto = '20';
+const precio = Number(texto); // esto sí cambia el valor
+```
+
+<Resumen>
+
+## En resumen
+
+- `as` y `!` son promesas, no conversiones.
+- Se borran al compilar.
+- Primero, pregunta o pon un repuesto.
+- Dos `as` seguidos son una señal de alarma.
+
+<Esquema slot="dibujo" mal dos={[['Prometer', '`x as T`', '`x!`'], ['Comprobar', '`typeof x`', '`x ?? …`', '`x is T`']]} />
+
+</Resumen>

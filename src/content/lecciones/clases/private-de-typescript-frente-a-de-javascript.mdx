@@ -1,0 +1,168 @@
+---
+minutos: 9
+cabecera: '`private` de TypeScript frente a `#` de JavaScript'
+pregunta: 'Marcas el saldo como privado. ¿De verdad nadie puede verlo?'
+resumen: Diferencias entre private y las propiedades con almohadilla, qué queda al ejecutar y cuál elegir.
+ejercicios:
+  - id: queda
+    tipo: opciones
+    enunciado: '¿Cuál es privada también al ejecutar?'
+    codigo: |-
+      class Caja {
+        private a = 1;
+        #b = 2;
+        protected c = 3;
+        suma() { return this.a + this.#b + this.c; }
+      }
+    opciones: ['`a`', '`b`', '`c`']
+    correcta: 1
+    bien: '`#` es de JavaScript. Las otras palabras se borran.'
+    mal: 'Esa palabra solo la lee el compilador.'
+  - id: protegida
+    tipo: opciones
+    enunciado: '¿Dónde se puede usar una propiedad `protected`?'
+    opciones: ['Solo en su clase', 'En su clase y en las que la extienden', 'En todas partes']
+    correcta: 1
+    bien: 'Es un `private` que comparte con la familia.'
+    mal: 'Está a medio camino entre `private` y `public`.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Haz el saldo privado de verdad y da un método `ver` para consultarlo.'
+    inicio: |-
+      class Hucha {
+        private saldo = 0;
+        meter(n: number) { this.saldo += n; }
+      }
+    solucion: |-
+      class Hucha {
+        #saldo = 0;
+        meter(n: number) { this.#saldo += n; }
+        ver() { return this.#saldo; }
+      }
+    prueba: |-
+      const h = new Hucha();
+      h.meter(5);
+      console.log(h.ver(), Object.keys(h).length);
+    salida: '5 0'
+    pistas:
+      - 'La almohadilla forma parte del nombre: `#saldo`.'
+      - 'Hay que escribirla también al usarla: `this.#saldo`.'
+    bien: 'Ni siquiera aparece al listar las propiedades.'
+    mal: 'La prueba mira que no se vea desde fuera.'
+---
+
+export const PRI = `class Cuenta {
+  private saldo = 100;
+}
+
+const cuenta = new Cuenta();
+console.log(JSON.stringify(cuenta));
+console.log(cuenta['saldo']);`;
+export const ALM = `class Cuenta {
+  #saldo = 100;
+}
+
+const cuenta = new Cuenta();
+console.log(JSON.stringify(cuenta));
+console.log(Object.keys(cuenta).length);`;
+export const EDITOR = `class Cuenta {
+  #saldo = 0;
+  private avisos: string[] = [];
+
+  ingresar(cantidad: number) {
+    if (cantidad <= 0) this.avisos.push('Cantidad rara');
+    else this.#saldo += cantidad;
+    return this;
+  }
+
+  resumen() {
+    return this.#saldo + ' €, ' + this.avisos.length + ' avisos';
+  }
+}
+
+const cuenta = new Cuenta().ingresar(50).ingresar(-3);
+console.log(cuenta.resumen());
+console.log(JSON.stringify(cuenta));`;
+
+## Míralo
+
+<Prueba titulo="¿Se ve el saldo?" corre opciones={[
+  { v: 'private', codigo: PRI, dice: 'Se ve. En el texto y con corchetes. `private` es un cartel de «no pasar».' },
+  { v: '#', codigo: ALM, dice: 'No se ve. `#` es una pared: lo impide JavaScript.' },
+]} />
+
+## Pruébalo
+
+Qué sobrevive al compilar y qué se borra:
+
+<Lado titulo="Anatomía de una clase" codigo={"class Cuenta {\n  public titular: string;\n  private saldo = 0;\n  protected limite = 100;\n  readonly alta = 2026;\n  #clave = 'x';\n\n  constructor(titular: string) {\n    this.titular = titular;\n  }\n\n  ver(): number {\n    return this.saldo + this.limite + this.#clave.length;\n  }\n}"} />
+
+## La idea
+
+### Las palabras de TypeScript
+
+| Palabra | ¿Desde dónde se puede usar? |
+|---|---|
+| `public` | Desde todas partes. Es lo normal: no hace falta escribirlo |
+| `protected` | Desde la clase y las que la extienden |
+| `private` | Solo desde la clase |
+
+Las tres **se borran**. Solo las comprueba el compilador.
+
+### La almohadilla de JavaScript
+
+`#saldo` es privada de verdad. Desde fuera no se puede leer, no aparece en `Object.keys` ni en `JSON.stringify`, y una clase hija puede tener su propio `#saldo` sin chocar.
+
+### ¿Cuál uso?
+
+- **`#`** en código nuevo. Es del lenguaje y protege al ejecutar.
+- **`private`** si tu proyecto ya lo usa, o si tus pruebas necesitan entrar con `cuenta['saldo']`. Ese acceso con corchetes está permitido a propósito.
+- **`protected`** no tiene equivalente con `#`.
+
+Lo importante es no mezclar las dos sin motivo.
+
+### No es un secreto
+
+Ninguna sirve para guardar contraseñas. El código que llega al navegador lo puede leer cualquiera. Privado quiere decir «esto es asunto de la clase», no «esto está escondido».
+
+## El código
+
+El segundo resultado enseña `avisos`, y no el saldo.
+
+<Editor archivo="cuenta.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="Una cuenta lee el `private` de otra. ¿Compila?" opciones={['Sí', 'No: es privado']} correcta={0} codigo={`class Cuenta {\n  constructor(private saldo: number) {}\n  tieneMas(otra: Cuenta) { return this.saldo > otra.saldo; }\n}`}>
+  <p>Privado es <strong>de la clase</strong>, no de cada objeto. Con <code>#</code> pasa lo mismo.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2341]} codigo={`class Cuenta {\n  private saldo = 100;\n}\n\nconst cuenta = new Cuenta();\ncuenta.saldo = 1000000;`}>
+  <p>«<code>saldo</code> es privada y solo se puede usar dentro de <code>Cuenta</code>». Si hay que cambiarlo, que la clase ofrezca un método: <code>ingresar(cantidad)</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Con `private`, el compilador se lo impide a **tu código**, y ya está. Para que nadie pueda, la almohadilla:
+
+```ts
+class Cuenta {
+  #saldo = 100;
+  ver() { return this.#saldo; }
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- `private` y `protected` se borran al compilar.
+- `#` es privado también al ejecutar.
+- En código nuevo, mejor `#`.
+- Ninguno sirve para guardar secretos.
+
+<Esquema slot="dibujo" dos={[['`private saldo`', 'Un cartel', 'Se borra'], ['`#saldo`', 'Una pared', 'Se queda']]} />
+
+</Resumen>

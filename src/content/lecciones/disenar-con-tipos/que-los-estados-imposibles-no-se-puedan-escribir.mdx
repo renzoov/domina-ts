@@ -1,0 +1,172 @@
+---
+minutos: 10
+cabecera: 'Que los estados imposibles no se puedan escribir'
+pregunta: 'La pantalla enseña «Cargando…» y un error a la vez. ¿Quién lo permitió?'
+resumen: Cómo modelar los estados de una pantalla con una unión para que las combinaciones sin sentido no compilen.
+ejercicios:
+  - id: cuenta
+    tipo: opciones
+    enunciado: 'Un objeto con cuatro `boolean`, y solo cinco situaciones reales. ¿Cuántas combinaciones sobran?'
+    opciones: ['Ninguna', 'Once', 'Cuatro']
+    correcta: 1
+    bien: 'Cuatro interruptores dan 16 combinaciones. Cada una de las 11 que sobran es un fallo posible.'
+    mal: 'Cada `boolean` duplica las combinaciones.'
+  - id: detective
+    tipo: detective
+    enunciado: 'Compila y enseña dos cosas a la vez. ¿Qué línea dejó el estado a medias?'
+    codigo: |-
+      interface Pantalla { cargando: boolean; error?: string }
+      const p: Pantalla = { cargando: true };
+      function fallar(mensaje: string) {
+        p.error = mensaje;
+      }
+      fallar('Sin red');
+      console.log(p.cargando ? 'Cargando…' : '', p.error);
+    linea: 4
+    salida: Cargando… Sin red
+    bien: 'Puso el error y se olvidó de apagar `cargando`. El tipo no se lo recordó.'
+    mal: '¿Dónde cambia una cosa sin cambiar la otra?'
+  - id: compila
+    tipo: compila
+    enunciado: 'Convierte `Conexion` en una unión de tres estados: `apagada`, `buscando` y `conectada`, que es la única con `red`.'
+    inicio: |-
+      interface Conexion { estado: string; red?: string }
+
+      function ver(c: Conexion): string {
+        if (c.estado === 'conectada') return 'En ' + c.red.toUpperCase();
+        return c.estado === 'buscando' ? 'Buscando…' : 'Sin conexión';
+      }
+
+      // @ts-expect-error: apagada no tiene red
+      const mal: Conexion = { estado: 'apagada', red: 'Casa' };
+    solucion: |-
+      type Conexion =
+        | { estado: 'apagada' }
+        | { estado: 'buscando' }
+        | { estado: 'conectada'; red: string };
+
+      function ver(c: Conexion): string {
+        if (c.estado === 'conectada') return 'En ' + c.red.toUpperCase();
+        return c.estado === 'buscando' ? 'Buscando…' : 'Sin conexión';
+      }
+
+      // @ts-expect-error: apagada no tiene red
+      const mal: Conexion = { estado: 'apagada', red: 'Casa' };
+    prueba: "console.log(ver({ estado: 'conectada', red: 'Casa' }), ver({ estado: 'apagada' }));"
+    salida: 'En CASA Sin conexión'
+    pistas:
+      - 'Tres objetos unidos con `|`, cada uno con su `estado` literal.'
+      - 'Solo el de `''conectada''` lleva `red: string`.'
+    bien: 'Se arreglaron dos cosas: `red` ya no puede faltar, ni sobrar.'
+    mal: 'La función está bien. Cambia el tipo.'
+---
+
+export const EDITOR = `type Pantalla =
+  | { fase: 'cargando' }
+  | { fase: 'listo'; libros: string[] }
+  | { fase: 'error'; mensaje: string };
+
+let pantalla: Pantalla = { fase: 'cargando' };
+
+function pintar(p: Pantalla): string {
+  switch (p.fase) {
+    case 'cargando': return 'Cargando…';
+    case 'listo': return p.libros.length + ' libros';
+    case 'error': return 'Vaya: ' + p.mensaje;
+  }
+}
+
+console.log(pintar(pantalla));
+pantalla = { fase: 'listo', libros: ['Aura', 'Rayuela'] };
+console.log(pintar(pantalla));`;
+
+## Míralo
+
+Tres propiedades sueltas, y un objeto que no tiene sentido:
+
+```ts
+interface Pantalla { cargando: boolean; libros?: string[]; error?: string }
+
+const p: Pantalla = { cargando: true, libros: ['Aura'], error: 'Sin red' };
+```
+
+Ni un aviso. El tipo dice que eso está bien.
+
+## Pruébalo
+
+Enciende y apaga. Hay ocho combinaciones, y solo tres son una pantalla de verdad.
+
+<Estados />
+
+## La idea
+
+Un tipo no solo dice qué datos hay. También dice **qué situaciones existen**. Si permite una que no puede ocurrir, algún día ocurrirá, y habrá que tratarla.
+
+### De interruptores a fases
+
+Escribe las situaciones reales y da a cada una **solo lo suyo**:
+
+```ts
+type Pantalla =
+  | { fase: 'cargando' }
+  | { fase: 'listo'; libros: string[] }
+  | { fase: 'error'; mensaje: string };
+```
+
+Es una unión discriminada, la de la sección 5. Lo nuevo es la forma de pensar: primero las situaciones, después las propiedades.
+
+### Qué ganas
+
+- **No hay que comprobar lo imposible.** En `'listo'` hay libros. Seguro.
+- **No se puede cambiar a medias.** Para pasar a `'error'` hay que escribir el estado entero.
+- **Si llega una fase nueva**, cada `switch` te avisa.
+
+### Cómo encontrarlo en tu código
+
+Busca estas pistas:
+
+- Dos o más `boolean` que nunca son `true` a la vez.
+- Un comentario como «solo si está pagado».
+- Un `!` porque «aquí siempre hay».
+
+### No todo es una fase
+
+Dos cosas que de verdad son independientes, como `silenciado` y `pantallaCompleta`, están bien sueltas. Las cuatro combinaciones existen.
+
+## El código
+
+Intenta poner `libros` en la fase `'cargando'`.
+
+<Editor archivo="pantalla.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2353]} codigo={`type Pantalla =\n  | { fase: 'cargando' }\n  | { fase: 'listo'; libros: string[] };\n\nconst p: Pantalla = { fase: 'cargando', libros: [] };`}>
+  <p>«<code>libros</code> no existe en <code>{"{ fase: 'cargando' }"}</code>». La combinación que antes era un fallo en pantalla ahora es una línea en rojo.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Lo permitió el tipo. Con una fase cada vez, no cabe:
+
+```ts
+type Pantalla =
+  | { fase: 'cargando' }
+  | { fase: 'error'; mensaje: string };
+
+let p: Pantalla = { fase: 'cargando' };
+p = { fase: 'error', mensaje: 'Sin red' };
+```
+
+<Resumen>
+
+## En resumen
+
+- Un tipo dice qué situaciones existen.
+- Varios `boolean` crean combinaciones que no quieres.
+- Una fase, y en cada una solo lo suyo.
+- Lo que es independiente de verdad va suelto.
+
+<Esquema slot="dibujo" mal dos={[['Interruptores', '8 combinaciones', '5 son fallos'], ['Fases', '3 situaciones', 'Las 3 reales']]} />
+
+</Resumen>

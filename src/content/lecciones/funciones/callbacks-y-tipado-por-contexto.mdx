@@ -1,0 +1,159 @@
+---
+minutos: 8
+cabecera: 'Callbacks y tipado por contexto'
+pregunta: 'La misma función, escrita en dos sitios. En uno compila y en el otro no. ¿Qué cambia?'
+resumen: Cómo TypeScript deduce los parámetros de un callback por el lugar donde está escrito y cuándo pierde esa pista.
+ejercicios:
+  - id: compilador
+    tipo: compilador
+    enunciado: 'No hay ni una anotación. ¿Qué recibe cada callback?'
+    codigo: |-
+      const ciudades = ['Quito', 'Lima'];
+      const largos = ciudades.map((ciudad, i) => ciudad.length + i);
+      const suma = largos.reduce((total, n) => total + n, 0);
+    preguntas:
+      - { nombre: ciudad, vez: 1, opciones: ['string', 'any', 'string[]'] }
+      - { nombre: i, vez: 1, opciones: ['string', 'number', 'any'] }
+      - { nombre: total, vez: 1, opciones: ['number', 'number[]', 'string'] }
+    bien: 'La lista le dice a `map` qué hay, y `map` se lo dice a tu función.'
+    mal: 'Empieza por el tipo de la lista.'
+  - id: opcional
+    tipo: opciones
+    enunciado: 'Quieres que tu callback reciba el texto y su posición. Unos la usarán y otros no. ¿Cómo lo escribes?'
+    opciones: ['`(texto: string, i?: number) => void`', '`(texto: string, i: number) => void`']
+    correcta: 1
+    bien: 'Tú la mandas siempre. Quien no la quiera, no la escribe.'
+    mal: 'Con `?` dices que a veces **no la mandarás**, y obligas a comprobarla.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Escribe el tipo del parámetro `hacer`. Recibe el número de la vuelta y no importa lo que devuelva.'
+    inicio: |-
+      function repetir(veces: number, hacer) {
+        for (let i = 1; i <= veces; i++) hacer(i);
+      }
+    solucion: |-
+      function repetir(veces: number, hacer: (vuelta: number) => void) {
+        for (let i = 1; i <= veces; i++) hacer(i);
+      }
+    prueba: |-
+      const vistas: number[] = [];
+      repetir(3, (v) => vistas.push(v * 10));
+      console.log(vistas.join(' '));
+    salida: '10 20 30'
+    pistas:
+      - 'Es el tipo de una función: `(…) => …`.'
+      - 'Si no importa lo que devuelva, `void`.'
+    bien: 'Quien use `repetir` no tendrá que anotar nada.'
+    mal: '`hacer` recibe un número.'
+---
+
+export const DENTRO = `const nombres = ['Ana', 'Luis'];
+
+const gritos = nombres.map((nombre) => nombre.toUpperCase());`;
+export const FUERA = `const nombres = ['Ana', 'Luis'];
+
+const gritar = (nombre) => nombre.toUpperCase();
+const gritos = nombres.map(gritar);`;
+export const FUERA2 = `const nombres = ['Ana', 'Luis'];
+
+const gritar = (nombre: string) => nombre.toUpperCase();
+const gritos = nombres.map(gritar);`;
+export const EDITOR = `interface Pedido { id: number; total: number }
+
+function filtrar(pedidos: Pedido[], cumple: (pedido: Pedido, posicion: number) => boolean) {
+  return pedidos.filter((pedido, i) => cumple(pedido, i));
+}
+
+const pedidos: Pedido[] = [
+  { id: 1, total: 20 },
+  { id: 2, total: 80 },
+  { id: 3, total: 55 },
+];
+
+const grandes = filtrar(pedidos, (p) => p.total > 50);
+const primeros = filtrar(pedidos, (p, i) => i < 2);
+
+console.log(grandes.map((p) => p.id), primeros.map((p) => p.id));`;
+
+## Míralo
+
+<Prueba titulo="Misma función, distinto sitio" opciones={[
+  { v: 'Dentro de map', codigo: DENTRO, dice: 'Compila. `nombre` es `string` y nadie lo escribió.' },
+  { v: 'Aparte', codigo: FUERA, espera: [7006], dice: 'La función es la misma, pero al leer su línea no hay nada que diga qué va a recibir.' },
+  { v: 'Aparte, con tipo', codigo: FUERA2, dice: 'Fuera de contexto, el parámetro se anota.' },
+]} />
+
+## Pruébalo
+
+<Recorre titulo="De dónde sale el tipo" codigo={`const precios = [10, 25, 40];\nconst caros = precios.filter((precio) => precio > 20);\nconst textos = caros.map((caro) => caro + ' €');`} pasos={[
+  { l: 1, ve: ['precios', 1], dice: 'Todo empieza aquí: una lista de números.' },
+  { l: 2, ve: ['precio', 1], dice: '`filter` promete llamar a tu función con cada elemento. Cada elemento es un número.' },
+  { l: 2, ve: ['caros', 1], dice: 'Filtrar no cambia lo que hay: sigue siendo una lista de números.' },
+  { l: 3, ve: ['caro', 1], dice: 'Otra vez: `map` te da los elementos de `caros`.' },
+  { l: 3, ve: ['textos', 1], dice: 'Y lo que sale de tu función decide la lista nueva.' },
+]} />
+
+## La idea
+
+Un **callback** es una función que le das a otra para que la llame ella. `map`, `filter`, `addEventListener` y `setTimeout` funcionan así.
+
+Cuando escribes un callback **en el mismo sitio donde se pide**, el compilador ya conoce el tipo que debe tener. Lo usa para rellenar tus parámetros. Se llama **tipado por contexto**: el lugar da la pista.
+
+Si la función está aparte, no hay lugar que mirar. Anota sus parámetros, o dale el tipo entero, `const gritar: Formato = …`.
+
+### Al recibir un callback
+
+Escribe su tipo como el de cualquier función:
+
+```ts
+function repetir(veces: number, hacer: (vuelta: number) => void) {
+  for (let i = 1; i <= veces; i++) hacer(i);
+}
+```
+
+- **`void`** si no vas a mirar lo que devuelva.
+- **Sin `?`** en lo que siempre vas a mandar. Quien no lo necesite no lo escribe.
+
+### ¿Por qué se puede escribir menos?
+
+`(p) => p.total > 50` no usa la posición. JavaScript lleva toda la vida así: `map` manda tres cosas, y casi siempre usas una.
+
+## El código
+
+Toca `p` e `i`. Sus tipos vienen de la firma de `filtrar`.
+
+<Editor archivo="filtrar.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="¿Qué escribe?" opciones={['`[1, 2, 3]`', '`[1, NaN, NaN]`']} correcta={1} codigo={`const textos = ['1', '2', '3'];\nconst numeros = textos.map(parseInt);\nconsole.log(numeros);`}>
+  <p><code>map</code> manda el texto <strong>y la posición</strong>, y <code>parseInt</code> usa el segundo dato como base. Los tipos encajan, así que nadie avisa. Escribe <code>textos.map((t) =&gt; Number(t))</code>.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2345]} codigo={`function pedir(hecho: (texto: string) => void) {\n  hecho('listo');\n}\n\npedir((n: number) => console.log(n + 1));`}>
+  <p>Tu función pide un número y <code>pedir</code> le mandará un texto. Quita la anotación: el contexto te dirá qué llega de verdad.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+La función no cambia; cambia lo que se sabe de ella. Dentro de `map`, la lista responde por ti. Fuera, respondes tú:
+
+```ts
+const gritar = (nombre: string) => nombre.toUpperCase();
+const gritos = ['Ana', 'Luis'].map(gritar);
+```
+
+<Resumen>
+
+## En resumen
+
+- Un callback escrito en su sitio no se anota.
+- Escrito aparte, sí.
+- Al pedir uno, usa `void` si no miras el resultado.
+- No pongas `?` en lo que mandas siempre.
+
+<Esquema slot="dibujo" camino={['`number[]`', '`filter`', '`precio: number`']} />
+
+</Resumen>

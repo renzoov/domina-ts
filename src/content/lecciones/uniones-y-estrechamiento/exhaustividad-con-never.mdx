@@ -1,0 +1,204 @@
+---
+minutos: 8
+cabecera: 'Exhaustividad con `never`'
+pregunta: 'Añades un caso nuevo. ¿Cómo encuentras todos los `switch` que se han quedado cortos?'
+resumen: Cómo usar never para que el compilador señale cada sitio donde falta tratar un caso de una unión.
+ejercicios:
+  - id: queda
+    tipo: opciones
+    enunciado: 'Has tratado todos los casos. ¿Qué tipo le queda a la variable en el `default`?'
+    opciones: ['`undefined`', '`never`', 'El de la unión entera']
+    correcta: 1
+    bien: 'No queda ningún valor posible.'
+    mal: 'Cada `case` quitó uno. ¿Cuántos quedan?'
+  - id: compila
+    tipo: compila
+    enunciado: 'Falta un caso, y `nunca` lo ha encontrado. Trátalo: el domingo escribe «Cerrado».'
+    inicio: |-
+      type Dia = 'laborable' | 'sabado' | 'domingo';
+
+      function nunca(x: never): never {
+        throw new Error('Caso sin tratar: ' + x);
+      }
+
+      function horario(dia: Dia) {
+        switch (dia) {
+          case 'laborable': return '9 a 20';
+          case 'sabado': return '10 a 14';
+          default: return nunca(dia);
+        }
+      }
+    solucion: |-
+      type Dia = 'laborable' | 'sabado' | 'domingo';
+
+      function nunca(x: never): never {
+        throw new Error('Caso sin tratar: ' + x);
+      }
+
+      function horario(dia: Dia) {
+        switch (dia) {
+          case 'laborable': return '9 a 20';
+          case 'sabado': return '10 a 14';
+          case 'domingo': return 'Cerrado';
+          default: return nunca(dia);
+        }
+      }
+    prueba: "console.log(horario('domingo'), horario('sabado'));"
+    salida: 'Cerrado 10 a 14'
+    pistas:
+      - 'El mensaje dice qué valor no cabe en `never`: ese es el que falta.'
+      - 'Añade su `case` antes del `default`.'
+    bien: 'El mensaje de error te dio el nombre del caso.'
+    mal: 'No toques `nunca`: añade el caso.'
+  - id: record
+    tipo: tipos
+    enunciado: 'Otra forma: un objeto con una entrada **obligatoria** por cada día. Escribe su tipo.'
+    inicio: |-
+      type Dia = 'laborable' | 'sabado' | 'domingo';
+      type Horarios = Record<string, string>;
+    solucion: |-
+      type Dia = 'laborable' | 'sabado' | 'domingo';
+      type Horarios = Record<Dia, string>;
+    pruebas:
+      - { si: 'keyof Horarios', da: "'laborable' | 'sabado' | 'domingo'" }
+      - { si: "Horarios['domingo']", da: 'string' }
+    pistas:
+      - 'Con `string`, cualquier clave vale y ninguna es obligatoria.'
+      - 'Usa `Dia` como clave.'
+    bien: 'Si mañana hay otro día, el objeto no compila hasta que lo pongas.'
+    mal: '`Record` pide todas las claves que le digas.'
+---
+
+export const SIN = `type Pago = 'tarjeta' | 'efectivo' | 'bizum';
+
+function comision(pago: Pago) {
+  switch (pago) {
+    case 'tarjeta': return 2;
+    case 'efectivo': return 0;
+  }
+}
+
+const total = 100 + comision('bizum')!;
+console.log(total);`;
+export const CON = `type Pago = 'tarjeta' | 'efectivo' | 'bizum';
+
+function nunca(x: never): never {
+  throw new Error('Caso sin tratar: ' + x);
+}
+
+function comision(pago: Pago) {
+  switch (pago) {
+    case 'tarjeta': return 2;
+    case 'efectivo': return 0;
+    default: return nunca(pago);
+  }
+}`;
+export const EDITOR = `type Pago = 'tarjeta' | 'efectivo' | 'bizum';
+
+function nunca(x: never): never {
+  throw new Error('Caso sin tratar: ' + x);
+}
+
+function comision(pago: Pago) {
+  switch (pago) {
+    case 'tarjeta': return 2;
+    case 'efectivo': return 0;
+    case 'bizum': return 1;
+    default: return nunca(pago);
+  }
+}
+
+console.log(comision('bizum'), comision('tarjeta'));`;
+
+## Míralo
+
+Alguien añadió `'bizum'` a la lista de pagos. Nadie se acordó de `comision`:
+
+<Prueba titulo="El caso olvidado" corre opciones={[
+  { v: 'Sin red', codigo: SIN, dice: 'La función devuelve `undefined`, y la suma da `NaN`. Un `!` tapó el aviso.' },
+  { v: 'Con never', codigo: CON, espera: [2345], dice: '«`"bizum"` no cabe en `never`». Dice dónde falta, y qué.' },
+]} />
+
+## Pruébalo
+
+<Recorre titulo="Hasta que no queda nada" codigo={EDITOR} pasos={[
+  { l: 7, ve: ['pago', 1], dice: 'Tres casos por tratar.' },
+  { l: 8, ve: ['pago', 2], dice: 'El `switch` pregunta por todos. Cada `case` con su `return` quita uno.' },
+  { l: 12, ve: ['pago', 3], dice: 'Se han ido los tres. No queda ningún valor posible: `never`. Y `never` cabe en `never`: compila.' },
+]} />
+
+## La idea
+
+Al estrechar una unión, cada rama descarta opciones. Si las tratas todas, al final queda `never`: «por aquí no pasa nadie».
+
+El truco es **exigirlo**. Una función que solo acepta `never` no compila si todavía puede llegar algo:
+
+```ts
+function nunca(x: never): never {
+  throw new Error('Caso sin tratar: ' + x);
+}
+```
+
+Cumple dos papeles. Al compilar, señala el caso que falta. Al ejecutar, si llega un dato raro de fuera, lo dice alto en vez de seguir como si nada.
+
+### Tres maneras
+
+| Manera | Va bien cuando |
+|---|---|
+| `default: return nunca(x)` | Hay un `switch` o varios `if` |
+| Escribir el retorno: `: number` | Todos los casos devuelven algo |
+| `Record<Pago, number>` | Solo hay que elegir un valor |
+
+La segunda es gratis: si falta un caso, la función puede terminar sin `return`, y con el retorno escrito eso es un error.
+
+La tercera es la más corta para una tabla de valores:
+
+```ts
+type Pago = 'tarjeta' | 'efectivo' | 'bizum';
+const comisiones: Record<Pago, number> = { tarjeta: 2, efectivo: 0, bizum: 1 };
+```
+
+### Cuidado con un `default` normal
+
+`default: return 0` calla para siempre. Cualquier caso nuevo caerá ahí sin avisar.
+
+## El código
+
+Añade `'cripto'` a `Pago`. El error sale en el `default`, con su nombre.
+
+<Editor archivo="pagos.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2366]} codigo={`type Luz = 'roja' | 'ambar' | 'verde';\n\nfunction segundos(luz: Luz): number {\n  switch (luz) {\n    case 'roja': return 30;\n    case 'verde': return 25;\n  }\n}`}>
+  <p>«Puede terminar sin <code>return</code>, y el tipo no incluye <code>undefined</code>». Falta <code>'ambar'</code>. Este mensaje avisa, pero no te dice cuál es; <code>nunca</code>, sí.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+No los buscas. Añades el caso al tipo, y **el compilador te da la lista**: un error en cada `switch` que se quedó corto. Cuando no quede ninguno, has terminado.
+
+```ts
+type Pago = 'tarjeta' | 'efectivo';
+
+function nunca(x: never): never { throw new Error('Caso: ' + x); }
+
+function comision(pago: Pago) {
+  if (pago === 'tarjeta') return 2;
+  if (pago === 'efectivo') return 0;
+  return nunca(pago);
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- Tratados todos los casos, queda `never`.
+- `nunca(x)` no compila si falta alguno.
+- `Record<Casos, T>` hace lo mismo con una tabla.
+- Un `default` con un valor cualquiera esconde el olvido.
+
+<Esquema slot="dibujo" camino={['`A | B | C`', '`B | C`', '`C`', '`never`']} />
+
+</Resumen>

@@ -2,6 +2,8 @@ import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
 
+/** Opciones de tsconfig distintas de las habituales */
+const opcionesTs = z.record(z.string(), z.boolean()).optional();
 const comun = { id: z.string(), enunciado: z.string(), bien: z.string(), mal: z.string() };
 /** Se enseñan de una en una, después de cada intento */
 const pistas = z.array(z.string()).min(2);
@@ -9,14 +11,16 @@ const pistas = z.array(z.string()).min(2);
 const VETO = String.raw`\bany\b|\bas\b(?!\s+const)|@ts-(ignore|expect-error|nocheck)|[\w)\]]!(?!=)`;
 // Todo lo que se puede comprobar se comprueba con el compilador al construir la web (src/util/ejercicios.ts)
 export const ejercicio = z.discriminatedUnion('tipo', [
-  z.object({ tipo: z.literal('opciones'), ...comun, codigo: z.string().optional(), /** Códigos de error que da el ejemplo */ espera: z.array(z.number()).default([]), opciones: z.array(z.string()).min(3), correcta: z.number() }),
+  z.object({ tipo: z.literal('opciones'), ...comun, codigo: z.string().optional(), /** Códigos de error que da el ejemplo */ espera: z.array(z.number()).default([]), opcionesTs, opciones: z.array(z.string()).min(2), correcta: z.number() }),
   /** Se pregunta el tipo de una variable en un punto. La respuesta la da el compilador. */
   z.object({ tipo: z.literal('compilador'), ...comun, codigo: z.string(), preguntas: z.array(z.object({ nombre: z.string(), /** Qué aparición del nombre, contando desde 1 */ vez: z.number(), opciones: z.array(z.string()).min(3) })).min(2) }),
   z.object({ tipo: z.literal('compila'), ...comun, pistas, inicio: z.string(), solucion: z.string(), /** Código que se añade para probar, y lo que debe escribir */ prueba: z.string(), salida: z.string(), veto: z.string().default(VETO) }),
   /** Se escribe un tipo; las pruebas comprueban tipos. */
   z.object({ tipo: z.literal('tipos'), ...comun, pistas, inicio: z.string(), solucion: z.string(), pruebas: z.array(z.object({ si: z.string(), da: z.string() })).min(2), veto: z.string().default(String.raw`\bany\b|@ts-`) }),
+  /** Se escriben en el orden correcto; la página los desordena */
+  z.object({ tipo: z.literal('ordena'), ...comun, pasos: z.array(z.string()).min(3) }),
   /** Compila, pero falla al ejecutar. Se señala la línea culpable. */
-  z.object({ tipo: z.literal('detective'), ...comun, codigo: z.string(), linea: z.number(), salida: z.string() }),
+  z.object({ tipo: z.literal('detective'), ...comun, codigo: z.string(), linea: z.number(), salida: z.string(), opcionesTs }),
 ]);
 export type Ejercicio = z.infer<typeof ejercicio>;
 
@@ -29,7 +33,7 @@ const lecciones = defineCollection({
     resumen: z.string(),
     /** Título corto para la cabecera, si el del temario es largo */
     cabecera: z.string().optional(),
-    ejercicios: z.array(ejercicio).min(3).max(6).refine((e) => new Set(e.map((x) => x.id)).size === e.length, 'Dos ejercicios con el mismo id'),
+    ejercicios: z.array(ejercicio).min(3).max(10).refine((e) => new Set(e.map((x) => x.id)).size === e.length, 'Dos ejercicios con el mismo id'),
   }),
 });
 export const collections = { lecciones };

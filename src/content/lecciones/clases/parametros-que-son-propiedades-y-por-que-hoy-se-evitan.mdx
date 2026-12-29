@@ -1,0 +1,150 @@
+---
+minutos: 7
+cabecera: 'Parámetros que son propiedades'
+pregunta: '`constructor(private nombre: string) {}`. El cuerpo está vacío. ¿Dónde se guarda el nombre?'
+resumen: Qué son las propiedades de parámetro de TypeScript, qué código generan y por qué hoy se prefiere escribirlas a mano.
+ejercicios:
+  - id: cuantas
+    tipo: opciones
+    enunciado: '¿Cuántas propiedades tiene `Punto`?'
+    codigo: |-
+      class Punto {
+        constructor(public x: number, readonly y: number, etiqueta: string) {}
+      }
+    opciones: ['Una', 'Dos', 'Tres']
+    correcta: 1
+    bien: '`etiqueta` no lleva ninguna palabra delante: es un parámetro normal, y se pierde.'
+    mal: 'Fíjate en qué parámetros llevan una palabra delante.'
+  - id: porque
+    tipo: opciones
+    enunciado: '¿Por qué Node no puede ejecutar esta forma quitando solo los tipos?'
+    opciones: ['Porque es más lenta', 'Porque al borrarla se pierde código que hacía falta', 'Porque es un error']
+    correcta: 1
+    bien: 'Genera asignaciones. No basta con borrar.'
+    mal: 'Mira qué JavaScript sale.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Este proyecto solo admite sintaxis que se pueda borrar. Escribe la clase sin parámetros que sean propiedades.'
+    inicio: |-
+      class Producto {
+        constructor(public nombre: string, private precio: number) {}
+        etiqueta() { return this.nombre + ': ' + this.precio + ' €'; }
+      }
+    solucion: |-
+      class Producto {
+        nombre: string;
+        #precio: number;
+
+        constructor(nombre: string, precio: number) {
+          this.nombre = nombre;
+          this.#precio = precio;
+        }
+
+        etiqueta() { return this.nombre + ': ' + this.#precio + ' €'; }
+      }
+    prueba: "console.log(new Producto('Taza', 8).etiqueta());"
+    salida: 'Taza: 8 €'
+    veto: 'constructor\s*\([^)]*\b(public|private|protected|readonly)\b'
+    pistas:
+      - 'Declara las dos propiedades arriba.'
+      - 'En el constructor, asígnalas: `this.nombre = nombre`.'
+    bien: 'Más líneas, y ninguna escondida.'
+    mal: 'Quita `public` y `private` de los parámetros.'
+---
+
+export const CORTA = `class Usuario {
+  constructor(
+    public nombre: string,
+    private edad: number,
+  ) {}
+
+  cumplir() { return ++this.edad; }
+}`;
+export const EDITOR = `class Larga {
+  readonly nombre: string;
+  #edad: number;
+
+  constructor(nombre: string, edad: number) {
+    this.nombre = nombre;
+    this.#edad = edad;
+  }
+
+  cumplir() { return ++this.#edad; }
+}
+
+class Corta {
+  constructor(readonly nombre: string, private edad: number) {}
+  cumplir() { return ++this.edad; }
+}
+
+console.log(new Larga('Ana', 30).cumplir(), new Corta('Luis', 40).cumplir());`;
+
+## Míralo
+
+Lo que escribes a la izquierda, lo que sale a la derecha:
+
+<Lado titulo="Líneas que no escribiste" codigo={CORTA} />
+
+## Pruébalo
+
+<Prueba titulo="La palabra de delante lo cambia todo" opciones={[
+  { v: 'Con public', codigo: "class Usuario {\n  constructor(public nombre: string) {}\n}\nconst n = new Usuario('Ana').nombre;", dice: 'Declara la propiedad y la rellena.' },
+  { v: 'Sin nada', codigo: "class Usuario {\n  constructor(nombre: string) {}\n}\nconst n = new Usuario('Ana').nombre;", espera: [2339], dice: 'Es un parámetro normal. Se recibe y se tira.' },
+  { v: 'Solo borrable', codigo: "class Usuario {\n  constructor(public nombre: string) {}\n}\nconst n = new Usuario('Ana').nombre;", opciones: { erasableSyntaxOnly: true }, espera: [1294], dice: 'Con `erasableSyntaxOnly`, esta forma está prohibida.' },
+]} />
+
+## La idea
+
+Si un parámetro del constructor lleva delante `public`, `private`, `protected` o `readonly`, TypeScript hace tres cosas de golpe: lo recibe, declara la propiedad y la asigna.
+
+Ahorra repetir cada nombre tres veces. Por eso se usa mucho en Angular y NestJS.
+
+### Por qué hoy se evita
+
+- **No es JavaScript con tipos: es sintaxis que genera código.** Si borras los tipos, la clase deja de funcionar. Node y otras herramientas que ejecutan TypeScript **solo borran**, y no la aceptan.
+- **Esconde las propiedades** dentro de una lista de parámetros. Cuesta más ver qué guarda la clase.
+- **Una palabra lo cambia todo.** Quitar `private` al ordenar el código borra la propiedad.
+- **No funciona con `#`.**
+
+### Entonces, ¿está mal?
+
+No. Si tu proyecto la usa y compila con `tsc`, sigue siendo válida. En código nuevo, sobre todo si quieres ejecutar los `.ts` con Node, escríbelas a mano. La sección 9 cuenta la opción que lo vigila.
+
+## El código
+
+Las dos clases hacen lo mismo. Mira la pestaña «JavaScript» y compáralas.
+
+<Editor archivo="dos-formas.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2369]} codigo={`class Tarea {\n  hacer(private que: string) {\n    return que;\n  }\n}`}>
+  <p>«Una propiedad de parámetro solo se admite en un constructor». En un método no hay nada que crear.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+El cuerpo está vacío porque lo escribe el compilador. Escrito por ti, se ve todo:
+
+```ts
+class Usuario {
+  readonly nombre: string;
+
+  constructor(nombre: string) {
+    this.nombre = nombre;
+  }
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- Una palabra delante convierte el parámetro en propiedad.
+- Genera código: no se puede solo borrar.
+- La verás en Angular y NestJS.
+- En código nuevo, mejor escribirla a mano.
+
+<Esquema slot="dibujo" pares={[['`public nombre`', 'Parámetro y propiedad'], ['`nombre`', 'Solo parámetro']]} />
+
+</Resumen>

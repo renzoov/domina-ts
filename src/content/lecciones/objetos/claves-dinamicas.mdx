@@ -1,0 +1,168 @@
+---
+minutos: 11
+cabecera: 'Claves dinámicas'
+pregunta: 'Cuentas cuántas veces sale cada palabra. No sabes qué palabras habrá. ¿Cómo describes ese objeto?'
+resumen: Índices, Record y noUncheckedIndexedAccess. Cómo tipar un objeto cuyas claves no conoces y no llevarte sorpresas al leerlo.
+ejercicios:
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Tal como viene de serie, sin opciones extra. ¿Qué tipo sale al leer?'
+    codigo: |-
+      const stock: Record<string, number> = { taza: 3 };
+      const taza = stock['taza'];
+      const nave = stock['nave'];
+    preguntas:
+      - { nombre: taza, vez: 2, opciones: ['number', 'number | undefined', '3'] }
+      - { nombre: nave, vez: 1, opciones: ['number', 'undefined', 'number | undefined'] }
+    bien: 'Dice `number` en los dos, y el segundo es `undefined`. Para eso está `noUncheckedIndexedAccess`.'
+    mal: 'El compilador no mira si esa clave está.'
+  - id: detective
+    tipo: detective
+    enunciado: 'Se rompe al ejecutar. ¿Qué línea se fía de una clave que no existe?'
+    codigo: |-
+      const telefonos: Record<string, string> = { ana: '600123' };
+      const quien = 'luis';
+      const numero = telefonos[quien];
+      console.log(numero.length);
+    linea: 3
+    salida: "TypeError: Cannot read properties of undefined (reading 'length')"
+    bien: 'Ahí el tipo dice `string` y el valor es `undefined`.'
+    mal: 'La última línea se rompe, pero el engaño empezó antes.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Cuenta cuántas veces sale cada palabra. La primera vez, la clave aún no está.'
+    inicio: |-
+      function contar(palabras: string[]) {
+        const veces = {};
+        for (const p of palabras) veces[p] = veces[p] + 1;
+        return veces;
+      }
+    solucion: |-
+      function contar(palabras: string[]) {
+        const veces: Record<string, number> = {};
+        for (const p of palabras) veces[p] = (veces[p] ?? 0) + 1;
+        return veces;
+      }
+    prueba: "console.log(contar(['si', 'no', 'si']));"
+    salida: '{ si: 2, no: 1 }'
+    pistas:
+      - 'Claves de texto y valores numéricos: `Record<string, number>`.'
+      - 'La primera vez, `veces[p]` es `undefined`, y `undefined + 1` da `NaN`.'
+      - 'Usa `?? 0`.'
+    bien: 'El tipo arregla la mitad; el `?? 0`, la otra.'
+    mal: 'Son dos cosas: el tipo de `veces` y la primera vez de cada palabra.'
+---
+
+export const LEE = `const precios: Record<string, number> = { taza: 8, libro: 15 };
+
+const precio = precios['tasa'];
+console.log(precio.toFixed(2));`;
+export const EDITOR = `type Dia = 'lunes' | 'martes' | 'miercoles';
+
+const horas: Record<Dia, number> = { lunes: 8, martes: 6, miercoles: 7 };
+const notas: Partial<Record<Dia, string>> = { lunes: 'Reunión' };
+
+const total = horas.lunes + horas.martes + horas.miercoles;
+const nota = notas.martes ?? 'Sin notas';
+
+console.log(total, nota);`;
+export const EDITOR2 = `const precios: Record<string, number> = { taza: 8, libro: 15 };
+
+function cobrar(nombre: string) {
+  const precio = precios[nombre];
+  if (precio === undefined) return 'No vendemos ' + nombre;
+  return precio.toFixed(2);
+}
+
+console.log(cobrar('taza'));
+console.log(cobrar('tasa'));`;
+
+## Míralo
+
+Una letra cambiada, y el compilador callado:
+
+<Prueba titulo="`precios['tasa']`" mira="precio" corre opciones={[
+  { v: 'De serie', codigo: LEE, dice: 'El tipo dice `number`. Al ejecutar, no hay nada y se rompe.' },
+  { v: 'Con la opción', codigo: LEE, opciones: { noUncheckedIndexedAccess: true }, espera: [18048], dice: 'Con `noUncheckedIndexedAccess`, leer una clave cualquiera da `number | undefined`. Te obliga a comprobar.' },
+]} />
+
+## Pruébalo
+
+<Cabe titulo="¿Qué claves admite?" antes={"type Dia = 'lunes' | 'martes';"} tipos={[
+  { v: 'Record<string, number>', dice: 'Cualquier clave, con valores numéricos. También ninguna.' },
+  { v: 'Record<Dia, number>', dice: 'Exactamente esas dos claves. No falta ninguna ni sobra otra.' },
+  { v: 'Partial<Record<Dia, number>>', dice: 'Esas claves o menos, pero ninguna distinta.' },
+]} valores={['{ lunes: 8, martes: 6 }', '{ lunes: 8 }', '{}', '{ lunes: 8, martes: 6, jueves: 7 }', "{ lunes: 'ocho' }"]} />
+
+## La idea
+
+### Cuando no conoces las claves
+
+Una **firma de índice** describe todas las claves de golpe:
+
+```ts
+interface Precios {
+  [producto: string]: number;
+}
+```
+
+Se lee: «para cualquier clave de texto, el valor es un número». El nombre `producto` es solo una pista para quien lee.
+
+`Record<string, number>` dice lo mismo en menos espacio. Es lo que más verás.
+
+### Cuando sí las conoces
+
+`Record<Dia, number>` crea una propiedad **obligatoria** por cada opción de `Dia`. Si mañana hay un día más, te obliga a ponerlo. Es muy buena forma de no olvidar un caso.
+
+### El hueco al leer
+
+Con claves de texto, TypeScript supone que **todas** existen. Es cómodo y es mentira. La opción `noUncheckedIndexedAccess` lo corrige: añade `| undefined` cada vez que lees por índice, también en las listas, `lista[0]`.
+
+No viene con `strict`. En un proyecto nuevo, enciéndela: `npx tsc --init` ya la deja puesta.
+
+### ¿Objeto o `Map`?
+
+Si vas a añadir y quitar claves todo el tiempo, `Map<string, number>` es mejor opción. Su `get` siempre devuelve `number | undefined`, sin opciones de por medio.
+
+## El código
+
+Comprobar antes de usar funciona con la opción y sin ella. Es la costumbre que conviene coger.
+
+<Editor archivo="precios.ts" codigo={EDITOR2} />
+
+## Predice
+
+<Predice pregunta="¿Compila?" espera={[2741]} opciones={['Sí', 'No: falta un día']} correcta={1} codigo={`type Dia = 'lunes' | 'martes' | 'miercoles';\n\nconst horas: Record<Dia, number> = { lunes: 8, martes: 6 };`}>
+  <p><code>Record</code> con claves conocidas las pide todas. Si pueden faltar: <code>Partial&lt;Record&lt;Dia, number&gt;&gt;</code>.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[7053]} codigo={`const precios = { taza: 8, libro: 15 };\n\nfunction precio(nombre: string) {\n  return precios[nombre];\n}`}>
+  <p>«Un <code>string</code> no sirve para entrar en este objeto». Solo tiene <code>taza</code> y <code>libro</code>, y <code>nombre</code> podría ser cualquier cosa.</p>
+  <p>O limitas el parámetro, <code>nombre: keyof typeof precios</code>, o declaras <code>precios</code> como <code>Record&lt;string, number&gt;</code> y compruebas.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+```ts
+const precios: Record<string, number> = { taza: 8, libro: 15 };
+
+const precio = precios['tasa'];
+console.log(precio?.toFixed(2) ?? 'No existe');
+```
+
+Leer una clave cualquiera es preguntar «¿tienes esto?». La respuesta puede ser que no.
+
+<Resumen>
+
+## En resumen
+
+- `Record<string, T>`: claves que no conoces.
+- `Record<Opciones, T>`: esas claves, todas.
+- Al leer por índice, puede no haber nada.
+- `noUncheckedIndexedAccess` te lo recuerda.
+
+<Esquema slot="dibujo" pares={[['`Record<string, T>`', 'Cualquier clave'], ['`Record<Dia, T>`', 'Todas las de `Dia`'], ['`Partial<…>`', 'Algunas']]} />
+
+</Resumen>

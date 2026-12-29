@@ -1,0 +1,166 @@
+---
+minutos: 9
+cabecera: '`interface` y `type`: cuál usar'
+pregunta: 'Las dos describen un objeto. ¿Por qué hay dos?'
+resumen: Diferencias reales entre interface y type en TypeScript y una regla corta para elegir.
+ejercicios:
+  - id: union
+    tipo: opciones
+    enunciado: '¿Cuál **no** se puede escribir con `interface`?'
+    opciones: ['Un objeto con dos propiedades', '`''S'' | ''M'' | ''L''`', 'Un objeto con un método']
+    correcta: 1
+    bien: '`interface` solo describe objetos. Las uniones, con `type`.'
+    mal: 'Eso es la forma de un objeto.'
+  - id: fusion
+    tipo: opciones
+    enunciado: '¿Qué pasa aquí?'
+    codigo: |-
+      interface Caja { ancho: number }
+      interface Caja { alto: number }
+
+      const c: Caja = { ancho: 1, alto: 2 };
+    opciones: ['Error: `Caja` está repetida', 'La segunda sustituye a la primera', 'Se suman: `Caja` tiene las dos propiedades']
+    correcta: 2
+    bien: 'Se llama fusión de declaraciones. Con `type` sería un error.'
+    mal: 'Compila. ¿Qué propiedades tiene el objeto?'
+  - id: compila
+    tipo: compila
+    enunciado: 'Escribe `Resultado`: o `{ ok: true, valor: number }`, o `{ ok: false, error: string }`.'
+    inicio: |-
+      interface Resultado {
+        ok: boolean;
+      }
+
+      function leer(r: Resultado) {
+        return r.ok ? r.valor : r.error;
+      }
+    solucion: |-
+      type Resultado =
+        | { ok: true; valor: number }
+        | { ok: false; error: string };
+
+      function leer(r: Resultado) {
+        return r.ok ? r.valor : r.error;
+      }
+    prueba: |-
+      console.log(leer({ ok: true, valor: 7 }));
+      console.log(leer({ ok: false, error: 'No hay red' }));
+    salida: "7\nNo hay red"
+    pistas:
+      - '«O esto o lo otro» es una unión, y una `interface` no puede serlo.'
+      - '`type Resultado = { … } | { … };`'
+    bien: 'Una unión de objetos: la sección 5 le saca mucho partido.'
+    mal: 'Son dos objetos distintos, separados por `|`.'
+---
+
+export const DOS = `interface Gato { nombre: string }
+type Perro = { nombre: string };
+
+const michi: Gato = { nombre: 'Michi' };
+const toby: Perro = michi;`;
+export const FUSI = `interface Ajustes { tema: string }
+interface Ajustes { letra: number }
+
+const mios: Ajustes = { tema: 'oscuro', letra: 16 };`;
+export const FUST = `type Ajustes = { tema: string };
+type Ajustes = { letra: number };`;
+export const EDITOR = `interface Figura {
+  nombre: string;
+  area(): number;
+}
+
+type Color = 'rojo' | 'azul';
+type FiguraPintada = Figura & { color: Color };
+
+const cuadro: FiguraPintada = {
+  nombre: 'Cuadro',
+  color: 'azul',
+  area: () => 9,
+};
+
+console.log(cuadro.nombre, cuadro.color, cuadro.area());`;
+
+## Míralo
+
+Un gato hecho con `interface` cabe en un perro hecho con `type`:
+
+```ts
+interface Gato { nombre: string }
+type Perro = { nombre: string };
+
+const michi: Gato = { nombre: 'Michi' };
+const toby: Perro = michi;
+```
+
+Para el compilador son la misma forma. Entonces, ¿en qué se diferencian?
+
+## Pruébalo
+
+<Prueba titulo="Declarar dos veces el mismo nombre" opciones={[
+  { v: 'interface', codigo: FUSI, dice: 'Las dos se **suman**. `Ajustes` tiene `tema` y `letra`.' },
+  { v: 'type', codigo: FUST, espera: [2300, 2300], dice: 'Un alias se define una vez.' },
+]} />
+
+## La idea
+
+| | `interface` | `type` |
+|---|---|---|
+| Describir un objeto | Sí | Sí |
+| Uniones, tuplas, primitivos | No | Sí |
+| Ampliar | `extends` | `&` |
+| Declararla otra vez | Se suma | Error |
+| Tipos que calculan (sección 12) | No | Sí |
+
+### Una regla corta
+
+> `interface` para la forma de un objeto. `type` para todo lo demás.
+
+La recomienda la propia guía de TypeScript, y es la de este curso. Muchos equipos usan `type` siempre, y también está bien. Lo que no conviene es mezclar sin criterio.
+
+### Por qué `interface` para los objetos
+
+- **Los mensajes de error la nombran.** Verás `Pedido` en vez de una lista de propiedades.
+- **`extends` avisa.** Si amplías con una propiedad que se contradice, da error ahí mismo. Con `&` no, como verás en la lección que viene.
+- **El compilador la recuerda mejor**, y en proyectos grandes se nota.
+
+### La suma: útil y peligrosa
+
+Dos `interface` con el mismo nombre, en el mismo sitio, se unen. Sirve para añadir propiedades a tipos ajenos, por ejemplo `Window`. En tu código, normalmente es un nombre repetido sin querer.
+
+### No se notan al usarlas
+
+Quien usa `Pedido` no sabe si es una cosa o la otra. Puedes empezar con una y cambiar después sin tocar nada más.
+
+## El código
+
+Las dos juntas: la forma con `interface`, las opciones y la mezcla con `type`.
+
+<Editor archivo="figuras.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2312]} codigo={`type Forma = { lado: number } | { radio: number };\n\ninterface Pintada extends Forma {\n  color: string;\n}`}>
+  <p>«Una interfaz solo puede ampliar un objeto con propiedades conocidas». <code>Forma</code> es una cosa <strong>o</strong> la otra: no hay una sola lista que ampliar. Usa <code>type Pintada = Forma &amp; {'{ color: string }'}</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+`Gato` y `Perro` son dos nombres para la misma forma, y en TypeScript manda la forma. La palabra que elijas no cambia qué cabe: cambia qué más puedes hacer con ese nombre.
+
+```ts
+interface Mascota { nombre: string }
+type Animal = 'gato' | 'perro';
+```
+
+<Resumen>
+
+## En resumen
+
+- Para un objeto, las dos valen.
+- `interface` se puede ampliar y sumar.
+- `type` sirve además para uniones y todo lo demás.
+- Elige una regla y mantenla.
+
+<Esquema slot="dibujo" dos={[['`interface`', 'Objetos', '`extends`'], ['`type`', 'Uniones', 'Tuplas', 'Lo demás']]} />
+
+</Resumen>

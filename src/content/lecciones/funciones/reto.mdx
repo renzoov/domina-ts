@@ -1,0 +1,90 @@
+---
+minutos: 15
+cabecera: 'Reto: funciones'
+pregunta: 'Una cafetería atiende pedidos con funciones. Que cada una diga qué quiere y qué da.'
+resumen: Reto de la sección 4. Parámetros, retornos, callbacks, sobrecargas, this y objetos de opciones.
+ejercicios:
+  - { id: defecto, tipo: opciones, enunciado: 'En `(n = 5)`, ¿qué tipo tiene `n` dentro?', opciones: ['`number | undefined`', '`number`', '`5`'], correcta: 1, bien: 'Siempre hay un número.', mal: 'Si no lo mandan, vale 5.' }
+  - { id: void, tipo: opciones, enunciado: '¿Cabe `() => 5` en `() => void`?', opciones: ['Sí', 'No'], correcta: 0, bien: '`void` dice que no mirarás el resultado.', mal: '`void` no exige que no haya nada.' }
+  - { id: nunca, tipo: opciones, enunciado: '¿Qué tipo de retorno tiene una función que siempre lanza un error?', opciones: ['`void`', '`undefined`', '`never`'], correcta: 2, bien: 'No llega a terminar.', mal: '¿Vuelve alguna vez?' }
+  - { id: firma, tipo: opciones, enunciado: 'Dos sobrecargas encajan con la llamada. ¿Cuál gana?', opciones: ['La primera', 'La más concreta', 'Da error'], correcta: 0, bien: 'De arriba abajo. Pon tú las concretas primero.', mal: 'El compilador no compara: va en orden.' }
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Lee esta cafetería como el compilador.'
+    codigo: |-
+      type Paso = (vaso: string, azucar: number) => string;
+
+      const servir: Paso = (v) => v.toUpperCase();
+      const pasos = [servir];
+      const hechos = pasos.map((paso) => paso('café', 1));
+      const primero = hechos.at(0);
+    preguntas:
+      - { nombre: v, vez: 1, opciones: ['string', 'any', 'number'] }
+      - { nombre: paso, vez: 1, opciones: ['Paso', 'string', 'any'] }
+      - { nombre: primero, vez: 1, opciones: ['string', 'string | undefined', 'Paso'] }
+    bien: 'Un tipo puesto arriba responde por todo lo de abajo.'
+    mal: 'Sigue la pista desde `Paso`.'
+  - id: cafe
+    tipo: compila
+    enunciado: 'Termina la cafetería. `preparar` recibe un objeto de opciones (`bebida`, y `tamanio` y `extras`, que pueden faltar). `atender` llama a `avisar` con cada pedido listo.'
+    inicio: |-
+      type Tamanio = 'chico' | 'grande';
+
+      function preparar(bebida, tamanio, extras) {
+        const mas = extras.length > 0 ? ' con ' + extras.join(' y ') : '';
+        return `${bebida} ${tamanio}${mas}`;
+      }
+
+      function atender(pedidos, avisar) {
+        pedidos.forEach((pedido, i) => avisar(preparar(pedido), i + 1));
+      }
+    solucion: |-
+      type Tamanio = 'chico' | 'grande';
+
+      interface Pedido {
+        bebida: string;
+        tamanio?: Tamanio;
+        extras?: string[];
+      }
+
+      function preparar({ bebida, tamanio = 'chico', extras = [] }: Pedido) {
+        const mas = extras.length > 0 ? ' con ' + extras.join(' y ') : '';
+        return `${bebida} ${tamanio}${mas}`;
+      }
+
+      function atender(pedidos: Pedido[], avisar: (listo: string, turno: number) => void) {
+        pedidos.forEach((pedido, i) => avisar(preparar(pedido), i + 1));
+      }
+    prueba: |-
+      const oidos: string[] = [];
+      atender([{ bebida: 'café' }, { bebida: 'té', tamanio: 'grande', extras: ['limón', 'miel'] }], (listo, turno) => oidos.push(turno + ': ' + listo));
+      console.log(oidos.join('\n'));
+    salida: "1: café chico\n2: té grande con limón y miel"
+    pistas:
+      - 'Crea una interfaz `Pedido` con `tamanio?` y `extras?`.'
+      - 'Desestructura en `preparar`, con valores por defecto: `chico` y una lista vacía.'
+      - '`avisar` recibe un texto y un número, y no importa lo que devuelva.'
+    bien: 'Quien use `atender` no tendrá que anotar nada. Eso es una función bien tipada.'
+    mal: 'Empieza por la interfaz `Pedido`.'
+---
+
+## Cómo va este Reto
+
+Repaso, un archivo para leer y una cafetería donde faltan todos los tipos. Escribe los justos: donde el contexto ya lo dice, no hace falta.
+
+## Lo que ya sabes
+
+- Lo obligatorio, lo opcional y lo que tiene valor por defecto.
+- Cuándo escribir el retorno.
+- Pedir y dar callbacks.
+- Usar un objeto de opciones en vez de una fila de datos.
+
+<Resumen>
+
+## Lo que viene
+
+La sección 5 es el corazón de TypeScript: valores que pueden ser varias cosas, y cómo saber cuál tienes delante.
+
+<Esquema slot="dibujo" camino={['`Pedido`', '`preparar`', '`string`']} />
+
+</Resumen>

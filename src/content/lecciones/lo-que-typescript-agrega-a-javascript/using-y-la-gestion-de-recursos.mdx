@@ -1,0 +1,193 @@
+---
+minutos: 9
+version: '5.2'
+cabecera: '`using`: cerrar lo que abres'
+pregunta: 'Abres un archivo, algo falla en medio y nunca se cierra. ¿Quién se acuerda por ti?'
+resumen: Cómo funciona using, qué es Symbol.dispose, en qué orden se cierran los recursos y en qué se diferencia de try y finally.
+ejercicios:
+  - id: orden
+    tipo: ordena
+    enunciado: 'Se ejecuta este bloque. Ordena lo que se escribe.'
+    pasos: ['`abre A`', '`abre B`', '`trabaja`', '`cierra B`', '`cierra A`']
+    bien: 'Se cierra al revés de como se abrió, como una pila de platos.'
+    mal: 'El último en abrirse es el primero en cerrarse.'
+  - id: fallo
+    tipo: opciones
+    enunciado: 'Dentro del bloque salta un error. ¿Se cierra lo que abriste con `using`?'
+    opciones: ['Sí', 'No']
+    correcta: 0
+    bien: 'Es su razón de ser.'
+    mal: 'Funciona como un `finally`.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Haz que `abrir` devuelva algo que `using` pueda cerrar: al cerrarse, apunta «cerrado».'
+    inicio: |-
+      const diario: string[] = [];
+
+      function abrir(nombre: string) {
+        diario.push('abierto ' + nombre);
+        return { nombre };
+      }
+
+      function trabajar() {
+        using archivo = abrir('notas');
+        diario.push('leyendo ' + archivo.nombre);
+      }
+    solucion: |-
+      const diario: string[] = [];
+
+      function abrir(nombre: string) {
+        diario.push('abierto ' + nombre);
+        return { nombre, [Symbol.dispose]() { diario.push('cerrado'); } };
+      }
+
+      function trabajar() {
+        using archivo = abrir('notas');
+        diario.push('leyendo ' + archivo.nombre);
+      }
+    prueba: |-
+      trabajar();
+      console.log(diario.join(', '));
+    salida: 'abierto notas, leyendo notas, cerrado'
+    pistas:
+      - 'El objeto necesita un método con un nombre especial: `[Symbol.dispose]`.'
+      - '`[Symbol.dispose]() { diario.push(''cerrado''); }`'
+    bien: 'Quien use `abrir` ya no puede olvidarse de cerrar.'
+    mal: 'Añade el método al objeto que devuelve `abrir`.'
+---
+
+export const VIEJO = `function abrir(nombre: string) {
+  console.log('abre', nombre);
+  return { nombre, cerrar() { console.log('cierra', nombre); } };
+}
+
+function leer(falla: boolean) {
+  const archivo = abrir('notas');
+  if (falla) throw new Error('Ilegible');
+  archivo.cerrar();
+}
+
+try { leer(true); } catch (e) { console.log(String(e)); }`;
+export const NUEVO = `function abrir(nombre: string) {
+  console.log('abre', nombre);
+  return { nombre, [Symbol.dispose]() { console.log('cierra', nombre); } };
+}
+
+function leer(falla: boolean) {
+  using archivo = abrir('notas');
+  if (falla) throw new Error('Ilegible');
+}
+
+try { leer(true); } catch (e) { console.log(String(e)); }`;
+export const EDITOR = `class Conexion implements Disposable {
+  #nombre: string;
+  constructor(nombre: string) {
+    this.#nombre = nombre;
+    console.log('abre', nombre);
+  }
+  pedir(que: string) { return this.#nombre + ' responde ' + que; }
+  [Symbol.dispose]() { console.log('cierra', this.#nombre); }
+}
+
+function trabajar() {
+  using usuarios = new Conexion('usuarios');
+  using pedidos = new Conexion('pedidos');
+
+  console.log(pedidos.pedir('3 líneas'));
+  return usuarios.pedir('Ana');
+}
+
+console.log(trabajar());`;
+
+## Míralo
+
+Algo falla después de abrir:
+
+<Prueba titulo="¿Se cierra?" corre opciones={[
+  { v: 'A mano', codigo: VIEJO, dice: 'El error salta antes de `cerrar()`. El archivo se queda abierto.' },
+  { v: 'Con using', codigo: NUEVO, dice: 'Se cierra **antes** de que el error salga de la función. Nadie tuvo que acordarse.' },
+]} />
+
+## Pruébalo
+
+<Recorre titulo="Abrir, usar, cerrar" codigo={EDITOR} pasos={[
+  { l: 1, dice: '`Disposable` es la interfaz de «algo que se puede cerrar».' },
+  { l: 8, dice: 'Este método es lo que `using` llamará. Su nombre es un símbolo, para que no choque con ninguno tuyo.' },
+  { l: 12, ve: ['usuarios', 1], dice: '`using` funciona como `const`, y además promete cerrar.' },
+  { l: 13, dice: 'El segundo recurso.' },
+  { l: 16, dice: 'Se calcula lo que se devuelve. **Después** se cierran: primero `pedidos`, luego `usuarios`.' },
+]} />
+
+## La idea
+
+Archivos, conexiones, temporizadores, permisos: hay cosas que se **abren** y hay que **cerrar**. Olvidarlo no da error enseguida. Da un programa que un martes deja de responder.
+
+`using` declara una variable y, al salir del bloque, llama a su método `[Symbol.dispose]()`. Pase lo que pase: que acabe, que haya un `return` o que salte un error.
+
+### Antes se hacía así
+
+```ts
+function abrir() { return { cerrar() {} }; }
+
+const archivo = abrir();
+try {
+  // trabajar
+} finally {
+  archivo.cerrar();
+}
+```
+
+Funciona. Con dos recursos hay que meter uno dentro de otro, y con tres ya nadie lo hace bien.
+
+### Reglas
+
+- Vale solo para el **bloque** donde está escrito, como `const`.
+- Se cierran **en orden inverso**.
+- El valor puede ser `null` o `undefined`: entonces no hace nada.
+- Si cerrar necesita esperar, se usa `await using` y `[Symbol.asyncDispose]`.
+
+### ¿Quién lo trae ya?
+
+Cada vez más cosas de Node: archivos, temporizadores, servidores de prueba. En los navegadores y herramientas que aún no lo entienden, `tsc` lo traduce si tu `target` es `ES2022` o anterior.
+
+No es un invento de TypeScript: es una propuesta de JavaScript que TypeScript adoptó pronto.
+
+## El código
+
+Añade un `throw new Error('ups')` en medio de `trabajar`. Las dos se cierran igual.
+
+<Editor archivo="conexiones.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2741]} codigo={`function abrir() {\n  return { cerrar() {} };\n}\n\nfunction leer() {\n  using archivo = abrir();\n}`}>
+  <p>Falta <code>[Symbol.dispose]</code>. Un método llamado <code>cerrar</code> es solo un nombre: <code>using</code> busca el suyo.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+`using` se acuerda por ti:
+
+```ts
+function abrir(nombre: string) {
+  return { nombre, [Symbol.dispose]() { console.log('cierra', nombre); } };
+}
+
+function leer() {
+  using archivo = abrir('notas');
+  return archivo.nombre.length;
+} // aquí se cierra, siempre
+```
+
+<Resumen>
+
+## En resumen
+
+- `using` cierra al salir del bloque, pase lo que pase.
+- Llama a `[Symbol.dispose]()`.
+- Cierra al revés de como abriste.
+- `await using` si cerrar lleva tiempo.
+
+<Esquema slot="dibujo" camino={['abre A', 'abre B', 'cierra B', 'cierra A']} />
+
+</Resumen>

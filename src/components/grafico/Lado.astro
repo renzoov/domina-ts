@@ -1,0 +1,31 @@
+---
+// Lado a lado: el .ts y el JavaScript que sale. Lo que se borra y lo que se agrega lo calcula una comparación, palabra por palabra.
+import { enLinea, pinta } from '../../util/pinta';
+import { revisa } from '../../util/revisa';
+import type { Opciones } from '../../motor/nucleo';
+interface Props { titulo?: string; codigo: string; opciones?: Opciones; espera?: number[] }
+const { titulo = 'Lo que se borra al compilar', codigo, opciones, espera } = Astro.props;
+const js = (await revisa(codigo, { opciones, espera, donde: 'Lado' })).js.replace(/^"use strict";\n/, '').trimEnd();
+const parte = (s: string) => [...s.matchAll(/\w+|[^\w\s]/g)].map((x) => ({ t: x[0], i: x.index }));
+const a = parte(codigo), b = parte(js), L = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
+for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) L[i][j] = a[i].t === b[j].t ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+const fuera: [number, number][] = [], nuevo: [number, number][] = [];
+for (let i = 0, j = 0; i < a.length || j < b.length;) {
+  if (i < a.length && j < b.length && a[i].t === b[j].t) { i++; j++; }
+  else if (j >= b.length || (i < a.length && L[i + 1][j] >= L[i][j + 1])) { fuera.push([a[i].i, a[i].i + a[i].t.length]); i++; }
+  else { nuevo.push([b[j].i, b[j].i + b[j].t.length]); j++; }
+}
+/** Une los trozos separados solo por espacios de la misma línea y los envuelve. */
+const envuelve = (s: string, rs: [number, number][], cl: string) => { const u: [number, number][] = []; rs.forEach((r) => { const p = u.at(-1); if (p && /^[ \t]*$/.test(s.slice(p[1], r[0]))) p[1] = r[1]; else u.push([...r]); }); let h = '', i = 0; u.forEach(([x, y]) => { h += pinta(s.slice(i, x)) + `<span class="${cl}">${pinta(s.slice(x, y))}</span>`; i = y; }); return h + pinta(s.slice(i)); };
+---
+<div class="panel ladoa">
+  <div class="cab"><b set:html={enLinea(titulo)} /></div>
+  <div class="dosc">
+    <div><p>TypeScript</p><pre class="cod" tabindex="0"><code set:html={envuelve(codigo, fuera, 'seva')} /></pre></div>
+    <div><p>JavaScript que sale</p><pre class="cod" tabindex="0"><code set:html={js ? envuelve(js, nuevo, 'llega') : '<span class="cm">// nada: todo eran tipos</span>'} /></pre></div>
+  </div>
+  <p class="leye"><span class="seva">se borra</span>{nuevo.length > 0 && <span class="llega">se agrega</span>}</p>
+</div>
+<style is:global>
+  .dosc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}.dosc>div{border-bottom:1px solid var(--borde)}.dosc>div+div{border-left:1px solid var(--borde)}.dosc p{padding:9px 18px;font-weight:700;color:var(--a2);font-size:15px}.dosc .cod{min-height:calc(100% - 44px)}.seva,.seva *{color:#ffc7bd!important}.seva{background:#ff6b5e40;border-radius:4px;text-decoration:line-through #ff6b5e 1.5px}.llega{background:#3ee07f33;border-radius:4px;box-shadow:0 2px 0 var(--ok)}.leye{display:flex;gap:14px;padding:12px 18px;font-size:15px}.leye span{padding:2px 9px}
+</style>

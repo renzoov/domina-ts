@@ -1,0 +1,163 @@
+---
+minutos: 8
+cabecera: '`Record`, `Exclude`, `Extract` y `NonNullable`'
+pregunta: 'Tienes una unión con seis estados y necesitas cuatro. ¿La escribes otra vez?'
+resumen: Cómo crear objetos con Record y filtrar uniones con Exclude, Extract y NonNullable.
+ejercicios:
+  - id: pareja
+    tipo: opciones
+    enunciado: '¿Cuál quita opciones de una **unión**?'
+    opciones: ['`Omit`', '`Exclude`', 'Los dos']
+    correcta: 1
+    bien: '`Omit` es para propiedades de un objeto; `Exclude`, para opciones de una unión.'
+    mal: 'Uno trabaja con objetos y otro con uniones.'
+  - id: tipos
+    tipo: tipos
+    enunciado: 'A partir de `Evento`, saca los de teclado y los que no son de teclado.'
+    inicio: |-
+      type Evento =
+        | { tipo: 'tecla'; codigo: string }
+        | { tipo: 'clic'; x: number }
+        | { tipo: 'rueda'; giro: number };
+
+      type Teclado = Evento;
+      type Raton = Evento;
+    solucion: |-
+      type Evento =
+        | { tipo: 'tecla'; codigo: string }
+        | { tipo: 'clic'; x: number }
+        | { tipo: 'rueda'; giro: number };
+
+      type Teclado = Extract<Evento, { tipo: 'tecla' }>;
+      type Raton = Exclude<Evento, { tipo: 'tecla' }>;
+    pruebas:
+      - { si: 'Teclado', da: "{ tipo: 'tecla'; codigo: string }" }
+      - { si: "Raton['tipo']", da: "'clic' | 'rueda'" }
+    pistas:
+      - '`Extract` se queda con los que encajan; `Exclude`, con los que no.'
+      - 'Basta con describir la etiqueta: `{ tipo: ''tecla'' }`.'
+    bien: 'Con uniones discriminadas funcionan de maravilla.'
+    mal: 'El segundo hueco es lo que buscas o lo que quitas.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Haz que `precios` tenga una entrada obligatoria por cada talla, menos `XL`, que no se vende.'
+    inicio: |-
+      type Talla = 'S' | 'M' | 'L' | 'XL';
+
+      const precios: Record<Talla, number> = { S: 10, M: 12, L: 14 };
+    solucion: |-
+      type Talla = 'S' | 'M' | 'L' | 'XL';
+
+      const precios: Record<Exclude<Talla, 'XL'>, number> = { S: 10, M: 12, L: 14 };
+    prueba: 'console.log(precios.S + precios.L);'
+    salida: '24'
+    pistas:
+      - 'Quita `''XL''` de la unión antes de dársela a `Record`.'
+      - '`Exclude<Talla, ''XL''>`'
+    bien: 'Si mañana llega la `XS`, te pedirá su precio.'
+    mal: 'No toques `Talla`.'
+---
+
+export const EDITOR = `type Estado = 'nuevo' | 'pagado' | 'enviado' | 'entregado' | 'anulado';
+
+type Activo = Exclude<Estado, 'entregado' | 'anulado'>;
+type Final = Extract<Estado, 'entregado' | 'anulado'>;
+
+const siguiente: Record<Activo, Estado> = {
+  nuevo: 'pagado',
+  pagado: 'enviado',
+  enviado: 'entregado',
+};
+
+const esFinal = (e: Estado): e is Final => e === 'entregado' || e === 'anulado';
+
+function avanzar(estado: Estado): Estado {
+  return esFinal(estado) ? estado : siguiente[estado];
+}
+
+console.log(avanzar('nuevo'), avanzar('enviado'), avanzar('anulado'));`;
+
+## Míralo
+
+Un pedido entregado o anulado ya no avanza. La tabla sí los pide:
+
+<Codigo espera={[2739]} codigo={`type Estado = 'nuevo' | 'pagado' | 'entregado' | 'anulado';\n\nconst siguiente: Record<Estado, Estado> = {\n  nuevo: 'pagado',\n  pagado: 'entregado',\n};`}>
+  <p>Faltan <code>entregado</code> y <code>anulado</code>. No quieres ponerlos: quieres <strong>quitarlos de la lista</strong>.</p>
+</Codigo>
+
+## Pruébalo
+
+<Tubo titulo="Filtrar una unión" tipos antes={"type Estado = 'nuevo' | 'pagado' | 'anulado';\ntype Dato = string | number | null | undefined;"} codigo={'type Nada = never'} rotulo="filtro" llamadas={[
+  { v: "Exclude<Estado, 'anulado'>", entra: "'nuevo' | 'pagado' | 'anulado'", dice: 'Quita las que digas.' },
+  { v: "Extract<Estado, 'nuevo' | 'roto'>", entra: "'nuevo' | 'pagado' | 'anulado'", dice: 'Se queda con las que estén en las dos. `\'roto\'` no estaba.' },
+  { v: 'Extract<Dato, string | null>', entra: 'string | number | null | undefined', dice: 'También con tipos que no son literales.' },
+  { v: 'NonNullable<Dato>', entra: 'string | number | null | undefined', dice: 'Quita `null` y `undefined` de golpe.' },
+]} />
+
+## La idea
+
+### `Record<Claves, Valor>`
+
+Crea un objeto con esas claves, y el mismo tipo de valor en todas. Ya lo conoces de la sección 3. Con una unión, **todas son obligatorias**.
+
+### Los tres filtros de uniones
+
+| | Se queda con |
+|---|---|
+| `Exclude<U, X>` | Las opciones de `U` que **no** caben en `X` |
+| `Extract<U, X>` | Las que **sí** caben |
+| `NonNullable<U>` | Todas menos `null` y `undefined` |
+
+### `Omit` y `Exclude` se confunden
+
+Los dos quitan, pero de sitios distintos:
+
+- `Omit<Usuario, 'id'>`: quita una **propiedad** de un objeto.
+- `Exclude<Estado, 'anulado'>`: quita una **opción** de una unión.
+
+### Mejor quitar que copiar
+
+`Exclude<Estado, 'anulado'>` sigue al original: si añades un estado, aparece. Una copia a mano se queda atrás.
+
+Pregúntate qué quieres que pase con los estados futuros. Si deben entrar, `Exclude`. Si no, `Extract`, o una lista escrita.
+
+### Tampoco avisan de las erratas
+
+`Exclude<Estado, 'anuladoo'>` no da error y no quita nada. Si importa, compruébalo mirando el tipo.
+
+## El código
+
+Añade `'devuelto'` a `Estado`. ¿Dónde aparece, y quién te pide algo?
+
+<Editor archivo="estados.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={`interface Perfil { foto?: string | null }\n\ntype Foto = NonNullable<Perfil['foto']>;\nconst mia: Foto = null;`}>
+  <p><code>NonNullable</code> quitó las dos ausencias, y queda <code>string</code>. Va muy bien para nombrar «el dato, cuando lo hay».</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+```ts
+type Estado = 'nuevo' | 'pagado' | 'entregado' | 'anulado';
+type Activo = Exclude<Estado, 'entregado' | 'anulado'>;
+
+const siguiente: Record<Activo, Estado> = {
+  nuevo: 'pagado',
+  pagado: 'entregado',
+};
+```
+
+<Resumen>
+
+## En resumen
+
+- `Record` crea un objeto a partir de unas claves.
+- `Exclude` quita opciones y `Extract` las elige.
+- `NonNullable` quita `null` y `undefined`.
+- `Omit` es para propiedades; `Exclude`, para uniones.
+
+<Esquema slot="dibujo" camino={["`'a' | 'b' | 'c'`", "`Exclude<…, 'b'>`", "`'a' | 'c'`"]} />
+
+</Resumen>

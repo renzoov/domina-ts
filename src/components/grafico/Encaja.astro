@@ -1,0 +1,31 @@
+---
+// Lo que pide un tipo frente a lo que trae un objeto: qué propiedades encajan, cuáles faltan y cuáles sobran.
+import { enLinea, escapar } from '../../util/pinta';
+import { revisa } from '../../util/revisa';
+interface Props { titulo: string; tipo: string; pide: [string, string][]; casos: { v: string; tiene: [string, string][]; /** Se guarda antes en una variable */ porVariable?: boolean; espera?: number[]; dice: string }[] }
+const { titulo, tipo, pide, casos } = Astro.props;
+const vs = await Promise.all(casos.map(async (c) => {
+  const o = `{ ${c.tiene.map(([k, v]) => `${k}: ${v}`).join(', ')} }`, r = await revisa(`interface ${tipo} { ${pide.map(([k, t]) => `${k}: ${t}`).join('; ')} }\n${c.porVariable ? `const otro = ${o};\nconst x: ${tipo} = otro;` : `const x: ${tipo} = ${o};`}`, { espera: c.espera, donde: `Encaja «${c.v}»` });
+  return { ...c, mal: r.errores[0]?.texto.split('\n')[0] };
+}));
+const fila = (k: string) => k.replace('?', '');
+---
+<div class="panel" data-encaja>
+  <div class="cab"><b set:html={enLinea(titulo)} /></div>
+  <div class="seg pad" role="group" aria-label="Elige un objeto">{vs.map((c, i) => <button type="button" aria-pressed={i === 0 ? 'true' : 'false'}>{c.v}</button>)}</div>
+  {vs.map((c, i) => { const falta = pide.filter(([k]) => !c.tiene.some(([x]) => x === fila(k))), sobra = c.tiene.filter(([k]) => !pide.some(([x]) => fila(x) === k)); return <div data-caso hidden={i > 0}>
+    <div class="enc"><p>{tipo} pide</p><p>El objeto trae</p>
+      {pide.map(([k, t]) => { const x = c.tiene.find(([y]) => y === fila(k)); return <><code>{k}: {t}</code><code class={x ? 'enc-si' : 'enc-no'}>{x ? `${x[0]}: ${x[1]}` : k.endsWith('?') ? 'no está, y no pasa nada' : 'falta'}</code></>; })}
+      {sobra.map(([k, v]) => <><code class="enc-va">no lo pide</code><code class="enc-so">{k}: {v}</code></>)}
+    </div>
+    {c.mal ? <p class="fm pad0" lang="en" set:html={escapar(c.mal)} /> : <p class="sn pad0">Sin errores del compilador</p>}
+    <p class="di" set:html={enLinea(c.dice)} />
+  </div>; })}
+</div>
+<script>
+  import { marca, todos } from '../../guiones/comun';
+  todos('[data-encaja]').forEach((c) => { const bs = todos('.seg button', c), hs = todos('[data-caso]', c); bs.forEach((b, i) => { b.onclick = () => { marca(bs, i); hs.forEach((h, k) => { h.hidden = k !== i; }); }; }); });
+</script>
+<style is:global>
+  .enc{display:grid;grid-template-columns:1fr 1fr;gap:8px 0;padding:14px 16px;background:var(--codf);border-block:1px solid var(--borde)}.enc p{font-weight:900;color:var(--a2);padding-left:6px}.enc code{padding:10px 12px;font-size:15px;font-weight:600;overflow-wrap:anywhere;border:2px solid var(--a3);border-right:0;border-radius:10px 0 0 10px}.enc code:is(.enc-si,.enc-no,.enc-so){border:2px solid var(--ok);border-radius:0 24px 24px 0;margin-left:0;background:color-mix(in srgb,var(--ok) 15%,var(--codf));animation:encaja .45s ease-out}.enc code.enc-no{border:2px dashed var(--no);background:none;color:var(--no);margin-left:14px;border-radius:10px 24px 24px 10px}.enc code.enc-so{border-color:var(--a1);background:color-mix(in srgb,var(--a1) 18%,var(--codf));margin-left:14px;border-radius:10px 24px 24px 10px}.enc code.enc-va{border:0;color:var(--texto2);font-weight:400}@keyframes encaja{from{transform:translateX(40px);opacity:0}}.sn{font-weight:700;color:var(--ok)}
+</style>

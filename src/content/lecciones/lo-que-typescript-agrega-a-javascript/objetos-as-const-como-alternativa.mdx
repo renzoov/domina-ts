@@ -1,0 +1,170 @@
+---
+minutos: 8
+cabecera: 'Objetos `as const` como alternativa'
+pregunta: '¿Se puede tener lo bueno de un `enum` usando solo JavaScript?'
+resumen: Cómo sustituir un enum por un objeto as const o por una unión de textos y cuál elegir en cada caso.
+ejercicios:
+  - id: elegir
+    tipo: opciones
+    enunciado: 'Solo necesitas limitar un parámetro a tres textos. ¿Qué es lo más sencillo?'
+    opciones: ['Un `enum`', 'Un objeto `as const`', 'Una unión: `''S'' | ''M'' | ''L''`']
+    correcta: 2
+    bien: 'Una línea, y se borra entera.'
+    mal: 'Hay algo más corto.'
+  - id: tipos
+    tipo: tipos
+    enunciado: 'Saca el tipo `Rol` del objeto: tiene que ser la unión de sus **valores**.'
+    inicio: |-
+      const Rol = { Admin: 'admin', Lector: 'lector' } as const;
+      type Rol = keyof typeof Rol;
+    solucion: |-
+      const Rol = { Admin: 'admin', Lector: 'lector' } as const;
+      type Rol = (typeof Rol)[keyof typeof Rol];
+    pruebas:
+      - { si: 'Rol', da: "'admin' | 'lector'" }
+      - { si: "Rol extends string ? 'si' : 'no'", da: "'si'" }
+    pistas:
+      - 'Ahora mismo te da las claves: `''Admin'' | ''Lector''`.'
+      - 'Entra en el objeto con esas claves: `(typeof Rol)[…]`.'
+    bien: 'Una línea que copiarás mucho.'
+    mal: 'Quieres lo que hay **dentro** de cada clave.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Sustituye el `enum` por un objeto `as const` con su tipo. Lo demás no se toca.'
+    inicio: |-
+      enum Color { Rojo = '#f00', Azul = '#00f' }
+
+      function pintar(color: Color) { return 'color: ' + color; }
+
+      const directo = pintar('#f00');
+      const porNombre = pintar(Color.Azul);
+    solucion: |-
+      const Color = { Rojo: '#f00', Azul: '#00f' } as const;
+      type Color = (typeof Color)[keyof typeof Color];
+
+      function pintar(color: Color) { return 'color: ' + color; }
+
+      const directo = pintar('#f00');
+      const porNombre = pintar(Color.Azul);
+    prueba: 'console.log(directo, porNombre);'
+    salida: 'color: #f00 color: #00f'
+    pistas:
+      - 'Primero el objeto, con dos puntos en vez de `=`.'
+      - 'Después el tipo, con el mismo nombre: `type Color = (typeof Color)[keyof typeof Color]`.'
+    bien: 'Ahora valen el nombre y el texto directo.'
+    mal: 'Son dos líneas: el objeto y su tipo.'
+---
+
+export const T1 = `enum Estado { Nuevo = 'nuevo', Pagado = 'pagado' }
+
+const a: Estado = Estado.Nuevo;
+const b: Estado = 'pagado';`;
+export const T2 = `const Estado = { Nuevo: 'nuevo', Pagado: 'pagado' } as const;
+type Estado = (typeof Estado)[keyof typeof Estado];
+
+const a: Estado = Estado.Nuevo;
+const b: Estado = 'pagado';`;
+export const T3 = `type Estado = 'nuevo' | 'pagado';
+
+const a: Estado = 'nuevo';
+const b: Estado = 'pagado';`;
+export const EDITOR = `const Estado = {
+  Nuevo: 'nuevo',
+  Pagado: 'pagado',
+  Enviado: 'enviado',
+} as const;
+type Estado = (typeof Estado)[keyof typeof Estado];
+
+const nombres: Record<Estado, string> = {
+  nuevo: 'Recién llegado',
+  pagado: 'Cobrado',
+  enviado: 'En camino',
+};
+
+function leer(texto: string): Estado | undefined {
+  return Object.values(Estado).find((e) => e === texto);
+}
+
+const dato = leer('pagado');
+console.log(dato && nombres[dato], leer('roto'));`;
+
+## Míralo
+
+Tres maneras de decir lo mismo:
+
+<Prueba titulo="Dos estados" opciones={[
+  { v: 'enum', codigo: T1, espera: [2322], dice: 'Solo acepta su nombre. El texto suelto, no.' },
+  { v: 'as const', codigo: T2, dice: 'Acepta el nombre **y** el texto. Es un objeto normal de JavaScript.' },
+  { v: 'Unión', codigo: T3, dice: 'Acepta el texto. Y no genera nada.' },
+]} />
+
+## Pruébalo
+
+Lo que queda de cada una:
+
+<Lado titulo="Con `as const`, lo que escribiste" codigo={T2} />
+
+## La idea
+
+El patrón son dos líneas con **el mismo nombre**:
+
+```ts
+const Estado = { Nuevo: 'nuevo', Pagado: 'pagado' } as const;
+type Estado = (typeof Estado)[keyof typeof Estado];
+```
+
+La primera es un valor. La segunda, un tipo: «lo que hay dentro de `Estado`, en cualquiera de sus claves». Como viven en mundos distintos, no chocan, y al usarlo parece un `enum`.
+
+### ¿Cuál elijo?
+
+| Necesitas… | Usa |
+|---|---|
+| Solo limitar valores | Una unión de textos |
+| Recorrerlos o ponerles nombre | Un objeto `as const` |
+| Seguir lo que ya hay en el proyecto | Su `enum` |
+
+Empieza siempre por la unión. El editor te sugiere los valores igual, y para datos de fuera es lo más cómodo.
+
+### Lo que ganas frente a `enum`
+
+- Es JavaScript: funciona en cualquier herramienta.
+- Los textos que llegan de fuera encajan sin traducirlos.
+- No hay reglas nuevas que aprender.
+
+### Lo que pierdes
+
+- El nombre. En los errores verás `'nuevo' | 'pagado'`, y no `Estado`.
+- Son dos líneas en vez de una, y la segunda asusta la primera vez.
+
+## El código
+
+Añade `Devuelto: 'devuelto'` al objeto. `nombres` pedirá su texto al momento.
+
+<Editor archivo="estados.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={`const Estado = { Nuevo: 'nuevo', Pagado: 'pagado' };\ntype Estado = (typeof Estado)[keyof typeof Estado];\n\nconst a: Estado = 42;\nconst b: Estado = 'lo que sea';`}>
+  <p>El error de <code>42</code> es lógico. Lo grave es que <code>'lo que sea'</code> <strong>sí</strong> pasa. Falta <code>as const</code>: sin él, <code>Estado</code> es un simple <code>string</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Sí: un objeto, `as const` y una línea de tipo. O todavía menos, si no necesitas recorrerlo:
+
+```ts
+type Estado = 'nuevo' | 'pagado';
+```
+
+<Resumen>
+
+## En resumen
+
+- Una unión de textos cubre la mayoría de casos.
+- Un objeto `as const` se puede además recorrer.
+- El tipo se saca del objeto, con el mismo nombre.
+- Sin `as const`, el tipo es `string`.
+
+<Esquema slot="dibujo" camino={['Objeto', '`as const`', '`typeof`', "`'nuevo' | 'pagado'`"]} />
+
+</Resumen>

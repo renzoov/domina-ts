@@ -1,0 +1,108 @@
+---
+minutos: 15
+cabecera: 'Reto: objetos'
+pregunta: 'Una agenda de contactos con datos que faltan, claves que no conoces y cosas que no se deben tocar.'
+resumen: Reto de la sección 3. Propiedades opcionales, readonly, extends, propiedades de más y claves dinámicas.
+ejercicios:
+  - { id: opcional, tipo: opciones, enunciado: '`edad?: number`. Al leer `persona.edad`, ¿qué tipo tiene?', opciones: ['`number`', '`number | undefined`', '`number | null`'], correcta: 1, bien: 'Puede no estar.', mal: '¿Qué da JavaScript al leer algo que no está?' }
+  - { id: sobra, tipo: opciones, enunciado: '¿Cuándo avisa de una propiedad de más?', opciones: ['Siempre', 'Cuando el objeto se escribe en el mismo sitio donde se entrega', 'Nunca'], correcta: 1, bien: 'Desde una variable, lo que sobra se permite.', mal: 'Depende de dónde esté escrito el objeto.' }
+  - { id: solo, tipo: opciones, enunciado: '`readonly amigos: string[]`. ¿Se puede hacer `amigos.push(''Eva'')`?', opciones: ['Sí', 'No'], correcta: 0, bien: 'Protege la propiedad, no la lista. Para eso, `readonly string[]`.', mal: '`readonly` solo llega al primer nivel.' }
+  - { id: mezcla, tipo: opciones, enunciado: '¿Qué usas para «o un texto, o un número»?', opciones: ['`interface`', '`type`', 'Cualquiera de las dos'], correcta: 1, bien: 'Una unión solo se nombra con `type`.', mal: '`interface` describe objetos.' }
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Lee este archivo como el compilador.'
+    codigo: |-
+      interface Persona { nombre: string; mascota?: { nombre: string } }
+      interface Medico extends Persona { colegiado: number }
+      declare const eva: Medico;
+
+      const numero = eva.colegiado;
+      const mascota = eva.mascota;
+      const apodo = mascota?.nombre ?? 'Sin mascota';
+    preguntas:
+      - { nombre: numero, vez: 1, opciones: ['number', 'string', 'Medico'] }
+      - { nombre: mascota, vez: 2, opciones: ['{ nombre: string; }', '{ nombre: string; } | undefined', 'string'] }
+      - { nombre: apodo, vez: 1, opciones: ['string', 'string | undefined', "'Sin mascota'"] }
+    bien: 'El `?? ` quitó el `undefined` del último.'
+    mal: '¿Puede faltar? ¿Y después de `??`?'
+  - id: agenda
+    tipo: compila
+    enunciado: 'Completa la agenda. `Contacto` amplía `Persona` con un `telefono` que puede faltar, y `agrupar` junta los nombres por ciudad.'
+    inicio: |-
+      interface Persona {
+        readonly id: number;
+        nombre: string;
+        ciudad: string;
+      }
+
+      function llamar(c: Contacto) {
+        return `${c.nombre}: ${c.telefono}`;
+      }
+
+      function agrupar(lista: readonly Contacto[]) {
+        const grupos = {};
+        for (const c of lista) {
+          grupos[c.ciudad].push(c.nombre);
+        }
+        return grupos;
+      }
+    solucion: |-
+      interface Persona {
+        readonly id: number;
+        nombre: string;
+        ciudad: string;
+      }
+
+      interface Contacto extends Persona {
+        telefono?: string;
+      }
+
+      function llamar(c: Contacto) {
+        return `${c.nombre}: ${c.telefono ?? 'sin teléfono'}`;
+      }
+
+      function agrupar(lista: readonly Contacto[]) {
+        const grupos: Record<string, string[]> = {};
+        for (const c of lista) {
+          grupos[c.ciudad] = [...(grupos[c.ciudad] ?? []), c.nombre];
+        }
+        return grupos;
+      }
+    prueba: |-
+      const agenda: Contacto[] = [
+        { id: 1, nombre: 'Ana', ciudad: 'Quito', telefono: '600123' },
+        { id: 2, nombre: 'Luis', ciudad: 'Lima' },
+        { id: 3, nombre: 'Eva', ciudad: 'Quito' },
+      ];
+      console.log(llamar(agenda[0]));
+      console.log(llamar(agenda[1]));
+      console.log(agrupar(agenda));
+    salida: "Ana: 600123\nLuis: sin teléfono\n{ Quito: [ 'Ana', 'Eva' ], Lima: [ 'Luis' ] }"
+    pistas:
+      - 'Empieza por `interface Contacto extends Persona`.'
+      - 'Si falta el teléfono, tiene que escribir «sin teléfono».'
+      - '`grupos` es `Record<string, string[]>`, y la primera vez que sale una ciudad no hay lista todavía.'
+    bien: 'Datos que faltan, claves desconocidas y nada que se rompa.'
+    mal: 'Hay tres cosas: el tipo que falta, el teléfono y los grupos.'
+---
+
+## Cómo va este Reto
+
+Repaso, un archivo para leer y una agenda para terminar. En la agenda, compilar no basta: también tiene que escribir lo correcto cuando falta un dato.
+
+## Lo que ya sabes
+
+- Describir objetos y ampliarlos con `extends`.
+- Distinguir «puede faltar» de «está vacío».
+- Hasta dónde protege `readonly`.
+- Leer claves que quizá no existan.
+
+<Resumen>
+
+## Lo que viene
+
+La sección 4 es de funciones: lo que entra, lo que sale y las que se pasan unas a otras.
+
+<Esquema slot="dibujo" cajas={['`Persona`', '`Contacto`', '`telefono?`']} />
+
+</Resumen>

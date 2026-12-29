@@ -1,0 +1,110 @@
+---
+minutos: 18
+cabecera: 'Reto: diseñar con tipos'
+pregunta: 'Un programa que compila y falla en cuatro sitios. ¿Lo rediseñas para que no pueda?'
+resumen: Reto final de la ruta 1. Rediseña un pequeño programa de reservas para que sus errores no se puedan escribir.
+ejercicios:
+  - { id: fases, tipo: opciones, enunciado: '`{ pagado: boolean; anulado: boolean; fechaPago?: Date }`. ¿Qué le pasa?', opciones: ['Nada', 'Permite situaciones que no existen', 'Falta un `readonly`'], correcta: 1, bien: 'Pagado, anulado y sin fecha, todo a la vez.', mal: 'Prueba a combinar los tres.' }
+  - { id: xor, tipo: opciones, enunciado: '`{ a: string } | { b: string }`. ¿Admite `{ a: ''1'', b: ''2'' }`?', opciones: ['Sí', 'No'], correcta: 0, bien: 'Una unión admite también las dos.', mal: '¿Cabe ese objeto en alguna de las dos?' }
+  - { id: marca, tipo: opciones, enunciado: '¿Qué evita una marca?', opciones: ['Que el número sea negativo', 'Que se mezclen dos tipos con la misma forma', 'Que se modifique'], correcta: 1, bien: 'El control de los valores lo hace la función que la pone.', mal: 'Piensa en dos ids que son números.' }
+  - { id: entra, tipo: opciones, enunciado: '¿Qué hace cómoda a una función?', opciones: ['Pedir poco y devolver algo concreto', 'Pedir algo concreto y devolver de todo', 'Que todo sea opcional'], correcta: 0, bien: 'Generosa al entrar, precisa al salir.', mal: 'Ponte en el lugar de quien la llama.' }
+  - id: detective
+    tipo: detective
+    enunciado: 'La reserva está anulada y se cobra igual. ¿Qué línea se olvidó de una de las propiedades?'
+    codigo: |-
+      interface Reserva { pagada: boolean; anulada: boolean; total: number }
+      function pendiente(r: Reserva) {
+        return r.pagada ? 0 : r.total;
+      }
+      const r: Reserva = { pagada: false, anulada: true, total: 90 };
+      console.log('Te falta pagar', pendiente(r));
+    linea: 3
+    salida: Te falta pagar 90
+    bien: 'Con dos interruptores, es fácil mirar solo uno. Ahora, arréglalo desde el tipo.'
+    mal: 'Busca dónde se decide cuánto falta.'
+  - id: final
+    tipo: compila
+    enunciado: 'El reto final. Una `Reserva` está `pendiente` (con `total`), `pagada` (con `total` y `recibo`) o `anulada` (con `motivo`). `pagar` devuelve un `Result`: falla con `ya-pagada` o `anulada`. Escribe los tipos y termina las dos funciones.'
+    inicio: |-
+      type Result<T, E> = { ok: true; valor: T } | { ok: false; error: E };
+
+      interface Reserva {
+        estado: string;
+        total?: number;
+        recibo?: string;
+        motivo?: string;
+      }
+
+      function pagar(r: Reserva, recibo: string) {
+        return { estado: 'pagada', total: r.total, recibo };
+      }
+
+      function resumen(r: Reserva): string {
+        switch (r.estado) {
+          case 'pendiente': return 'Faltan ' + r.total.toFixed(2);
+          case 'pagada': return 'Recibo ' + r.recibo.toUpperCase();
+        }
+      }
+    solucion: |-
+      type Result<T, E> = { ok: true; valor: T } | { ok: false; error: E };
+
+      interface Pendiente { estado: 'pendiente'; total: number }
+      interface Pagada { estado: 'pagada'; total: number; recibo: string }
+      interface Anulada { estado: 'anulada'; motivo: string }
+      type Reserva = Pendiente | Pagada | Anulada;
+
+      function pagar(r: Reserva, recibo: string): Result<Pagada, 'ya-pagada' | 'anulada'> {
+        if (r.estado === 'pagada') return { ok: false, error: 'ya-pagada' };
+        if (r.estado === 'anulada') return { ok: false, error: 'anulada' };
+        return { ok: true, valor: { estado: 'pagada', total: r.total, recibo } };
+      }
+
+      function resumen(r: Reserva): string {
+        switch (r.estado) {
+          case 'pendiente': return 'Faltan ' + r.total.toFixed(2);
+          case 'pagada': return 'Recibo ' + r.recibo.toUpperCase();
+          case 'anulada': return 'Anulada: ' + r.motivo;
+        }
+      }
+    prueba: |-
+      const uno: Reserva = { estado: 'pendiente', total: 90 };
+      const dos: Reserva = { estado: 'anulada', motivo: 'lluvia' };
+      // @ts-expect-error: una reserva pagada necesita su recibo
+      const tres: Reserva = { estado: 'pagada', total: 90 };
+      const a = pagar(uno, 'r-1');
+      const b = pagar(dos, 'r-2');
+      console.log(resumen(uno), '/', a.ok ? resumen(a.valor) : a.error);
+      console.log(resumen(dos), '/', b.ok ? 'mal' : b.error);
+    salida: |-
+      Faltan 90.00 / Recibo R-1
+      Anulada: lluvia / anulada
+    pistas:
+      - 'Empieza por los tres estados: una interfaz cada uno, sin ningún `?`.'
+      - '`pagar` mira primero los dos casos en los que falla y devuelve `{ ok: false, error: … }`.'
+      - 'Al `switch` de `resumen` le falta un caso: `Anulada: ` y el motivo.'
+    bien: 'Los fallos del principio ya no se pueden ni escribir. Has terminado la ruta 1.'
+    mal: 'Primero los tipos. Con ellos bien, los errores te dicen qué falta.'
+---
+
+## Cómo va este Reto
+
+Es el último de la ruta. Repaso, un fallo por encontrar y un programa que hay que rediseñar: los estados, los errores y las dos funciones.
+
+Empieza siempre por los tipos. Es la idea de toda la sección.
+
+## Lo que ya sabes
+
+- Pensar en situaciones antes que en propiedades.
+- Dejar los `null` en la puerta.
+- Marcar lo que no se debe mezclar.
+- Devolver los fallos que son normales.
+
+<Resumen>
+
+## Lo que viene
+
+Terminaste el lenguaje. La ruta 2 es el día a día: `tsconfig`, módulos, un proyecto de JavaScript que pasa a TypeScript y todo lo que rodea al compilador.
+
+<Esquema slot="dibujo" camino={['Situaciones', 'Tipos', 'Funciones', 'Menos fallos']} />
+
+</Resumen>

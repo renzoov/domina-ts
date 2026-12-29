@@ -1,0 +1,183 @@
+---
+minutos: 10
+cabecera: 'Sobrecargas, y cuándo evitarlas'
+pregunta: 'Si entra un texto sale un texto, y si entra una lista sale una lista. ¿Cómo se cuenta eso?'
+resumen: Cómo declarar varias firmas para una función en TypeScript, cómo se elige una y qué usar en su lugar casi siempre.
+ejercicios:
+  - id: cuerpo
+    tipo: opciones
+    enunciado: '¿Cuántas formas de llamar a `leer` hay?'
+    codigo: |-
+      function leer(id: number): string;
+      function leer(id: string): string[];
+      function leer(id: number | string): string | string[] {
+        return typeof id === 'number' ? 'uno' : ['varios'];
+      }
+    opciones: ['Una', 'Dos', 'Tres']
+    correcta: 1
+    bien: 'La última línea es el cuerpo. Desde fuera no se ve.'
+    mal: 'La del cuerpo no cuenta como forma de llamar.'
+  - id: compilador
+    tipo: compilador
+    enunciado: 'El compilador prueba las firmas de arriba abajo. ¿Qué sale?'
+    codigo: |-
+      function dar(que: 'numero'): number;
+      function dar(que: string): string;
+      function dar(que: string): number | string {
+        return que === 'numero' ? 5 : que;
+      }
+
+      const a = dar('numero');
+      const b = dar('hola');
+    preguntas:
+      - { nombre: a, vez: 1, opciones: ['number', 'string', 'number | string'] }
+      - { nombre: b, vez: 1, opciones: ['number', 'string', 'number | string'] }
+    bien: 'Gana la primera que encaja. Por eso las más concretas van arriba.'
+    mal: 'Para cada llamada, empieza por la primera firma.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Dos firmas que devuelven lo mismo. Déjalo en una sola función sin sobrecargas, para que también acepte la variable `dato`.'
+    inicio: |-
+      function largo(x: string): number;
+      function largo(x: number[]): number;
+      function largo(x: string | number[]): number {
+        return x.length;
+      }
+
+      const medir = (dato: string | number[]) => largo(dato);
+    solucion: |-
+      function largo(x: string | number[]): number {
+        return x.length;
+      }
+
+      const medir = (dato: string | number[]) => largo(dato);
+    prueba: "console.log(medir('hola'), medir([1, 2]));"
+    salida: '4 2'
+    pistas:
+      - 'El error dice que ninguna firma encaja con la unión.'
+      - 'El cuerpo ya dice todo lo necesario. Borra las dos primeras líneas.'
+    bien: 'Menos código, y acepta más.'
+    mal: 'Sobra algo, no falta.'
+---
+
+export const UNION = `function doble(x: string | number): string | number {
+  return typeof x === 'string' ? x + x : x * 2;
+}
+
+const n = doble(4);
+n.toFixed(1);`;
+export const SOBRE = `function doble(x: string): string;
+function doble(x: number): number;
+function doble(x: string | number) {
+  return typeof x === 'string' ? x + x : x * 2;
+}
+
+const n = doble(4);
+n.toFixed(1);`;
+export const TUBO = `function doble(x: string): string;
+function doble(x: number): number;
+function doble(x: string | number) {
+  return typeof x === 'string' ? x + x : x * 2;
+}
+declare const duda: string | number;`;
+export const EDITOR = `interface Usuario { id: number; nombre: string }
+
+const usuarios: Usuario[] = [{ id: 1, nombre: 'Ana' }, { id: 2, nombre: 'Luis' }];
+
+function buscar(id: number): Usuario | undefined;
+function buscar(nombres: string[]): Usuario[];
+function buscar(que: number | string[]) {
+  if (typeof que === 'number') return usuarios.find((u) => u.id === que);
+  return usuarios.filter((u) => que.includes(u.nombre));
+}
+
+const uno = buscar(1);
+const varios = buscar(['Ana', 'Luis']);
+
+console.log(uno?.nombre, varios.length);`;
+
+## Míralo
+
+Entra un número y sale un número, seguro. El compilador no lo tiene tan claro:
+
+<Prueba titulo="¿Qué sale de `doble(4)`?" mira="n" opciones={[
+  { v: 'Con una unión', codigo: UNION, espera: [2339], dice: 'El tipo solo dice «sale un texto o un número». Se perdió la relación con lo que entró.' },
+  { v: 'Con sobrecargas', codigo: SOBRE, dice: 'Dos firmas: «si entra texto, texto» y «si entra número, número».' },
+]} />
+
+## Pruébalo
+
+<Tubo titulo="Elige una firma" codigo={TUBO} rotulo="doble" llamadas={[
+  { v: 'doble(4)', entra: '4', dice: 'La primera firma pide texto: no encaja. La segunda sí, y manda su resultado.' },
+  { v: "doble('ja')", entra: "'ja'", dice: 'Encaja a la primera.' },
+  { v: 'doble(duda)', entra: 'string | number', espera: [2769], dice: '«Ninguna sobrecarga encaja». Cada firma se prueba entera: la unión no cabe en ninguna de las dos.' },
+]} />
+
+## La idea
+
+Una **sobrecarga** es una función con varias firmas y un solo cuerpo. Las firmas van arriba, sin llaves. El cuerpo, al final, tiene que servir para todas.
+
+```ts
+function doble(x: string): string;        // firma
+function doble(x: number): number;        // firma
+function doble(x: string | number) {      // cuerpo: no se ve desde fuera
+  return typeof x === 'string' ? x + x : x * 2;
+}
+```
+
+A diferencia de C# o Java, no hay varias funciones. Hay una, y dentro miras qué llegó.
+
+### Cómo se elige
+
+De arriba abajo, y gana **la primera que encaje**. Pon las más concretas primero.
+
+### Por qué evitarlas
+
+- **No aceptan uniones**, como acabas de ver.
+- **El compilador casi no revisa el cuerpo.** Si las firmas prometen algo que el cuerpo no hace, no siempre lo verás.
+- **Los errores son largos**: te cuenta por qué falló cada firma.
+
+### Qué usar en su lugar
+
+| Si… | Usa |
+|---|---|
+| El resultado es siempre el mismo tipo | Una unión en el parámetro |
+| Solo cambia cuántos datos entran | Parámetros opcionales |
+| Lo que sale es del mismo tipo que lo que entra | Un genérico (sección 10) |
+| Hacen cosas distintas | Dos funciones con dos nombres |
+| Nada de lo anterior | Sobrecargas |
+
+## El código
+
+Dos búsquedas con resultados muy distintos: aquí una sobrecarga se defiende. ¿No quedarían más claras `buscarPorId` y `buscarPorNombres`?
+
+<Editor archivo="buscar.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2394]} codigo={`function pares(n: number): number[];\nfunction pares(texto: string): string[];\nfunction pares(n: number) {\n  return [n, n];\n}`}>
+  <p>«Esta firma no es compatible con el cuerpo». El cuerpo solo acepta números, y una firma promete textos. Tiene que servir para todas: <code>n: number | string</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+La unión contaba qué puede entrar y qué puede salir, **por separado**. La sobrecarga cuenta las parejas. Es útil cuando esas parejas importan, y un estorbo cuando no.
+
+```ts
+function largo(x: string | unknown[]) { // siempre sale un número: basta una unión
+  return x.length;
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- Varias firmas y un solo cuerpo.
+- Gana la primera firma que encaja.
+- No aceptan una unión de sus casos.
+- Prueba antes con uniones, opcionales o dos funciones.
+
+<Esquema slot="dibujo" pares={[['`string`', '`string`'], ['`number`', '`number`']]} />
+
+</Resumen>

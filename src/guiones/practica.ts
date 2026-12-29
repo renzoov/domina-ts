@@ -40,6 +40,22 @@ const compilador: Tipo = ({ r, d, bien, mal }) => {
   return { cierra() { ya.replaceChildren(); ps.forEach((_, i) => anota(i)); caja.replaceChildren(rotulo); rotulo.textContent = ''; marcas.forEach((m) => m.classList.remove('on')); }, reinicia() { n = 0; ya.replaceChildren(); pon(); } };
 };
 
+/** Se tocan de uno en uno, en su orden. */
+const ordena: Tipo = ({ r, d, bien, mal }) => {
+  const pasos = d.pasos as string[], caja = uno('.ops', r), ya = uno('.ya', r), nota = uno('.nota', r);
+  // Siempre el mismo desorden, y nunca el orden correcto
+  const turno = pasos.map((_, i) => i), mezcla = [...turno.filter((i) => i % 2 === 0).reverse(), ...turno.filter((i) => i % 2).reverse()];
+  let n = 0;
+  const anota = (i: number) => { const li = document.createElement('li'); li.innerHTML = `<b>${i + 1}.</b> ${pasos[i]}`; ya.append(li); };
+  const pon = () => caja.replaceChildren(...mezcla.filter((i) => i >= n).map((i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.innerHTML = pasos[i];
+    b.onclick = () => { if (i !== n) { b.classList.add('mal'); return mal(); } anota(n); if (++n === pasos.length) { caja.replaceChildren(); return bien(); } nota.className = 'nota'; nota.innerHTML = '<b>Bien.</b> ¿Cuál sigue?'; pon(); caja.querySelector('button')!.focus({ preventScroll: true }); };
+    return b;
+  }));
+  pon();
+  return { cierra() { ya.replaceChildren(); turno.forEach(anota); caja.replaceChildren(); }, reinicia() { n = 0; ya.replaceChildren(); pon(); } };
+};
+
 const escribir = (esTipos: boolean): Tipo => ({ r, d, bien, mal, hecho }) => {
   const zona = uno('[data-editor]', r), abrir = uno<HTMLButtonElement>('[data-abrir]', r), comprobar = uno<HTMLButtonElement>('[data-comprobar]', r), ver = uno('[data-solucion]', r), pruebas = todos('.prs li', r), carga = uno('[data-carga]', r);
   let ed: Editor | undefined, listo = false, fallos = 0, reloj = 0, turno = 0;
@@ -66,7 +82,7 @@ const escribir = (esTipos: boolean): Tipo => ({ r, d, bien, mal, hecho }) => {
       } else {
         const x = await revisar(`${codigo}\n${d.prueba}`, { js: true });
         if (x.errores.length) no(errores(x.errores.map((e) => ({ ...e, linea: e.ini <= codigo.length ? e.linea : 0 }))));
-        else { const sale = (await correr(x.js!, carga)).map((l) => l.t).join('\n'); if (sale === d.salida) bien(); else no(`Compila, pero al ejecutar sale <code>${escapar(sale || 'nada')}</code>.`); }
+        else { const sale = (await correr(x.correr!, carga)).map((l) => l.t).join('\n'); if (sale === d.salida) bien(); else no(`Compila, pero al ejecutar sale <code>${escapar(sale || 'nada')}</code>.`); }
       }
     } catch { mal('El compilador no respondió. Prueba otra vez.'); }
     if (!hecho()) comprobar.disabled = false;
@@ -78,7 +94,7 @@ const escribir = (esTipos: boolean): Tipo => ({ r, d, bien, mal, hecho }) => {
     reinicia() { fallos = 0; pon(d.inicio); if (ed) comprobar.disabled = !listo; else { abrir.hidden = false; abrir.disabled = false; } pruebas.forEach((li, i) => { li.className = ''; li.textContent = `${d.pruebas[i].si} → ${d.pruebas[i].da}`; }); },
   };
 };
-const TIPOS: Record<string, Tipo> = { opciones: eleccion('.ops button', (d) => d.correcta), detective: eleccion('.li-b', (d) => d.linea - 1), compilador, compila: escribir(false), tipos: escribir(true) };
+const TIPOS: Record<string, Tipo> = { opciones: eleccion('.ops button', (d) => d.correcta), detective: eleccion('.li-b', (d) => d.linea - 1), compilador, ordena, compila: escribir(false), tipos: escribir(true) };
 
 function practica(caja: HTMLElement) {
   const leccion = caja.dataset.practica!, retos = todos('[data-ej]', caja), fichas = todos<HTMLButtonElement>('.fich button', caja), cuenta = uno('[data-cuenta]', caja);

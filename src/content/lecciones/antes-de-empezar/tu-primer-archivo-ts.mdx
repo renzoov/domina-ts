@@ -1,0 +1,145 @@
+---
+minutos: 9
+cabecera: 'Tu primer archivo `.ts`'
+pregunta: '¿Qué hay que instalar, qué se escribe y qué sale?'
+resumen: Instala TypeScript, crea tu primer archivo .ts, compílalo con tsc y ejecútalo con Node. Con la convención de nombres del curso.
+ejercicios:
+  - id: orden
+    tipo: ordena
+    enunciado: 'Empiezas un proyecto. Ordena los pasos.'
+    pasos: ['`npm init -y`: crea el proyecto', '`npm install -D typescript`: baja el compilador', '`npx tsc --init`: crea `tsconfig.json`', 'Escribes `hola.ts`', '`npx tsc`: revisa y produce `hola.js`']
+    bien: 'Los tres primeros se hacen una sola vez por proyecto.'
+    mal: '¿Se puede usar eso sin el paso anterior?'
+  - id: dev
+    tipo: opciones
+    enunciado: '¿Por qué se instala con `-D`?'
+    opciones: ['Porque va más rápido', 'Porque solo se usa al desarrollar: el programa terminado no lo necesita', 'Porque es obligatorio para todos los paquetes']
+    correcta: 1
+    bien: 'Quien usa tu programa recibe JavaScript. No necesita el compilador.'
+    mal: 'Piensa en quién necesita el compilador: tú o quien usa tu página.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Anota el parámetro para que la función reciba un texto.'
+    inicio: |-
+      function saludar(nombre) {
+        return `Hola, ${nombre}`;
+      }
+    solucion: |-
+      function saludar(nombre: string) {
+        return `Hola, ${nombre}`;
+      }
+    prueba: "console.log(saludar('Ana'));"
+    salida: 'Hola, Ana'
+    pistas:
+      - 'El tipo va después del nombre, con dos puntos.'
+      - 'Para un texto, el tipo es `string`.'
+    bien: 'Tu primera anotación.'
+    mal: 'Mira el paréntesis: falta decir qué es `nombre`.'
+---
+
+export const HOLA = `function saludar(nombre: string) {
+  return \`Hola, \${nombre}\`;
+}
+
+console.log(saludar('Ana'));`;
+export const SIN = `function saludar(nombre) {
+  return \`Hola, \${nombre}\`;
+}`;
+export const NUM = `function saludar(nombre: string) {
+  return \`Hola, \${nombre}\`;
+}
+
+saludar(42);`;
+
+## Míralo
+
+Cambias el nombre de un archivo de `hola.js` a `hola.ts`. No tocas nada más, y aparece esto:
+
+<Codigo espera={[7006]} codigo={SIN}>
+  <p>«El parámetro <code>nombre</code> tiene el tipo <code>any</code> sin que lo digas». El compilador no sabe qué va a recibir la función, y te lo pregunta.</p>
+</Codigo>
+
+Se responde con una palabra.
+
+## Pruébalo
+
+<Tubo titulo="¿Qué deja entrar `saludar`?" codigo={HOLA.split('\n\n')[0]} rotulo="saludar" llamadas={[
+  { v: "saludar('Ana')", dice: 'Entra un texto y sale otro. Es lo que pide la función.' },
+  { v: 'saludar(42)', espera: [2345], dice: 'La función pide `string` y le das un `number`. No llega a ejecutarse.' },
+  { v: 'saludar()', espera: [2554], dice: 'Falta el nombre. En JavaScript habría dicho «Hola, undefined».' },
+]} />
+
+## La idea
+
+### Instalar
+
+Necesitas [Node](https://nodejs.org/es). Después, en la carpeta de tu proyecto:
+
+```txt
+npm init -y
+npm install -D typescript
+npx tsc --init
+```
+
+- `npm init -y` crea `package.json`.
+- `npm install -D typescript` baja el compilador, solo para este proyecto. Así cada proyecto usa su versión.
+- `npx tsc --init` crea `tsconfig.json`, el archivo donde se configura. Déjalo como sale: ya trae buenos valores.
+
+### Escribir
+
+Un tipo se escribe **después** del nombre, con dos puntos: `nombre: string`. Se lee «`nombre` es un `string`».
+
+<Lado codigo={HOLA} titulo="Lo que escribes y lo que sale" />
+
+### Compilar y ejecutar
+
+```txt
+npx tsc
+node hola.js
+```
+
+`tsc` es el compilador. Lee tus archivos `.ts`, avisa de los errores y escribe los `.js`. Si dejas `npx tsc --watch` abierto, lo repite cada vez que guardas.
+
+Con Node 22.18 o posterior hay un atajo: `node hola.ts` quita los tipos y ejecuta. **No los revisa.** Para eso sigue haciendo falta `tsc`, o el editor.
+
+### Cómo están escritos los ejemplos
+
+En este curso, lo que inventamos nosotros va en español y sin tildes ni ñ: `anio`, `direccion`, `saludar`. Lo que pertenece al lenguaje sigue en inglés: `string`, `return`, `toUpperCase`. Así se distingue a simple vista. En tu trabajo, usa el idioma de tu equipo.
+
+## El código
+
+Este es el archivo entero. En la pestaña «JavaScript» está lo que saldría en `hola.js`.
+
+<Editor archivo="hola.ts" codigo={HOLA} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2345]} codigo={NUM}>
+  <p>«Un argumento de tipo <code>number</code> no se puede asignar a un parámetro de tipo <code>string</code>». Lo que mandas no es lo que la función pide.</p>
+  <p>O cambias lo que mandas, <code>'42'</code>, o cambias lo que la función acepta.</p>
+</Codigo>
+
+**Aunque haya errores, `tsc` escribe el `.js`.** Te avisa, pero no te frena. Si quieres que se detenga, `tsconfig.json` tiene la opción `noEmitOnError`.
+
+## Ahora lo entiendes
+
+```ts
+function saludar(nombre: string) {
+  return `Hola, ${nombre}`;
+}
+```
+
+Con `: string`, el compilador sabe qué entra. Lo que sale lo dedujo él: como devuelves un texto, el resultado es `string`.
+
+<Resumen>
+
+## En resumen
+
+- TypeScript se instala en cada proyecto, con `-D`.
+- El tipo va después del nombre: `nombre: string`.
+- `npx tsc` revisa y produce JavaScript.
+- Node ejecuta `.ts`, pero no lo revisa.
+
+<Esquema slot="dibujo" pares={[['`npm i -D typescript`', 'Instalar'], ['`npx tsc --init`', 'Configurar'], ['`npx tsc`', 'Revisar y sacar `.js`'], ['`node hola.js`', 'Ejecutar']]} />
+
+</Resumen>

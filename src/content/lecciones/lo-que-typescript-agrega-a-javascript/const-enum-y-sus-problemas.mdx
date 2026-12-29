@@ -1,0 +1,128 @@
+---
+minutos: 7
+cabecera: '`const enum` y sus problemas'
+pregunta: 'Un `enum` que no deja rastro. Suena perfecto. ¿Dónde está la trampa?'
+resumen: Qué hace const enum, por qué falla cuando los archivos se compilan de uno en uno y cuándo evitarlo.
+ejercicios:
+  - id: porque
+    tipo: opciones
+    enunciado: '¿Por qué una herramienta que compila **cada archivo por separado** no puede sustituir un `const enum` de otro archivo?'
+    opciones: ['Porque es más lento', 'Porque no ve el valor: está en el otro archivo', 'Porque los `enum` no se exportan']
+    correcta: 1
+    bien: 'Para escribir `2` en lugar de `Talla.M` hay que haber leído el otro archivo.'
+    mal: '¿Qué necesita saber para poner el número?'
+  - id: recorrer
+    tipo: opciones
+    enunciado: '¿Se puede hacer `Object.values(Talla)` con un `const enum`?'
+    opciones: ['Sí', 'No: se supone que no existe al ejecutar']
+    correcta: 1
+    bien: 'El compilador lo prohíbe, aunque a veces el objeto esté ahí.'
+    mal: '¿Qué prometía un `const enum`?'
+  - id: compila
+    tipo: compila
+    enunciado: 'Cambia el `const enum` por algo que se pueda recorrer y que valga en cualquier herramienta.'
+    inicio: |-
+      const enum Talla { S = 's', M = 'm' }
+
+      const lista = Object.values(Talla);
+      const mia: Talla = Talla.M;
+    solucion: |-
+      const Talla = { S: 's', M: 'm' } as const;
+      type Talla = (typeof Talla)[keyof typeof Talla];
+
+      const lista = Object.values(Talla);
+      const mia: Talla = Talla.M;
+    prueba: "console.log(lista.join(' '), mia);"
+    salida: 's m m'
+    pistas:
+      - 'Quitar la palabra `const` ya funciona.'
+      - 'Un objeto `as const` también. Es la próxima lección.'
+    bien: 'Las dos soluciones valen: un `enum` normal o un objeto `as const`.'
+    mal: 'No se puede recorrer algo que no existe.'
+---
+
+export const EDITOR = `const enum Talla { S = 1, M, L }
+
+function precio(talla: Talla) {
+  return 10 + talla * 2;
+}
+
+const mia = Talla.L;
+console.log(mia, precio(Talla.S), precio(mia));`;
+
+## Míralo
+
+La promesa de `const enum` es desaparecer y dejar solo el valor. Con `tsc` y todo el proyecto delante, así es:
+
+```txt
+// Lo que escribes              // Lo que sale con tsc
+const enum Talla { S = 1, M }
+const mia = Talla.M;            const mia = 2 /* Talla.M */;
+```
+
+Cuando el archivo se compila suelto, sale otra cosa:
+
+<Lado titulo="El mismo código, archivo a archivo" codigo={'const enum Talla { S = 1, M }\nconst mia = Talla.M;'} />
+
+Es un `enum` normal, con todo su objeto.
+
+## Pruébalo
+
+<Prueba titulo="Una librería publica un `const enum`" opciones={[
+  { v: 'Proyecto entero', codigo: "// tipos de la librería\ndeclare const enum Tecla { Enter = 13, Escape = 27 }\n\nconst salir = Tecla.Escape;", dice: 'El compilador lee los tipos y pone el `27`.' },
+  { v: 'Archivo a archivo', codigo: "// tipos de la librería\ndeclare const enum Tecla { Enter = 13, Escape = 27 }\n\nconst salir = Tecla.Escape;", opciones: { isolatedModules: true }, espera: [2748], dice: 'Con `isolatedModules`, prohibido: la herramienta no podrá leer el valor y `Tecla` no existe al ejecutar.' },
+]} />
+
+## La idea
+
+`const enum` se pensó para ahorrar: en vez de crear un objeto, el compilador **escribe el valor** donde lo usas.
+
+Para eso necesita ver todo el proyecto a la vez. `tsc` lo hace. Casi ninguna otra herramienta: Vite, esbuild, Babel, Node y compañía trabajan **un archivo cada vez**, que es mucho más rápido.
+
+### Qué puede salir mal
+
+- **Si es tuyo**, muchas herramientas lo convierten en un `enum` normal. Funciona, pero sin la ventaja.
+- **Si es de una librería**, puede no existir nada al ejecutar.
+- **Si la librería cambia un valor**, tu programa conserva el viejo hasta que lo vuelvas a compilar. Tienes un `27` escrito que ya no es verdad.
+
+### La opción que avisa
+
+`isolatedModules` da error en todo lo que no se pueda compilar archivo a archivo. La mayoría de plantillas modernas ya la traen.
+
+### Consejo
+
+No escribas `const enum` nuevos. Y si publicas una librería, menos todavía. El ahorro es mínimo, y tienes alternativas que no fallan.
+
+## El código
+
+Toca `mia`. Prueba `Object.values(Talla)`: el compilador no te deja, porque cuenta con que no exista.
+
+<Editor archivo="tallas.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2475]} codigo={`const enum Talla { S, M, L }\n\nconst todas = Object.keys(Talla);`}>
+  <p>«Un <code>const enum</code> solo se puede usar para leer una propiedad». No hay objeto que recorrer.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+La trampa es que «no dejar rastro» necesita que **una sola herramienta lo vea todo**. Eso ya casi no pasa.
+
+```ts
+const Talla = { S: 1, M: 2, L: 3 } as const;
+const mia = Talla.M; // 2, y funciona en todas partes
+```
+
+<Resumen>
+
+## En resumen
+
+- `const enum` sustituye el nombre por su valor.
+- Necesita ver todo el proyecto a la vez.
+- La mayoría de herramientas van archivo a archivo.
+- No escribas ninguno nuevo.
+
+<Esquema slot="dibujo" dos={[['`tsc`', 'Todo el proyecto', '`2`'], ['Vite, Node…', 'Un archivo', 'Un `enum` normal']]} />
+
+</Resumen>

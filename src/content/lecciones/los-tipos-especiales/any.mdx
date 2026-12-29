@@ -1,0 +1,152 @@
+---
+minutos: 8
+cabecera: '`any`: apagar las comprobaciones'
+pregunta: 'Un solo `any` en un archivo. ¿Hasta dónde llega?'
+resumen: Qué hace any, cómo se contagia, por dónde entra sin que lo escribas y cómo encontrarlo.
+ejercicios:
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Un `any` arriba. ¿Qué queda abajo?'
+    codigo: |-
+      const datos: any = { precio: 10 };
+      const precio = datos.precio;
+      const total = precio * 2;
+      const lista = [precio, 'a'];
+    preguntas:
+      - { nombre: precio, vez: 2, opciones: ['number', 'any', 'unknown'] }
+      - { nombre: total, vez: 1, opciones: ['number', 'any', 'string'] }
+      - { nombre: lista, vez: 1, opciones: ['any[]', '(string | number)[]', 'string[]'] }
+    bien: 'Solo la multiplicación lo cortó: su resultado siempre es un número.'
+    mal: 'Lo que sale de un `any` suele ser `any`.'
+  - id: detective
+    tipo: detective
+    enunciado: 'Compila entero. ¿Qué línea dejó de vigilar?'
+    codigo: |-
+      const texto = '{"nombre":"Ana"}';
+      const usuario = JSON.parse(texto);
+      const largo: number = usuario.apodo;
+      console.log(largo.toFixed(0));
+    linea: 2
+    salida: "TypeError: Cannot read properties of undefined (reading 'toFixed')"
+    bien: '`JSON.parse` devuelve `any`, y a partir de ahí todo vale.'
+    mal: 'La tercera línea miente, pero alguien le dio permiso.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Quita el `any` y deja que el compilador encuentre el fallo.'
+    inicio: |-
+      function resumen(libro: any) {
+        return libro.titulo + ', ' + libro.pagina + ' páginas';
+      }
+    solucion: |-
+      function resumen(libro: { titulo: string; paginas: number }) {
+        return libro.titulo + ', ' + libro.paginas + ' páginas';
+      }
+    prueba: "console.log(resumen({ titulo: 'Rayuela', paginas: 600 }));"
+    salida: 'Rayuela, 600 páginas'
+    veto: '\bany\b'
+    pistas:
+      - 'El libro lleva `titulo` y `paginas`.'
+      - 'Al ponerle tipo, verás que una propiedad está mal escrita.'
+    bien: 'El `any` tapaba una letra que faltaba.'
+    mal: 'Describe el objeto que se manda en la prueba.'
+---
+
+export const MIRA = `const usuario: any = { nombre: 'Ana' };
+
+usuario.nombre.apellido.toUpperCase();
+usuario();
+const edad: number = usuario;`;
+export const EDITOR = `const respuesta = JSON.parse('{ "titulo": "Rayuela", "paginas": 600 }');
+
+const titulo = respuesta.titulo;
+const autor = respuesta.autor;
+const paginas: number = respuesta.paginas;
+
+console.log(titulo, autor, paginas + 1);`;
+
+## Míralo
+
+Un texto dentro de un objeto. Aquí se le pide de todo, y no hay ni un aviso:
+
+```ts
+const usuario: any = { nombre: 'Ana' };
+
+usuario.nombre.apellido.toUpperCase();
+usuario();
+const edad: number = usuario;
+```
+
+Las tres líneas están mal. Se rompe en la primera.
+
+## Pruébalo
+
+<Recorre titulo="Cómo se contagia" codigo={EDITOR} pasos={[
+  { l: 1, ve: ['respuesta', 1], dice: 'Nadie escribió `any`. Lo trae `JSON.parse`, que no puede saber qué hay en el texto.' },
+  { l: 3, ve: ['titulo', 1], dice: 'Lo que sacas de un `any` es `any`.' },
+  { l: 4, ve: ['autor', 1], dice: '`autor` no existe, y no se queja.' },
+  { l: 5, ve: ['paginas', 1], dice: 'Aquí se corta: escribiste `number`. Ojo, el compilador **te cree**; no lo comprueba.' },
+]} />
+
+## La idea
+
+`any` quiere decir **«no revises esto»**. No es «cualquier tipo»: es la ausencia de revisión.
+
+- Cabe todo en él, y él cabe en todo, menos en `never`.
+- Se puede leer, llamar o indexar como sea.
+- Lo que sale de él también es `any`.
+
+La última regla es la peligrosa. Con un `any` al principio, medio archivo deja de revisarse, y el editor deja de ayudarte: no hay autocompletado.
+
+### Por dónde entra
+
+| Fuente | Qué hacer |
+|---|---|
+| Lo escribes tú | Usa `unknown` o describe el dato |
+| Un parámetro sin tipo | `strict` ya lo prohíbe |
+| `JSON.parse`, `response.json()` | Guárdalo en un `unknown` |
+| Una librería sin tipos | Instala sus tipos (`@types/…`) |
+
+### `noImplicitAny`
+
+Es la opción que protesta cuando algo se quedaría en `any` sin decirlo. Va dentro de `strict`. No impide el `any` que escribes a propósito.
+
+### ¿Alguna vez está bien?
+
+Pocas: mientras pasas un proyecto de JavaScript a TypeScript, o en alguna restricción de genéricos que verás en la sección 12. Que sea pequeño y con un comentario que diga por qué.
+
+## El código
+
+Cambia la primera línea a `const respuesta: unknown = …`. Los avisos que salen estaban ahí todo el tiempo.
+
+<Editor archivo="libro.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[7008]} codigo={`interface Paquete {\n  peso: number;\n  contenido;\n}`}>
+  <p>«<code>contenido</code> es <code>any</code> sin que lo digas». Es <code>noImplicitAny</code>. Si puede ser cualquier cosa, escribe <code>contenido: unknown</code>: quien abra el paquete tendrá que mirar antes.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Llega hasta donde lleguen los datos que salen de él. Para cortarlo, describe lo que esperas:
+
+```ts
+interface Usuario { nombre: string }
+
+function saludar(usuario: Usuario) {
+  return 'Hola, ' + usuario.nombre;
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- `any` apaga la revisión.
+- Se contagia a todo lo que sale de él.
+- `JSON.parse` lo mete sin avisar.
+- Casi siempre querías `unknown`.
+
+<Esquema slot="dibujo" camino={['`any`', '`any`', '`any`', '💥']} />
+
+</Resumen>

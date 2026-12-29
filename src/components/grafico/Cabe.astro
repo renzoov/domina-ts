@@ -1,0 +1,49 @@
+---
+// Qué valores deja entrar cada tipo. Lo decide el compilador, valor por valor.
+import { enLinea, pinta } from '../../util/pinta';
+import { revisa } from '../../util/revisa';
+import { enNodo } from '../../motor/nodo';
+import type { Opciones } from '../../motor/nucleo';
+interface Props { titulo: string; /** Declaraciones que usan los tipos */ antes?: string; tipos: { v: string; dice: string }[]; valores: string[]; /** El valor pasa antes por una variable */ porVariable?: boolean; opciones?: Opciones }
+const { titulo, antes = '', tipos, valores, porVariable, opciones } = Astro.props;
+await revisa(antes || ';', { donde: 'Cabe', opciones });
+const m = await enNodo();
+const casos = tipos.map((t) => ({ ...t, valores: valores.map((v) => {
+  const e = m.revisar(`${antes}\n${porVariable ? `const _v = ${v};\nconst _x: ${t.v} = _v;` : `const _x: ${t.v} = ${v};`}`, { opciones }).errores;
+  if (e.some((x) => [2304, 1005, 1109, 2552].includes(x.codigo))) throw new Error(`Cabe: «${t.v} = ${v}» está mal escrito: ${e[0].texto}`);
+  return { si: !e.length, texto: e[0]?.texto.split('\n').at(-1)!.trim() ?? '' };
+}) }));
+---
+<div class="panel" data-cabe={JSON.stringify(casos.map((c) => ({ dice: enLinea(c.dice), v: c.valores })))}>
+  <div class="cab"><b set:html={enLinea(titulo)} /></div>
+  <div class="seg pad" role="group" aria-label="Elige el tipo">{casos.map((c, i) => <button type="button" aria-pressed={i === 0 ? 'true' : 'false'}>{c.v}</button>)}</div>
+  <div class="zonas">
+    <div class="dentro"><p>Entra</p><div data-si></div></div>
+    <div class="fuera"><p>No entra</p><div data-no></div></div>
+    <div data-todos hidden>{valores.map((v, i) => <button type="button" class="val" data-i={i} set:html={pinta(v)} />)}</div>
+  </div>
+  <p class="queda chica" aria-live="polite" data-porque>Toca un valor para saber por qué.</p>
+  <p class="di" data-dice></p>
+</div>
+<script>
+  import { marca, quieto, todos, uno } from '../../guiones/comun';
+  todos('[data-cabe]').forEach((c) => {
+    const casos = JSON.parse(c.dataset.cabe!) as { dice: string; v: { si: boolean; texto: string }[] }[], bs = todos('.seg button', c), vs = todos('.val', c), si = uno('[data-si]', c), no = uno('[data-no]', c), pq = uno('[data-porque]', c);
+    let n = 0;
+    const pon = (k: number, mueve = true) => {
+      n = k; marca(bs, k);
+      const de = vs.map((v) => v.getBoundingClientRect());
+      vs.forEach((v, i) => (casos[k].v[i].si ? si : no).append(v));
+      if (mueve && !quieto) vs.forEach((v, i) => { const a = v.getBoundingClientRect(), x = de[i].x - a.x, y = de[i].y - a.y; if (x || y) v.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: 'none' }], { duration: 480, delay: i * 25, easing: 'cubic-bezier(.3,1.2,.5,1)', fill: 'backwards' }); });
+      vs.forEach((v) => v.classList.remove('on')); pq.textContent = 'Toca un valor para saber por qué.'; uno('[data-dice]', c).innerHTML = casos[k].dice;
+    };
+    bs.forEach((b, i) => { b.onclick = () => pon(i); });
+    vs.forEach((v, i) => { v.onclick = () => { vs.forEach((x) => x.classList.toggle('on', x === v)); const r = casos[n].v[i]; pq.textContent = r.si ? `${v.textContent} cabe en ${bs[n].textContent}` : r.texto; }; });
+    pon(0, false);
+  });
+</script>
+<style is:global>
+  .pad{padding:16px 16px 14px}.zonas{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:4px 16px 16px;min-height:170px}.zonas>div:not([data-todos]){border-radius:26px;padding:12px 14px 16px}.dentro{background:color-mix(in srgb,var(--ok) 13%,var(--codf));border:3px solid var(--ok)}.fuera{background:var(--codf);border:3px dashed color-mix(in srgb,var(--no) 70%,var(--fondo))}.zonas p{font-weight:900;margin-bottom:10px}.dentro p{color:var(--ok)}.fuera p{color:var(--no)}.zonas p+div{display:flex;flex-wrap:wrap;gap:8px}
+  .val{min-height:44px;border:2px solid var(--borde);border-radius:10px 22px 22px 10px;background:var(--fondo);padding:4px 16px 4px 11px;font:600 15px/1.35 var(--fm);font-variant-ligatures:none;text-align:left;overflow-wrap:anywhere}.val:hover,.val.on{border-color:var(--a2)}.queda.chica{font-size:15px;font-weight:600;color:var(--a2);overflow-wrap:anywhere}
+  @media(max-width:620px){.zonas{grid-template-columns:1fr}}
+</style>

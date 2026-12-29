@@ -1,0 +1,172 @@
+---
+minutos: 9
+version: '4.9'
+cabecera: '`satisfies`: comprobar sin perder detalle'
+pregunta: 'Quieres que revisen tu objeto, pero no que olviden lo que lleva. ¿Se puede?'
+resumen: Qué hace satisfies, en qué se diferencia de anotar y de as, y cuándo usar cada uno.
+ejercicios:
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Los tres dicen lo mismo. ¿Qué tipo tiene `rojo` en cada uno?'
+    codigo: |-
+      type Colores = Record<string, string | number[]>;
+
+      const a: Colores = { rojo: '#f00' };
+      const b = { rojo: '#f00' } satisfies Colores;
+      const deA = a.rojo;
+      const deB = b.rojo;
+    preguntas:
+      - { nombre: deA, vez: 1, opciones: ['string', 'string | number[]', 'number[]'] }
+      - { nombre: deB, vez: 1, opciones: ['string', 'string | number[]', "'#f00'"] }
+    bien: 'Al anotar, se queda con lo que dijiste. Con `satisfies`, con lo que hay.'
+    mal: '¿Cuál de los dos recuerda lo que escribiste?'
+  - id: elige
+    tipo: opciones
+    enunciado: '¿Cuál **no** comprueba nada?'
+    opciones: ['`const x: T = …`', '`… satisfies T`', '`… as T`']
+    correcta: 2
+    bien: '`as` es una promesa tuya.'
+    mal: 'Ese sí da error si falta algo.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Haz que `rutas` siga comprobándose, pero sin perder qué claves tiene.'
+    inicio: |-
+      const rutas: Record<string, `/${string}`> = {
+        inicio: '/',
+        ayuda: '/ayuda',
+      };
+
+      type Ruta = keyof typeof rutas;
+      const elegida: Ruta = 'inicio';
+      const conocida: 'inicio' | 'ayuda' = elegida;
+    solucion: |-
+      const rutas = {
+        inicio: '/',
+        ayuda: '/ayuda',
+      } satisfies Record<string, `/${string}`>;
+
+      type Ruta = keyof typeof rutas;
+      const elegida: Ruta = 'inicio';
+      const conocida: 'inicio' | 'ayuda' = elegida;
+    prueba: 'console.log(rutas[conocida], rutas.ayuda);'
+    salida: '/ /ayuda'
+    pistas:
+      - 'Con la anotación, las claves son «cualquier `string`».'
+      - 'Quita los dos puntos y el tipo, y ponlo al final con `satisfies`.'
+    bien: 'Si una ruta no empieza por `/`, avisa. Y `Ruta` sabe cuáles hay.'
+    mal: 'Mueve el tipo de sitio.'
+---
+
+export const T = `type Ajustes = Record<string, string | number>;
+`;
+export const P1 = `${T}
+const ajustes: Ajustes = { titulo: 'Tienda', puerto: 8080 };
+ajustes.titulo.toUpperCase();`;
+export const P2 = `${T}
+const ajustes = { titulo: 'Tienda', puerto: true };
+ajustes.titulo.toUpperCase();`;
+export const P3 = `${T}
+const ajustes = { titulo: 'Tienda', puerto: 8080 } satisfies Ajustes;
+ajustes.titulo.toUpperCase();
+ajustes.puerto.toFixed();`;
+export const EDITOR = `interface Boton { texto: string; tono: 'claro' | 'oscuro' }
+
+const botones = {
+  enviar: { texto: 'Enviar', tono: 'oscuro' },
+  borrar: { texto: 'Borrar', tono: 'claro' },
+} satisfies Record<string, Boton>;
+
+type Nombre = keyof typeof botones;
+
+function pintar(nombre: Nombre) {
+  return '[' + botones[nombre].texto + ']';
+}
+
+console.log(pintar('enviar'), botones.borrar.tono);`;
+
+## Míralo
+
+El mismo objeto, tres formas:
+
+<Prueba titulo="Unos ajustes" opciones={[
+  { v: 'Anotar', codigo: P1, espera: [2339], dice: 'Comprueba, pero **olvida**: ahora `titulo` es «texto o número», como cualquier otra clave.' },
+  { v: 'No anotar', codigo: P2, dice: 'Recuerda, pero **no comprueba**: `puerto` es `true` y nadie avisa.' },
+  { v: 'satisfies', codigo: P3, dice: 'Comprueba **y** recuerda.' },
+]} />
+
+## Pruébalo
+
+<Recorre titulo="Las dos cosas a la vez" codigo={EDITOR} pasos={[
+  { l: 6, dice: '`satisfies` se escribe **después** del valor. Revisa que cada entrada sea un `Boton`.' },
+  { l: 8, dice: 'Como el tipo no se ha perdido, se sabe que las claves son `enviar` y `borrar`, y ninguna más.' },
+  { l: 13, dice: '`pintar(\'enviar\')` compila; `pintar(\'guardar\')` no lo haría. Y `tono` es `"claro"`, no los dos.' },
+]} />
+
+## La idea
+
+`valor satisfies Tipo` pregunta: «¿cabe este valor en este tipo?». Si no cabe, error. Si cabe, **el valor conserva su propio tipo**.
+
+| | ¿Comprueba? | ¿Qué tipo queda? |
+|---|---|---|
+| `const x: T = v` | Sí | `T` |
+| `v satisfies T` | Sí | El de `v` |
+| `v as T` | Casi no | `T` |
+
+### Además, da contexto
+
+El tipo que escribes ayuda a entender el valor. `tono: 'claro'` se queda en `'claro'`, sin ensancharse a `string`, porque se espera una de dos opciones. Y el editor te sugiere las propiedades mientras escribes.
+
+### Cuándo usar cada uno
+
+- **Anota** cuando la variable vaya a cambiar, o quieras que se vea solo como `T`.
+- **`satisfies`** para objetos fijos que consultas después: rutas, colores, traducciones, ajustes.
+- **`as`**, casi nunca.
+
+### Con `as const`
+
+Se pueden juntar, en este orden: `{ … } as const satisfies Tipo`. Queda exacto, de solo lectura y comprobado.
+
+## El código
+
+Escribe mal un `tono`, o quita un `texto`. Después cambia `satisfies` por una anotación y mira qué pasa con `Nombre`.
+
+<Editor archivo="botones.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="¿Compila?" espera={[2353]} opciones={['Sí: sobra, pero no molesta', 'No: sobra una propiedad']} correcta={1} codigo={`interface Punto { x: number; y: number }\n\nconst p = { x: 1, y: 2, z: 3 } satisfies Punto;`}>
+  <p>Es un objeto recién escrito, así que se miran también las propiedades de más. Igual que al anotar.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={`const saludo = { texto: 'Hola' } satisfies { texto: string };\n\nconst exacto: { texto: 'Hola' } = saludo;`}>
+  <p><code>satisfies</code> conserva lo que el valor tenía, y una propiedad normal se ensancha: <code>texto</code> es <code>string</code>. Si lo quieres exacto, añade <code>as const</code> antes.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+```ts
+const ajustes = {
+  titulo: 'Tienda',
+  puerto: 8080,
+} satisfies Record<string, string | number>;
+
+ajustes.titulo.toUpperCase(); // string
+ajustes.puerto.toFixed();     // number
+```
+
+Lo revisan todo y no olvidan nada.
+
+<Resumen>
+
+## En resumen
+
+- `satisfies` comprueba sin cambiar el tipo.
+- Anotar comprueba, pero olvida el detalle.
+- `as` ni comprueba ni recuerda.
+- Ideal para tablas fijas: rutas, colores, textos.
+
+<Esquema slot="dibujo" pares={[['`x: T = v`', 'Queda `T`'], ['`v satisfies T`', 'Queda `v`'], ['`v as T`', 'Te cree']]} />
+
+</Resumen>

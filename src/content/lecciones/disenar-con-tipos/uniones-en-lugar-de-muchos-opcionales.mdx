@@ -1,0 +1,159 @@
+---
+minutos: 8
+cabecera: 'Uniones en lugar de muchos opcionales'
+pregunta: 'Doce propiedades, nueve con `?`. ¿Cuáles van juntas?'
+resumen: Cómo detectar un objeto con demasiadas propiedades opcionales y partirlo en variantes claras.
+ejercicios:
+  - id: junto
+    tipo: opciones
+    enunciado: '`calle?`, `ciudad?` y `tienda?`: las dos primeras van juntas y nunca con la tercera. ¿Qué es esto?'
+    opciones: ['Tres datos opcionales', 'Dos variantes: a casa y a tienda', 'Un `Partial`']
+    correcta: 1
+    bien: 'Si unas propiedades aparecen y desaparecen juntas, son una variante.'
+    mal: 'Fíjate en cuáles viajan juntas.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Parte `Pago` en dos variantes, con la etiqueta `medio`. La función se queda como está.'
+    inicio: |-
+      interface Pago { medio: 'tarjeta' | 'efectivo'; numero?: string; entregado?: number; total: number }
+
+      function resumen(p: Pago): string {
+        if (p.medio === 'tarjeta') return 'Tarjeta ' + p.numero.slice(-4);
+        return 'Cambio: ' + (p.entregado - p.total);
+      }
+    solucion: |-
+      type Pago = { total: number } & (
+        | { medio: 'tarjeta'; numero: string }
+        | { medio: 'efectivo'; entregado: number }
+      );
+
+      function resumen(p: Pago): string {
+        if (p.medio === 'tarjeta') return 'Tarjeta ' + p.numero.slice(-4);
+        return 'Cambio: ' + (p.entregado - p.total);
+      }
+    prueba: "console.log(resumen({ medio: 'tarjeta', numero: '11112222', total: 5 }), '/', resumen({ medio: 'efectivo', entregado: 20, total: 5 }));"
+    salida: 'Tarjeta 2222 / Cambio: 15'
+    pistas:
+      - 'Una variante tiene `numero` y la otra `entregado`. Ninguno es opcional.'
+      - '`total` está en las dos: ponlo aparte y únelo con `&`, o repítelo.'
+    bien: 'Los dos errores desaparecen sin tocar la función.'
+    mal: 'Sin `?`: en su variante, cada dato está siempre.'
+  - id: compilador
+    tipo: compilador
+    enunciado: '¿Qué se sabe en cada rama?'
+    codigo: |-
+      type Aviso = { titulo: string } & (
+        | { via: 'correo'; asunto: string }
+        | { via: 'movil'; sonido: boolean }
+      );
+
+      function enviar(a: Aviso) {
+        const t = a.titulo;
+        const x = a.via === 'correo' ? a.asunto : a.sonido;
+        return [t, x];
+      }
+    preguntas:
+      - { nombre: t, vez: 1, opciones: ['string', 'string | undefined', 'any'] }
+      - { nombre: x, vez: 1, opciones: ['string | boolean', 'string | undefined', 'boolean'] }
+    bien: 'Lo común se lee siempre. Lo propio, tras mirar la etiqueta.'
+    mal: 'Ninguna propiedad es opcional.'
+---
+
+export const EDITOR = `interface Base { id: number; cliente: string }
+interface ACasa extends Base { tipo: 'casa'; calle: string; ciudad: string }
+interface ATienda extends Base { tipo: 'tienda'; tienda: string; codigo: string }
+
+type Envio = ACasa | ATienda;
+
+function etiqueta(e: Envio): string {
+  const destino = e.tipo === 'casa'
+    ? e.calle + ', ' + e.ciudad
+    : e.tienda + ' (código ' + e.codigo + ')';
+  return '#' + e.id + ' ' + e.cliente + ' → ' + destino;
+}
+
+console.log(etiqueta({ tipo: 'casa', id: 1, cliente: 'Ana', calle: 'Sol 4', ciudad: 'Quito' }));
+console.log(etiqueta({ tipo: 'tienda', id: 2, cliente: 'Luis', tienda: 'Centro', codigo: 'K7' }));`;
+
+## Míralo
+
+<Codigo espera={[2322, 2322]} codigo={`interface Envio { tipo: string; calle?: string; tienda?: string }\n\nfunction destino(e: Envio): string {\n  return e.tipo === 'casa' ? e.calle : e.tienda;\n}`}>
+  <p>Tú sabes que un envío a casa trae calle. El tipo, no: dice que <strong>cualquiera puede faltar en cualquier momento</strong>. Y dos <code>!</code> lo taparían, sin arreglarlo.</p>
+</Codigo>
+
+## Pruébalo
+
+<Encaja titulo="¿Qué deja pasar una bolsa de opcionales?" tipo="Envio" pide={[['tipo', 'string'], ['calle?', 'string'], ['tienda?', 'string']]} casos={[
+  { v: 'A casa', tiene: [['tipo', "'casa'"], ['calle', "'Sol 4'"]], dice: 'Bien.' },
+  { v: 'Sin calle', tiene: [['tipo', "'casa'"]], dice: 'Un envío a casa sin dirección. También pasa.' },
+  { v: 'Con todo', tiene: [['tipo', "'casa'"], ['calle', "'Sol 4'"], ['tienda', "'Centro'"]], dice: '¿A dónde va? Pasa igual.' },
+  { v: 'Errata', tiene: [['tipo', "'csaa'"]], dice: 'Y esto. Un tipo con casi todo opcional apenas comprueba nada.' },
+]} />
+
+## La idea
+
+Un `?` dice «puede estar o no, **por su cuenta**». Cuando varias propiedades aparecen juntas, no son opcionales: son **una variante**.
+
+### Cómo partirlo
+
+1. Escribe dos o tres objetos reales. Los de verdad, no inventados.
+2. Mira qué propiedades viajan juntas.
+3. Una interfaz para cada grupo, con su etiqueta y sin `?`.
+4. Lo común, en una base.
+
+### Dos maneras de compartir
+
+```ts
+interface Base { id: number }
+interface ACasa extends Base { tipo: 'casa'; calle: string }
+interface ATienda extends Base { tipo: 'tienda'; tienda: string }
+type Envio = ACasa | ATienda;
+```
+
+Con `extends`, cada variante tiene un nombre y se puede usar sola. O todo en uno, con `&`: `type Envio = { id: number } & ({ tipo: 'casa'; … } | { tipo: 'tienda'; … })`.
+
+### Cuándo está bien el `?`
+
+Cuando de verdad es independiente: un `apodo`, una `nota`, un segundo apellido. Que esté o no, no cambia nada de lo demás.
+
+### ¿Y si solo es para crear?
+
+Los formularios a medio rellenar sí son un `Partial`. No fuerces el tipo final: usa uno para el borrador y otro para lo terminado, y pasa de uno a otro en un solo sitio.
+
+## El código
+
+Añade `'taquilla'` como tercera variante. ¿Dónde aparece el error?
+
+<Editor archivo="envios.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={`interface ACasa { tipo: 'casa'; calle: string }\ninterface ATienda { tipo: 'tienda'; tienda: string }\ntype Envio = ACasa | ATienda;\n\nconst e: Envio = { tipo: 'casa' };`}>
+  <p>«Falta <code>calle</code>». Es el segundo caso de la prueba de arriba, y ahora sí lo encuentra.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Las que aparecen y desaparecen a la vez. Ponlas juntas y sin `?`:
+
+```ts
+interface ACasa { tipo: 'casa'; calle: string }
+interface ATienda { tipo: 'tienda'; tienda: string }
+
+function destino(e: ACasa | ATienda): string {
+  return e.tipo === 'casa' ? e.calle : e.tienda;
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- Muchos `?` juntos esconden variantes.
+- Agrupa lo que viaja junto, y ponle etiqueta.
+- Lo común va en una base.
+- `?` solo para lo que es independiente.
+
+<Esquema slot="dibujo" mal dos={[['Una bolsa', '`calle?`', '`tienda?`'], ['Dos variantes', '`casa`: `calle`', '`tienda`: `tienda`']]} />
+
+</Resumen>

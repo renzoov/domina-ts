@@ -1,0 +1,92 @@
+---
+minutos: 12
+cabecera: 'Reto: antes de empezar'
+pregunta: 'Cuatro preguntas rápidas, un mensaje por descifrar y tu primer programa con tipos.'
+resumen: Reto de la sección 1. Qué hace el compilador, cómo leer un error y un primer programa con tipos.
+ejercicios:
+  - { id: queda, tipo: opciones, enunciado: '¿Qué recibe el navegador?', opciones: ['El archivo `.ts`', 'JavaScript sin tipos', 'Los dos'], correcta: 1, bien: 'Los tipos se quedan en tu computadora.', mal: 'Los navegadores no entienden los tipos.' }
+  - { id: cabe, tipo: opciones, enunciado: '«Type A is not assignable to type B». ¿Cuál es lo que **tú** tienes?', opciones: ['A', 'B', 'Ninguno'], correcta: 0, bien: 'A es lo que tienes; B, lo que se pide.', mal: 'Léelo como «A no cabe en B».' }
+  - { id: node, tipo: opciones, enunciado: '`node hola.ts` ejecuta el archivo. ¿Revisa los tipos?', opciones: ['Sí', 'No: solo los quita', 'Solo los errores graves'], correcta: 1, bien: 'Para revisar hace falta `tsc` o el editor.', mal: 'Node no trae el compilador.' }
+  - { id: forma, tipo: opciones, enunciado: 'Un objeto escrito a mano tiene todo lo que pide `Usuario`. ¿Es un `Usuario`?', opciones: ['Sí, por su forma', 'No, falta `new`', 'Solo si `Usuario` es una clase'], correcta: 0, bien: 'Manda la forma.', mal: 'Recuerda la diferencia con C# y Java.' }
+  - id: detective
+    tipo: detective
+    enunciado: 'Compila, pero el descuento sale mal. ¿En qué línea se prometió algo que no era verdad?'
+    codigo: |-
+      const guardado = '{ "puntos": "5" }';
+      const cuenta: { puntos: number } = JSON.parse(guardado);
+      const premio = 10;
+      const suma = cuenta.puntos + premio;
+      console.log(suma);
+    linea: 2
+    salida: '510'
+    bien: 'El texto `"5"` entró por `JSON.parse` disfrazado de número.'
+    mal: 'La suma junta lo que le dan. ¿Quién dijo que era un número?'
+  - id: factura
+    tipo: compila
+    enunciado: 'Completa la factura: anota los parámetros de `linea` y arregla el pedido. Tiene que compilar y escribir el total.'
+    inicio: |-
+      interface Articulo {
+        nombre: string;
+        precio: number;
+        cantidad: number;
+      }
+
+      function linea(articulo) {
+        return articulo.precio * articulo.cantidad;
+      }
+
+      const pedido: Articulo[] = [
+        { nombre: 'Taza', precio: 8, cantidad: 2 },
+        { nombre: 'Libro', precio: '15', cantidad: 1 },
+      ];
+
+      const total = pedido.map(linea).reduce((a, b) => a + b, 0);
+    solucion: |-
+      interface Articulo {
+        nombre: string;
+        precio: number;
+        cantidad: number;
+      }
+
+      function linea(articulo: Articulo) {
+        return articulo.precio * articulo.cantidad;
+      }
+
+      const pedido: Articulo[] = [
+        { nombre: 'Taza', precio: 8, cantidad: 2 },
+        { nombre: 'Libro', precio: 15, cantidad: 1 },
+      ];
+
+      const total = pedido.map(linea).reduce((a, b) => a + b, 0);
+    prueba: 'console.log(total);'
+    salida: '31'
+    pistas:
+      - 'Hay dos errores, y ninguno está en la última línea.'
+      - '`linea` recibe un artículo, y ya hay una interfaz para eso.'
+      - 'Un precio lleva comillas.'
+    bien: 'Dos arreglos pequeños, y el compilador ya sabe seguir todo el camino hasta `total`.'
+    mal: 'Arregla el primer error y vuelve a mirar.'
+---
+
+## Cómo va este Reto
+
+Las cuatro primeras preguntas son un repaso. Después hay un fallo que el compilador no ve, y al final arreglas un programa entero.
+
+En el último, no vale `any`. Lee el primer error, arréglalo y vuelve a mirar.
+
+## Lo que ya sabes
+
+- Qué hace el compilador y qué no.
+- Crear, compilar y ejecutar un archivo `.ts`.
+- Leer un mensaje empezando por el final.
+- Que un tipo es una forma, y que se borra.
+
+<Resumen>
+
+## Lo que viene
+
+La sección 2 trata los tipos que usarás todos los días: textos, números, listas, tuplas y literales. Y sobre todo, cuándo **no** hace falta escribirlos.
+
+<Esquema slot="dibujo" camino={['Escribir', 'Leer el error', 'Arreglar', 'Ejecutar']} />
+
+</Resumen>

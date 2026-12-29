@@ -1,0 +1,114 @@
+---
+minutos: 15
+cabecera: 'Reto: clases'
+pregunta: 'Una biblioteca con libros, revistas y préstamos. ¿Qué parte es de verdad y qué parte es un cartel?'
+resumen: Reto de la sección 8. Propiedades, privacidad, herencia, clases abstractas, this y decoradores.
+ejercicios:
+  - { id: borra, tipo: opciones, enunciado: '¿Cuál sigue protegiendo al ejecutar?', opciones: ['`private saldo`', '`#saldo`', '`readonly saldo`'], correcta: 1, bien: 'Las otras dos se borran.', mal: 'Esa palabra solo la lee el compilador.' }
+  - { id: impl, tipo: opciones, enunciado: '¿Qué te da `implements`?', opciones: ['Los métodos de la interfaz', 'Un aviso si te falta algo', 'Los tipos de los parámetros'], correcta: 1, bien: 'Solo comprueba.', mal: 'No añade nada a la clase.' }
+  - { id: forma, tipo: opciones, enunciado: 'Una clase con todo público. ¿Vale un objeto escrito a mano con las mismas propiedades?', opciones: ['Sí', 'No'], correcta: 0, bien: 'También las clases se comparan por la forma.', mal: 'Recuerda la sección 7.' }
+  - { id: deco, tipo: opciones, enunciado: 'Ves `constructor(@Inject() base: Base)`. ¿Qué decoradores son?', opciones: ['Los estándar', 'Los antiguos'], correcta: 1, bien: 'Solo los antiguos van en parámetros.', mal: 'El estándar no permite decorar parámetros.' }
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Lee estas clases como el compilador.'
+    codigo: |-
+      abstract class Pieza {
+        abstract peso(): number;
+        copia() { return this; }
+      }
+      class Tuerca extends Pieza {
+        peso() { return 3; }
+        static normal = new Tuerca();
+      }
+
+      const una = Tuerca.normal;
+      const otra = una.copia();
+      const clase = Tuerca;
+    preguntas:
+      - { nombre: una, vez: 1, opciones: ['Tuerca', 'Pieza', 'typeof Tuerca'] }
+      - { nombre: otra, vez: 1, opciones: ['Tuerca', 'Pieza', 'any'] }
+      - { nombre: clase, vez: 1, opciones: ['Tuerca', 'typeof Tuerca', 'Pieza'] }
+    bien: 'La clase y sus objetos son dos cosas: `typeof Tuerca` y `Tuerca`.'
+    mal: 'Distingue la clase de lo que sale de ella.'
+  - id: biblioteca
+    tipo: compila
+    enunciado: 'Termina la biblioteca. `Libro` y `Revista` extienden `Obra` (14 y 7 días de préstamo). `prestar` devuelve `this`, y falla si ya estaba prestada. Que nadie de fuera pueda tocar si está prestada.'
+    opcionesTs: { noImplicitOverride: true }
+    inicio: |-
+      abstract class Obra {
+        titulo: string;
+        prestada = false;
+
+        abstract dias(): number;
+
+        ficha() {
+          return this.titulo + ' (' + this.dias() + ' días)';
+        }
+      }
+
+      class Libro extends Obra {
+      }
+    solucion: |-
+      abstract class Obra {
+        readonly titulo: string;
+        #prestada = false;
+
+        constructor(titulo: string) { this.titulo = titulo; }
+
+        abstract dias(): number;
+
+        ficha() {
+          return this.titulo + ' (' + this.dias() + ' días)';
+        }
+
+        prestar() {
+          if (this.#prestada) throw new Error(this.titulo + ' ya está prestada');
+          this.#prestada = true;
+          return this;
+        }
+      }
+
+      class Libro extends Obra {
+        override dias() { return 14; }
+      }
+
+      class Revista extends Obra {
+        override dias() { return 7; }
+      }
+    prueba: |-
+      const r = new Libro('Rayuela');
+      const mismo: Libro = r.prestar();
+      console.log(mismo.ficha(), '/', new Revista('Sur').ficha());
+      try { r.prestar(); } catch (e) { console.log(e instanceof Error && e.message); }
+      console.log('prestada' in r);
+    salida: "Rayuela (14 días) / Sur (7 días)\nRayuela ya está prestada\nfalse"
+    pistas:
+      - '`titulo` necesita un `constructor` en `Obra`.'
+      - 'Cambia `prestada` por `#prestada`.'
+      - 'En las hijas, `override dias()`.'
+      - 'El error dice `Rayuela ya está prestada`.'
+    bien: 'Un padre con huecos, dos hijas y un secreto bien guardado.'
+    mal: 'Ve por partes: el título, los días, el préstamo.'
+---
+
+## Cómo va este Reto
+
+Repaso, unas clases para leer y una biblioteca que está a medias. El proyecto tiene `noImplicitOverride` encendida: tenlo en cuenta en las hijas.
+
+## Lo que ya sabes
+
+- Que cada propiedad necesita quien la rellene.
+- Qué se borra y qué se queda.
+- Dejar huecos y rellenarlos.
+- Encadenar sin perder el tipo.
+- Reconocer los dos sistemas de decoradores.
+
+<Resumen>
+
+## Lo que viene
+
+La sección 9 trata de las piezas que TypeScript inventó y que sí generan código: `enum`, `namespace` y compañía. Y de por qué hoy se usan menos.
+
+<Esquema slot="dibujo" dos={[['Se borra', '`private`', '`abstract`', '`implements`'], ['Se queda', '`#`', '`extends`', '`static`']]} />
+
+</Resumen>

@@ -1,0 +1,53 @@
+---
+// Una pantalla de carga con tres interruptores: ocho combinaciones, y qué deja escribir cada tipo. Lo decide el compilador.
+import { revisa } from '../../util/revisa';
+const { enNodo } = await import('../../motor/nodo');
+const motor = await enNodo();
+const SUELTO = 'interface Pantalla { cargando: boolean; libros?: string[]; error?: string }';
+const UNION = "type Pantalla =\n  | { fase: 'cargando' }\n  | { fase: 'listo'; libros: string[] }\n  | { fase: 'error'; error: string };";
+const DICE = [
+  'Ni carga, ni hay libros, ni ha fallado. ¿Qué se pinta?', 'Está cargando. Correcto.', 'Han llegado los libros. Correcto.', '¿Los libros ya están, o siguen viniendo?',
+  'Ha fallado. Correcto.', '¿Ha fallado, o sigue intentándolo?', '¿Hay libros, o hay un error?', 'Todo a la vez. Nadie quería esto.',
+];
+const casos = await Promise.all(DICE.map(async (dice, n) => {
+  const car = !!(n & 1), lib = !!(n & 2), err = !!(n & 4);
+  const datos = [lib && "libros: ['Aura']", err && "error: 'Sin red'"].filter(Boolean) as string[];
+  await revisa(`${SUELTO}\nconst p: Pantalla = { ${[`cargando: ${car}`, ...datos].join(', ')} };`, { donde: `Estados ${n}` });
+  // Con la unión hay que elegir una fase: el caso es posible si alguna de las tres lo admite
+  const fases = [car && 'cargando', lib && 'listo', err && 'error'].filter(Boolean) as string[];
+  const vale = fases.some((f) => !motor.revisar(`${UNION}\nconst p: Pantalla = { ${[`fase: '${f}'`, ...datos].join(', ')} };`).errores.length) && fases.length === 1;
+  if (vale !== [1, 2, 4].includes(n)) throw new Error(`Estados: la combinación ${n} no da lo esperado`);
+  return { car, lib, err, vale, dice };
+}));
+---
+<div class="panel" data-estados={JSON.stringify(casos)}>
+  <div class="cab"><b>Una pantalla, tres interruptores</b></div>
+  <div class="seg pad" role="group" aria-label="Enciende y apaga">{['cargando', 'libros', 'error'].map((t, i) => <button type="button" aria-pressed={i === 0 ? 'true' : 'false'}>{t}</button>)}</div>
+  <div class="est">
+    <div class="est-p" aria-live="polite"><p data-car>Cargando…</p><p data-lib hidden>Aura · Rayuela · Pedro Páramo</p><p data-err hidden>Sin red. Vuelve a intentarlo.</p><p data-nada hidden>(nada)</p></div>
+    <div class="est-m" aria-hidden="true">{casos.map((c, i) => <i class={c.vale ? 'v' : 'x'} data-n={i}></i>)}</div>
+    <dl><div><dt>Con tres propiedades sueltas</dt><dd class="est-si">Se puede escribir</dd></div><div><dt>Con una unión</dt><dd data-union>Se puede escribir</dd></div></dl>
+  </div>
+  <p class="di" data-dice>{casos[1].dice}</p>
+</div>
+<script>
+  import { todos } from '../../guiones/comun';
+  todos('[data-estados]').forEach((c) => {
+    const casos = JSON.parse(c.dataset.estados!) as { car: boolean; lib: boolean; err: boolean; vale: boolean; dice: string }[];
+    const bs = todos('.seg button', c), q = (s: string) => c.querySelector<HTMLElement>(s)!;
+    const pinta = () => {
+      const n = bs.reduce((t, b, i) => t + (b.getAttribute('aria-pressed') === 'true' ? 1 << i : 0), 0), e = casos[n], u = q('[data-union]');
+      q('[data-car]').hidden = !e.car; q('[data-lib]').hidden = !e.lib; q('[data-err]').hidden = !e.err; q('[data-nada]').hidden = n > 0;
+      u.textContent = e.vale ? 'Se puede escribir' : 'No se puede escribir'; u.className = e.vale ? 'est-si' : 'est-no';
+      q('.est-p').classList.toggle('mal', !e.vale); q('[data-dice]').textContent = e.dice;
+      todos('[data-n]', c).forEach((p, i) => p.classList.toggle('aqui', i === n));
+    };
+    bs.forEach((b) => { b.onclick = () => { b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); pinta(); }; });
+    pinta();
+  });
+</script>
+<style is:global>
+  .est{display:grid;gap:14px;padding:16px;background:var(--codf);border-block:1px solid var(--borde)}.est-p{border:3px solid var(--ok);border-radius:16px;min-height:132px;padding:14px;display:grid;gap:8px;align-content:center;text-align:center;font-weight:700}.est-p.mal{border-color:var(--no);border-style:dashed}.est-p p{margin:0!important}.est-p [data-err]{color:var(--no)}.est-p [data-nada]{color:var(--texto2)}
+  .est-m{display:grid;grid-template-columns:repeat(8,1fr);gap:8px}.est-m i{height:16px;border-radius:8px;border:2px dashed var(--no)}.est-m i.v{border-style:solid;border-color:var(--ok)}.est-m i.aqui{background:var(--no)}.est-m i.v.aqui{background:var(--ok)}
+  .est dl{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:12px}.est dt{color:var(--texto2);font-size:15.5px}.est dd{margin:0;font-weight:900}.est-si{color:var(--ok)}.est-no{color:var(--no)}
+</style>

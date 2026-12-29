@@ -1,0 +1,22 @@
+---
+// Resumen dibujado que cabe en pocas palabras: un camino, dos columnas, cajas una dentro de otra o parejas.
+import { enLinea } from '../../util/pinta';
+interface Props { titulo?: string; /** a → b → c */ camino?: string[]; /** Dos columnas: título y líneas. Con `mal`, la primera es lo que hay que evitar */ dos?: string[][]; mal?: boolean; /** De fuera hacia dentro */ cajas?: string[]; /** Izquierda → derecha */ pares?: [string, string][] }
+const { titulo, camino, dos, mal, cajas, pares } = Astro.props;
+const h = (t: string) => enLinea(t);
+const nido = (l: string[], i = 0): string => (l.length ? `<div class="nido n${i % 4}"><p>${h(l[0])}</p>${nido(l.slice(1), i + 1)}</div>` : '');
+---
+<div class="esq">
+  {titulo && <p class="esq-t" set:html={h(titulo)} />}
+  {camino && <ol class="esq-c">{camino.map((t) => <li set:html={h(t)} />)}</ol>}
+  {dos && <div class="esq-d">{dos.map((c, i) => <div class={mal ? (i ? 'b' : 'm') : `c${i}`}><p>{mal && <span aria-hidden="true">{i ? '✓ ' : '✗ '}</span>}<Fragment set:html={h(c[0])} /></p>{c.slice(1).map((t) => <p set:html={h(t)} />)}</div>)}</div>}
+  {cajas && <Fragment set:html={nido(cajas)} />}
+  {pares && <dl class="esq-p">{pares.map(([a, b]) => <div><dt set:html={h(a)} /><dd set:html={h(b)} /></div>)}</dl>}
+</div>
+<style is:global>
+  .esq{font-size:15.5px;line-height:1.4;display:grid;gap:12px}.esq p{margin:0!important}.esq code{font-size:15px;font-weight:700;color:inherit!important}.esq-t{font-weight:900;color:var(--a2);text-align:center}
+  .esq-c{list-style:none;padding:0;display:grid;gap:26px}.esq-c li{position:relative;padding:11px 26px 11px 15px;border-radius:10px 26px 26px 10px;color:var(--sobre);font-weight:700;background:var(--a1)}.esq-c li:nth-child(3n+2){background:var(--a2)}.esq-c li:nth-child(3n){background:var(--a3)}.esq-c li+li::before{content:"";position:absolute;left:24px;top:-24px;height:14px;border-left:4px dotted var(--a2)}.esq-c li+li::after{content:"";position:absolute;left:18px;top:-11px;border:8px solid #0000;border-top-color:var(--a2);border-bottom:0}
+  .esq-d{display:grid;grid-template-columns:1fr 1fr;gap:12px}.esq-d>div{border:3px solid var(--a1);border-radius:16px;padding:12px;display:grid;gap:8px;align-content:start;overflow-wrap:anywhere}.esq-d>div>p:first-child{font-weight:900;color:var(--a1)}.esq-d>.c1{border-color:var(--a3)}.esq-d>.c1>p:first-child{color:var(--a3)}.esq-d>.m{border-color:var(--no);border-style:dashed}.esq-d>.m>p:first-child{color:var(--no)}.esq-d>.b{border-color:var(--ok)}.esq-d>.b>p:first-child{color:var(--ok)}
+  .nido{border:3px solid var(--a1);border-radius:24px;padding:10px 14px 14px;background:color-mix(in srgb,var(--a1) 9%,var(--fondo));display:grid;gap:10px;text-align:center;font-weight:700}.nido.n1{border-color:var(--a2);background:color-mix(in srgb,var(--a2) 9%,var(--fondo))}.nido.n2{border-color:var(--a3);background:color-mix(in srgb,var(--a3) 14%,var(--fondo))}.nido.n3{border-color:var(--vi);background:color-mix(in srgb,var(--vi) 16%,var(--fondo))}
+  .esq-p{margin:0;display:grid;gap:9px}.esq-p>div{display:grid;grid-template-columns:1fr 1fr;align-items:stretch}.esq-p :is(dt,dd){margin:0;padding:9px 12px;overflow-wrap:anywhere;display:flex;align-items:center}.esq-p :is(dt,dd)>*{flex:none;max-width:100%}.esq-p dt{background:var(--fondo);border:2px solid var(--a3);border-radius:10px 0 0 10px;font-weight:700;display:block}.esq-p dd{background:var(--a2);color:var(--sobre);border-radius:0 20px 20px 0;font-weight:700;display:block}
+</style>

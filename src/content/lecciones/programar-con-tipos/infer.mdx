@@ -1,0 +1,151 @@
+---
+minutos: 10
+cabecera: '`infer`: sacar una pieza'
+pregunta: '`Promise<Usuario[]>`. ¿Cómo le dices «dame lo que hay dentro, sea lo que sea»?'
+resumen: Cómo usar infer en un tipo condicional para nombrar una parte de un tipo, con listas, funciones y promesas.
+ejercicios:
+  - id: donde
+    tipo: opciones
+    enunciado: '¿Dónde se puede escribir `infer`?'
+    opciones: ['En cualquier tipo', 'Después de `extends`, en un tipo condicional', 'En los parámetros de una función']
+    correcta: 1
+    bien: 'Es un hueco en el molde con el que comparas.'
+    mal: 'Necesita un molde con el que comparar.'
+  - id: miretorno
+    tipo: tipos
+    enunciado: 'Escribe tu propio `ReturnType`.'
+    inicio: 'type Devuelve<F> = F;'
+    solucion: 'type Devuelve<F> = F extends (...datos: never[]) => infer R ? R : never;'
+    veto: '\bReturnType\b'
+    pruebas:
+      - { si: 'Devuelve<() => number>', da: 'number' }
+      - { si: 'Devuelve<(a: string) => Date>', da: 'Date' }
+      - { si: 'Devuelve<string>', da: 'never' }
+    pistas:
+      - 'Compara `F` con el dibujo de una función.'
+      - 'Donde va el resultado, pon `infer R`.'
+      - '`F extends (...datos: any[]) => infer R ? R : never`. Con `never[]` en vez de `any[]`, también.'
+    bien: 'El de TypeScript es casi idéntico.'
+    mal: 'El molde es una función: `(…) => …`.'
+  - id: ultimo
+    tipo: tipos
+    enunciado: 'Escribe `Ultimo<T>`: el último elemento de una tupla.'
+    inicio: 'type Ultimo<T extends readonly unknown[]> = T[0];'
+    solucion: 'type Ultimo<T extends readonly unknown[]> = T extends readonly [...unknown[], infer U] ? U : never;'
+    pruebas:
+      - { si: 'Ultimo<[1, 2, 3]>', da: '3' }
+      - { si: "Ultimo<['solo']>", da: "'solo'" }
+      - { si: 'Ultimo<[]>', da: 'never' }
+    pistas:
+      - 'El molde es «los que sean, y después uno».'
+      - '`[...unknown[], infer U]`'
+    bien: 'El resto puede ir delante.'
+    mal: 'En el molde, `...` va al principio.'
+---
+
+export const EDITOR = `type Dentro<T> = T extends Promise<infer P> ? P : T;
+type Elemento<T> = T extends readonly (infer E)[] ? E : never;
+type Primero<F> = F extends (primero: infer P, ...resto: never[]) => unknown ? P : never;
+
+interface Usuario { nombre: string }
+async function cargar(ciudad: string): Promise<Usuario[]> {
+  return [{ nombre: 'Ana de ' + ciudad }];
+}
+
+type Lista = Dentro<ReturnType<typeof cargar>>;
+type Uno = Elemento<Lista>;
+type Ciudad = Primero<typeof cargar>;
+
+const donde: Ciudad = 'Lima';
+const saludar = (u: Uno) => 'Hola, ' + u.nombre;
+
+console.log(saludar({ nombre: 'Eva' }), donde);`;
+
+## Míralo
+
+Quieres el tipo de los elementos de una lista. Se te ocurre preguntar por cada caso:
+
+```ts
+type Elemento<T> =
+  T extends string[] ? string
+  : T extends number[] ? number
+  : T extends Date[] ? Date
+  : never;
+```
+
+No se acaba nunca. Falta poder decir «una lista **de algo**, y dame ese algo».
+
+## Pruébalo
+
+<Tubo titulo="Un molde con un hueco" tipos antes={"type Elemento<T> = T extends (infer E)[] ? E : never;\ntype Dentro<T> = T extends Promise<infer P> ? P : never;\ntype Nombre<T> = T extends { nombre: infer N } ? N : never;"} codigo={'type Nada = never'} rotulo="extends … infer" llamadas={[
+  { v: 'Elemento<string[]>', entra: 'string[]', dice: 'El molde es `(infer E)[]`. Encaja, y en el hueco queda `string`.' },
+  { v: 'Elemento<{ id: number }[]>', entra: '{ id: number }[]', dice: 'Da igual lo que haya dentro.' },
+  { v: 'Dentro<Promise<number>>', entra: 'Promise<number>', dice: 'El mismo truco con una promesa.' },
+  { v: 'Nombre<{ nombre: string; edad: number }>', entra: '{ nombre: string; edad: number }', dice: 'Y con una propiedad.' },
+  { v: 'Elemento<Date>', entra: 'Date', dice: 'No encaja en el molde: sale la otra rama.' },
+]} />
+
+## La idea
+
+`infer X` pone un **hueco con nombre** en el molde. Si el tipo encaja, el compilador rellena el hueco, y puedes usar `X` en la rama del sí.
+
+```ts
+type Elemento<T> = T extends (infer E)[] ? E : never;
+```
+
+Se lee: «si `T` es una lista de algo, llama `E` a ese algo y dámelo. Si no, nada».
+
+Se parece a desestructurar: `const [primero] = lista` saca un valor de una lista. `infer` saca un tipo de otro.
+
+### Moldes que se usan mucho
+
+| Molde | Saca |
+|---|---|
+| `(infer E)[]` | El elemento de una lista |
+| `[infer P, ...infer R]` | El primero, y el resto |
+| `Promise<infer P>` | Lo de dentro de una promesa |
+| `(...a: infer A) => infer R` | Parámetros y resultado |
+| `{ datos: infer D }` | Lo que hay en una propiedad |
+
+### Con condición
+
+El hueco puede pedir algo: `infer P extends string`. Si lo que encaja no es un texto, sale la rama del no.
+
+### Primero, lo sencillo
+
+Para leer una propiedad basta `T['nombre']`, y para los elementos de una lista, `T[number]`. `infer` se gana su sitio cuando la pieza está dentro de algo en lo que no se puede entrar con corchetes: una promesa, una función, un texto.
+
+## El código
+
+Toca `u` y `donde`: sus tipos vienen de tres moldes encadenados.
+
+<Editor archivo="piezas.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2304]} codigo={`type Elemento<T> = T extends (infer E)[] ? E : E;`}>
+  <p>En la rama del no, <code>E</code> no existe: si no encajó, no hay nada que sacar. Pon <code>never</code>, o el propio <code>T</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+```ts
+type Dentro<T> = T extends Promise<infer P> ? P : T;
+type Elemento<T> = T extends (infer E)[] ? E : T;
+
+interface Usuario { nombre: string }
+type Uno = Elemento<Dentro<Promise<Usuario[]>>>; // Usuario
+```
+
+<Resumen>
+
+## En resumen
+
+- `infer X` es un hueco con nombre en un molde.
+- Solo vale en la rama del sí.
+- `ReturnType` y `Awaited` están hechos con él.
+- Si basta con corchetes, usa corchetes.
+
+<Esquema slot="dibujo" camino={['`Promise<Usuario>`', '`Promise<infer P>`', '`Usuario`']} />
+
+</Resumen>

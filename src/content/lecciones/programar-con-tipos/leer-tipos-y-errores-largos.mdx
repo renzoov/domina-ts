@@ -1,0 +1,165 @@
+---
+minutos: 9
+cabecera: 'Leer tipos y errores largos'
+pregunta: 'Un error de veinte líneas en rojo. ¿Por dónde se empieza?'
+resumen: Un método para leer errores largos de TypeScript, partir un tipo complicado y ver su resultado con el editor.
+ejercicios:
+  - id: ultima
+    tipo: opciones
+    enunciado: '¿Qué línea suele decir la causa?'
+    codigo: |-
+      // Type '{ cliente: { edad: string; }; }' is not assignable to type 'Pedido'.
+      //   The types of 'cliente.edad' are incompatible between these types.
+      //     Type 'string' is not assignable to type 'number'.
+    opciones: ['La primera', 'La última', 'Todas dicen lo mismo']
+    correcta: 1
+    bien: 'La primera dice dónde empezó y la última, por qué falló.'
+    mal: 'La primera habla del objeto entero.'
+  - id: ordena
+    tipo: ordena
+    enunciado: 'Ordena los pasos para leer un error largo.'
+    pasos: ['Lee la **última** línea: la causa', 'Sube y busca el **camino** hasta ese dato', 'Ve a esa propiedad en tu código', 'Decide quién se equivoca: el valor o el tipo']
+    bien: 'De abajo arriba, y del dato a la decisión.'
+    mal: 'Primero la causa; al final, la decisión.'
+  - id: compila
+    tipo: compila
+    enunciado: 'El mensaje da el camino exacto. Arregla el dato.'
+    inicio: |-
+      interface Tienda {
+        nombre: string;
+        horario: { dias: { nombre: string; abre: number; cierra: number }[] };
+        contacto: { web?: string; telefonos: string[] };
+      }
+
+      const datos = {
+        nombre: 'La Taza',
+        horario: { dias: [{ nombre: 'lunes', abre: 9, cierra: 14 }, { nombre: 'martes', abre: 9, cierra: 20 }] },
+        contacto: { telefonos: '600123' },
+      };
+
+      const tienda: Tienda = datos;
+    solucion: |-
+      interface Tienda {
+        nombre: string;
+        horario: { dias: { nombre: string; abre: number; cierra: number }[] };
+        contacto: { web?: string; telefonos: string[] };
+      }
+
+      const datos = {
+        nombre: 'La Taza',
+        horario: { dias: [{ nombre: 'lunes', abre: 9, cierra: 14 }, { nombre: 'martes', abre: 9, cierra: 20 }] },
+        contacto: { telefonos: ['600123'] },
+      };
+
+      const tienda: Tienda = datos;
+    prueba: 'console.log(tienda.contacto.telefonos.length);'
+    salida: '1'
+    pistas:
+      - 'La última línea: «`string` no cabe en `string[]`».'
+      - 'El camino: `contacto.telefonos`.'
+    bien: 'Dos datos del mensaje, y todo lo demás sobraba.'
+    mal: 'No cambies la interfaz: es un solo teléfono, pero tiene que ir en una lista.'
+---
+
+export const EDITOR = `type Ver<T> = { [K in keyof T]: T[K] } & {};
+
+interface Base { id: number; creado: Date }
+interface Libro extends Base { titulo: string; paginas: number }
+
+type Oscuro = Omit<Libro, keyof Base> & Partial<Pick<Libro, 'id'>>;
+type Claro = Ver<Oscuro>;
+
+declare const oscuro: Oscuro;
+const claro: Claro = { titulo: 'Aura', paginas: 80 };
+
+console.log(claro);`;
+
+## Míralo
+
+Es largo, pero solo hay dos datos que importan:
+
+<Codigo espera={[2322]} codigo={`interface Direccion { calle: string; numero: number }\ninterface Cliente { nombre: string; direccion: Direccion }\ninterface Pedido { id: number; cliente: Cliente }\n\nconst cliente = { nombre: 'Ana', direccion: { calle: 'Sol', numero: '4' } };\nconst pedidos: Pedido[] = [{ id: 1, cliente }];`}>
+  <p><strong>La última línea</strong> es la causa: un texto donde iba un número. <strong>La de en medio</strong>, el camino: <code>direccion.numero</code>. La primera, la más larga, casi nunca hace falta.</p>
+</Codigo>
+
+## Pruébalo
+
+El mismo tipo, a oscuras y con la luz encendida:
+
+<Tubo titulo="`Ver` enciende la luz" tipos antes={"interface Libro { id: number; titulo: string; paginas: number }\ntype Oscuro = Omit<Libro, 'id'> & Partial<Pick<Libro, 'id'>>;\ntype Ver<T> = { [K in keyof T]: T[K] } & {};"} codigo={'type Nada = never'} rotulo="Ver<T>" llamadas={[
+  { v: 'Oscuro', entra: 'el tipo, tal cual', dice: 'El editor enseña la **receta**, no el plato.' },
+  { v: 'Ver<Oscuro>', entra: 'Oscuro', hueco: 'Oscuro', dice: 'Al recorrer sus propiedades, obligas a calcularlo. Ya se lee.' },
+]} />
+
+## La idea
+
+### Un error largo, en cuatro pasos
+
+1. **Baja a la última línea.** Es la causa: «esto no cabe en esto».
+2. **Sube y busca el camino.** Frases como `The types of 'direccion.numero' are incompatible`.
+3. **Ve a ese dato** en tu código.
+4. **Decide quién se equivoca**, el valor o el tipo. Suele ser el valor.
+
+### Con uniones, el mensaje despista
+
+Si el tipo es una unión, el compilador prueba cada opción y te cuenta **una**. A veces no es la que querías. Ayuda decirle cuál es: pon bien la etiqueta, `tipo: 'clic'`, y el error se volverá concreto.
+
+### Con sobrecargas
+
+«No overload matches this call» y después un bloque por firma. Busca la firma que querías usar y lee solo esa.
+
+### Si no lo ves, pártelo
+
+- **Saca los trozos a variables** con su tipo escrito. El error se irá al trozo malo.
+- **Ponle nombre a cada paso** de un tipo: `type A = …; type B = …`, y toca cada uno.
+- **Usa `Ver<T>`** para que el editor enseñe el resultado.
+
+### Vocabulario
+
+| Dice | Quiere decir |
+|---|---|
+| `is not assignable to` | No cabe en |
+| `is missing the following properties` | Le faltan |
+| `does not satisfy the constraint` | No cumple la condición del hueco |
+| `is possibly 'undefined'` | Puede no estar |
+| `implicitly has an 'any' type` | No se sabe qué es: anótalo |
+| `excessively deep` | Un tipo recursivo que no para |
+
+La web tendrá una página con los errores más comunes, por su código.
+
+## El código
+
+Toca `oscuro` y después `claro`.
+
+<Editor archivo="ver.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+Con una unión. Fíjate en que falta la propiedad de **una** de las opciones:
+
+<Codigo espera={[2322]} codigo={`type Figura =\n  | { tipo: 'circulo'; radio: number }\n  | { tipo: 'cuadro'; lado: number };\n\nconst f: Figura = { tipo: 'cuadro' };`}>
+  <p>Como la etiqueta es <code>'cuadro'</code>, el compilador sabe con cuál comparar, y dice qué falta: <code>lado</code>. Sin etiqueta, el mensaje sería mucho peor.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Por el final. Causa, camino, dato:
+
+```txt
+Type 'string' is not assignable to type 'number'.      ← 1. la causa
+  The types of 'direccion.numero' are incompatible…    ← 2. el camino
+                                                       ← 3. ve a ese dato
+```
+
+<Resumen>
+
+## En resumen
+
+- La última línea es la causa.
+- La de en medio, el camino hasta el dato.
+- Con uniones, pon bien la etiqueta.
+- `Ver<T>` enseña el resultado de un tipo.
+
+<Esquema slot="dibujo" camino={['Última línea', 'Camino', 'Dato', 'Decisión']} />
+
+</Resumen>

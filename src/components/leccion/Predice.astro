@@ -1,10 +1,11 @@
 ---
 // Responder antes de ver qué dice el compilador.
 import { enLinea, pinta } from '../../util/pinta';
+import type { Opciones } from '../../motor/nucleo';
 import { revisa } from '../../util/revisa';
-interface Props { pregunta: string; codigo: string; espera?: number[]; opciones: string[]; correcta: number }
-const { pregunta, codigo, espera, opciones, correcta } = Astro.props;
-const { errores } = await revisa(codigo, { espera, donde: 'Predice' });
+interface Props { pregunta: string; codigo: string; espera?: number[]; opciones: string[]; correcta: number; opcionesTs?: Opciones }
+const { pregunta, codigo, espera, opciones, correcta, opcionesTs } = Astro.props;
+const { errores } = await revisa(codigo, { espera, opciones: opcionesTs, donde: 'Predice' });
 ---
 <div class="panel" data-predice={correcta}>
   <div class="cab"><b set:html={enLinea(pregunta)} /></div>

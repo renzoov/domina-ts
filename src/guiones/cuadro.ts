@@ -16,6 +16,7 @@ function alParar(f: (vale: () => boolean) => Promise<void>) {
 const SIN_EDITOR = 'No se pudo abrir el editor. Revisa tu conexión y recarga la página.';
 
 todos('[data-cuadro]').forEach((caja) => {
+  const opciones = JSON.parse(caja.dataset.cuadro || '{}');
   const zona = uno('[data-editor]', caja), tip = uno('[data-tip]', caja), estado = uno('[data-estado]', caja), abrir = uno<HTMLButtonElement>('[data-abrir]', caja), volver = uno('[data-volver]', caja), original = zona.textContent!;
   const sal = (k: string) => uno(`[data-sal="${k}"]`, caja), pes = todos('.pes button', caja);
   const dice = (t?: string) => { tip.classList.toggle('vac', !t); tip.textContent = t ?? 'Toca una variable para ver su tipo.'; };
@@ -29,7 +30,7 @@ todos('[data-cuadro]').forEach((caja) => {
 
   let ed: Editor;
   const alDia = alParar(async (vale) => {
-    const codigo = ed.texto(), r = await revisar(codigo, { tipos: true, js: true });
+    const codigo = ed.texto(), r = await revisar(codigo, { opciones, tipos: true, js: true });
     if (!vale()) return;
     const n = r.errores.length;
     ed.marca(r.errores, r.tipos!);
@@ -39,7 +40,7 @@ todos('[data-cuadro]').forEach((caja) => {
     listaTipos(r.tipos!);
     const js = r.js!.replace(/^"use strict";\n/, '').trimEnd();
     sal('js').innerHTML = `<pre class="cod"><code>${pinta(js)}</code></pre>`;
-    const salida = await correr(usaDom(js) ? await conGuardas(r.js!) : r.js!, sal('resultado'));
+    const salida = await correr(usaDom(js) ? await conGuardas(r.correr!) : r.correr!, sal('resultado'));
     if (!vale()) return;
     let pre = sal('resultado').querySelector('pre');
     if (!pre) sal('resultado').prepend((pre = document.createElement('pre')));

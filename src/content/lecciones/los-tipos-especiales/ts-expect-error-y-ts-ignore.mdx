@@ -1,0 +1,150 @@
+---
+minutos: 6
+cabecera: '`@ts-expect-error` y `@ts-ignore`'
+pregunta: 'Sabes que una línea falla y quieres seguir. ¿Cómo lo callas sin que se quede callado para siempre?'
+resumen: Cómo silenciar un error de TypeScript en una línea, por qué @ts-expect-error es mejor y cuándo está justificado.
+ejercicios:
+  - id: diferencia
+    tipo: opciones
+    enunciado: 'Alguien arregla la línea y ya no hay error. ¿Qué hace `@ts-expect-error`?'
+    opciones: ['Nada', 'Da un error: sobra el comentario', 'Se borra solo']
+    correcta: 1
+    bien: 'Así no se queda ahí tapando el siguiente fallo.'
+    mal: '«Expect» quiere decir que **espera** un error.'
+  - id: alcance
+    tipo: opciones
+    enunciado: '¿Qué calla el comentario?'
+    codigo: |-
+      // @ts-expect-error: la librería aún no tiene tipos
+      const a: number = 'uno';
+      const b: number = 'dos';
+    espera: [2322]
+    opciones: ['Las dos líneas', 'Solo la siguiente', 'Todo el archivo']
+    correcta: 1
+    bien: 'Solo la línea de debajo, pero **todos** sus errores.'
+    mal: 'La línea de `b` sigue dando error.'
+  - id: compila
+    tipo: compila
+    enunciado: 'El comentario ya no hace falta para callar: escribe bien la línea y quítalo.'
+    inicio: |-
+      const precios = { taza: 8 };
+
+      // @ts-expect-error: no sé por qué falla
+      const total: number = precios.tasa * 2;
+    solucion: |-
+      const precios = { taza: 8 };
+
+      const total: number = precios.taza * 2;
+    prueba: 'console.log(total);'
+    salida: '16'
+    veto: '@ts-'
+    pistas:
+      - 'Quita el comentario y lee el error.'
+      - 'Una letra.'
+    bien: 'El error tenía razón y el comentario lo tapaba.'
+    mal: 'Ahora mismo da `NaN`.'
+---
+
+export const I1 = `// @ts-ignore
+const total: number = 5 + 5;
+
+// @ts-ignore
+const otro: number = 'cinco';`;
+export const I2 = `// @ts-expect-error
+const total: number = 5 + 5;
+
+// @ts-expect-error
+const otro: number = 'cinco';`;
+export const EDITOR = `function doble(n: number) {
+  return n * 2;
+}
+
+// @ts-expect-error: un texto no debe entrar
+doble('5');
+
+console.log(doble(5));`;
+
+## Míralo
+
+Dos líneas calladas. Una ya está arreglada:
+
+<Prueba titulo="¿Quién se entera?" opciones={[
+  { v: '@ts-ignore', codigo: I1, dice: 'Silencio en las dos. El primer comentario sobra, y se quedará ahí años.' },
+  { v: '@ts-expect-error', codigo: I2, espera: [2578], dice: '«Este comentario no hace falta». Te avisa cuando ya puedes quitarlo.' },
+]} />
+
+## Pruébalo
+
+<Recorre titulo="Una prueba de tipos" codigo={EDITOR} pasos={[
+  { l: 1, dice: '`doble` promete aceptar solo números.' },
+  { l: 5, dice: 'El comentario dice: «la línea de abajo **tiene que fallar**».' },
+  { l: 6, dice: 'Falla, y todo está en orden. Si alguien cambiara `doble` para aceptar textos, este archivo dejaría de compilar.' },
+]} />
+
+## La idea
+
+Los dos callan los errores de **la línea siguiente**.
+
+| | Hay error | No hay error |
+|---|---|---|
+| `// @ts-ignore` | Lo calla | No dice nada |
+| `// @ts-expect-error` | Lo calla | Avisa de que sobra |
+
+Usa siempre `@ts-expect-error`. Es el mismo silencio, con fecha de caducidad.
+
+### Di por qué
+
+El texto que escribas después lo ignora el compilador, pero lo agradecerá quien venga:
+
+```ts
+// @ts-expect-error: los tipos de la librería no incluyen «tema» (aviso 412)
+const opcion: number = 'tema';
+```
+
+### Lo que calla de más
+
+Calla **todos** los errores de esa línea, no solo el que tenías en mente. Mañana puede aparecer otro, y no lo verás. Por eso, que la línea sea corta.
+
+### Cuándo está justificado
+
+- Una librería con los tipos mal puestos.
+- Una prueba que comprueba que algo **no** debe compilar. Es su mejor uso, y vuelve en la sección 12.
+- Una migración, línea a línea, con plan de volver.
+
+### Y `@ts-nocheck`
+
+Al principio del archivo, lo apaga entero. Solo para archivos generados o en plena migración.
+
+## El código
+
+Cambia `n: number` por `n: number | string` y arregla el cuerpo. El comentario empezará a protestar: la promesa ha cambiado.
+
+<Editor archivo="doble.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2578, 2322]} codigo={`// @ts-expect-error: probando\nconst persona: { edad: number } = {\n  edad: 'treinta',\n};`}>
+  <p>El error está en la línea de <code>edad</code>, y el comentario solo mira la de <code>const</code>. Así que no calla nada, y encima sobra. Ponlo justo encima de <code>edad</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Usa el que espera el error. El día que alguien lo arregle, el comentario pedirá que lo quites.
+
+```ts
+// @ts-expect-error: un texto no debe entrar
+const n: number = 'cinco';
+```
+
+<Resumen>
+
+## En resumen
+
+- Los dos callan la línea siguiente.
+- `@ts-expect-error` avisa cuando ya sobra.
+- Escribe siempre el motivo.
+- También sirve para probar que algo no compila.
+
+<Esquema slot="dibujo" dos={[['`@ts-ignore`', 'Calla para siempre'], ['`@ts-expect-error`', 'Calla mientras falle']]} />
+
+</Resumen>

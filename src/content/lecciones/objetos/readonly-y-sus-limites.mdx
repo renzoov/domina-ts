@@ -1,0 +1,172 @@
+---
+minutos: 8
+cabecera: '`readonly` y sus límites'
+pregunta: 'Marcas una propiedad como de solo lectura y aun así cambia. ¿Cómo?'
+resumen: Qué protege readonly en un objeto, por qué solo llega al primer nivel y qué no hace al ejecutar.
+ejercicios:
+  - id: nivel
+    tipo: opciones
+    enunciado: '`equipo` es `{ readonly jugadores: string[] }`. ¿Cuál está permitido?'
+    opciones: ['`equipo.jugadores = []`', '`equipo.jugadores.push(''Ana'')`', 'Ninguno']
+    correcta: 1
+    bien: '`readonly` protege la propiedad, no lo que hay dentro de la lista.'
+    mal: 'Una cosa es cambiar la lista por otra, y otra es añadir a la que ya hay.'
+  - id: detective
+    tipo: detective
+    enunciado: 'El `id` era de solo lectura y ha cambiado. ¿Por qué línea se coló?'
+    codigo: |-
+      interface Fijo { readonly id: number }
+      const cuenta: Fijo = { id: 1 };
+      const llave: { id: number } = cuenta;
+      llave.id = 99;
+      console.log(cuenta.id);
+    linea: 3
+    salida: '99'
+    bien: 'Es el mismo objeto, visto con un tipo que sí deja cambiar. TypeScript lo permite.'
+    mal: 'La cuarta línea solo aprovecha el permiso. ¿Quién se lo dio?'
+  - id: compila
+    tipo: compila
+    enunciado: '`mover` cambia el punto que recibe. Haz que devuelva uno nuevo.'
+    inicio: |-
+      interface Punto { readonly x: number; readonly y: number }
+
+      function mover(p: Punto, dx: number): Punto {
+        p.x += dx;
+        return p;
+      }
+    solucion: |-
+      interface Punto { readonly x: number; readonly y: number }
+
+      function mover(p: Punto, dx: number): Punto {
+        return { ...p, x: p.x + dx };
+      }
+    prueba: |-
+      const a = { x: 1, y: 2 };
+      const b = mover(a, 5);
+      console.log(a.x, b.x, b.y);
+    salida: '1 6 2'
+    pistas:
+      - 'No quites `readonly`: crea otro objeto.'
+      - 'Copia lo de antes con `...p` y cambia `x`.'
+    bien: 'El original queda como estaba.'
+    mal: 'Hay que devolver un objeto nuevo.'
+---
+
+export const DENTRO = `interface Pedido {
+  readonly id: number;
+  readonly lineas: string[];
+}
+
+const pedido: Pedido = { id: 1, lineas: ['Taza'] };
+pedido.lineas.push('Libro');
+console.log(pedido);`;
+export const FUERA = `interface Pedido {
+  readonly id: number;
+  readonly lineas: string[];
+}
+
+const pedido: Pedido = { id: 1, lineas: ['Taza'] };
+pedido.lineas = [];`;
+export const TODO = `interface Pedido {
+  readonly id: number;
+  readonly lineas: readonly string[];
+}
+
+const pedido: Pedido = { id: 1, lineas: ['Taza'] };
+pedido.lineas.push('Libro');`;
+export const EDITOR = `interface Pedido {
+  readonly id: number;
+  readonly lineas: readonly string[];
+}
+
+function agregar(pedido: Pedido, linea: string): Pedido {
+  return { ...pedido, lineas: [...pedido.lineas, linea] };
+}
+
+const antes: Pedido = { id: 1, lineas: ['Taza'] };
+const despues = agregar(antes, 'Libro');
+
+console.log(antes.lineas, despues.lineas);`;
+
+## Míralo
+
+`lineas` es `readonly`. Y aun así…
+
+<Prueba titulo="¿Qué protege?" opciones={[
+  { v: 'Cambiar la lista', codigo: FUERA, espera: [2540], dice: 'Poner otra lista: prohibido.' },
+  { v: 'Añadir a la lista', codigo: DENTRO, dice: 'Añadir a la que hay: permitido. La propiedad sigue apuntando a la misma lista.' },
+  { v: 'Proteger las dos', codigo: TODO, espera: [2339], dice: 'Con `readonly string[]`, la lista de dentro tampoco tiene `push`.' },
+]} />
+
+## Pruébalo
+
+<Recorre titulo="Hasta dónde llega" espera={[2540]} codigo={`interface Casa {\n  readonly duenio: { nombre: string };\n}\n\nconst casa: Casa = { duenio: { nombre: 'Ana' } };\ncasa.duenio.nombre = 'Luis';\ncasa.duenio = { nombre: 'Eva' };`} pasos={[
+  { l: 2, dice: '`readonly` está delante de `duenio`, y solo ahí.' },
+  { l: 6, dice: 'Aquí se cambia algo **de dentro** del dueño. `nombre` no lleva `readonly`: pasa.' },
+  { l: 7, dice: 'Aquí se cambia **el dueño**. Eso sí está protegido.' },
+]} />
+
+## La idea
+
+`readonly` delante de una propiedad quiere decir: **«después de crearla, no se le asigna otra cosa»**. Es lo que hace `const` con las variables, pero para propiedades.
+
+### Tres límites que conviene saber
+
+1. **Solo el primer nivel.** Lo que hay dentro se protege aparte. Para llegar al fondo de un valor que escribes tú, `as const`.
+2. **Solo para el compilador.** Al ejecutar no hay nada que lo impida. Se borra, como todo tipo.
+3. **Se puede rodear.** Un objeto con `readonly` cabe en un tipo que no lo tiene. Por ahí se puede cambiar. Es un hueco conocido: cerrarlo habría roto demasiado código.
+
+### ¿Entonces sirve?
+
+Mucho. No es una caja fuerte, es una señal: dice «esto no se toca» a quien lee y avisa a quien lo olvida. La mayoría de los fallos son despistes, no ataques.
+
+### Cambiar sin cambiar
+
+Si no puedes tocar el objeto, haces otro. Copias lo que había y cambias lo que toca:
+
+```ts
+const antes = { x: 1, y: 2 };
+const despues = { ...antes, x: 5 };
+```
+
+React y otras librerías trabajan así: comparan el objeto viejo con el nuevo para saber si algo cambió.
+
+### `Readonly<T>`
+
+Si quieres todas las propiedades de solo lectura, no las marques una a una: `Readonly<Pedido>` lo hace. También llega solo al primer nivel.
+
+## El código
+
+`agregar` no toca el pedido que recibe. Intenta hacerlo con `push` y verás dos avisos distintos según qué `readonly` quites.
+
+<Editor archivo="pedido.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2540]} codigo={`const config: Readonly<{ url: string }> = { url: '/api' };\nconfig.url = '/otra';`}>
+  <p>«No se puede asignar a <code>url</code> porque es de solo lectura». Si tiene que cambiar, no debería ser <code>readonly</code>; si no, haz una copia.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+La lista cambiaba porque `readonly` protegía **la flecha**, no **la lista a la que apunta**. Protege las dos:
+
+```ts
+interface Pedido {
+  readonly id: number;
+  readonly lineas: readonly string[];
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- `readonly` impide asignar otra cosa a la propiedad.
+- Solo llega al primer nivel.
+- Al ejecutar no protege nada.
+- Para cambiar, crea una copia.
+
+<Esquema slot="dibujo" dos={[['Protegido', '`pedido.lineas = []`'], ['Sin proteger', '`pedido.lineas.push()`']]} />
+
+</Resumen>

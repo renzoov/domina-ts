@@ -1,0 +1,162 @@
+---
+minutos: 7
+cabecera: '`never`: lo imposible'
+pregunta: 'Un tipo del que no existe ningún valor. ¿Para qué sirve algo que no puede existir?'
+resumen: Qué es never, por qué cabe en todas partes, dónde aparece sin que lo llames y para qué se usa.
+ejercicios:
+  - id: union
+    tipo: tipos
+    enunciado: 'Escribe `SinNumero`: los tipos de `Dato` menos `number`. Lo que no quieras, conviértelo en `never`.'
+    inicio: |-
+      type Dato = string | number | boolean;
+      type Quitar<T> = T extends number ? T : T;
+      type SinNumero = Quitar<Dato>;
+    solucion: |-
+      type Dato = string | number | boolean;
+      type Quitar<T> = T extends number ? never : T;
+      type SinNumero = Quitar<Dato>;
+    pruebas:
+      - { si: 'SinNumero', da: 'string | boolean' }
+      - { si: 'Quitar<5>', da: 'never' }
+    pistas:
+      - 'Se lee «si `T` es un número, devuelve…; si no, `T`».'
+      - '`never` desaparece al unirse con otra cosa.'
+    bien: 'Así funciona `Exclude`, que verás en la sección 11.'
+    mal: 'Cambia solo lo que devuelve cuando sí es un número.'
+  - id: vacia
+    tipo: opciones
+    enunciado: '¿Qué te está diciendo el editor si una variable es `never`?'
+    opciones: ['Que vale `null`', 'Que por ahí no se puede pasar', 'Que falta anotarla']
+    correcta: 1
+    bien: 'O has cubierto todos los casos, o hay una condición que no se cumple nunca.'
+    mal: '¿Cuántos valores tiene `never`?'
+  - id: compila
+    tipo: compila
+    enunciado: 'La lista es `never[]` y no admite nada. Arréglala.'
+    inicio: |-
+      function letras(palabra: string) {
+        const vistas: never[] = [];
+        for (const letra of palabra) {
+          if (!vistas.some((v) => v === letra)) vistas.push(letra);
+        }
+        return vistas;
+      }
+    solucion: |-
+      function letras(palabra: string) {
+        const vistas: string[] = [];
+        for (const letra of palabra) {
+          if (!vistas.some((v) => v === letra)) vistas.push(letra);
+        }
+        return vistas;
+      }
+    prueba: "console.log(letras('banana').join(''));"
+    salida: ban
+    pistas:
+      - '`never[]` es una lista donde no cabe nada.'
+      - 'Van a entrar letras.'
+    bien: 'Si ves `never` en un error de `push`, busca una lista vacía sin tipo.'
+    mal: 'Cambia el tipo de la lista.'
+---
+
+export const MIRA = `function fallo(mensaje: string): never {
+  throw new Error(mensaje);
+}
+
+const puerto: string | undefined = '8080';
+const seguro: string = puerto ?? fallo('Falta el puerto');`;
+export const EDITOR = `function fallo(mensaje: string): never {
+  throw new Error(mensaje);
+}
+
+function leer(ajustes: Record<string, string | undefined>, clave: string) {
+  const valor = ajustes[clave] ?? fallo('Falta ' + clave);
+  return valor.toUpperCase();
+}
+
+type Solo<T> = T extends string ? T : never;
+type Textos = Solo<'a' | 1 | 'b' | true>;
+const letra: Textos = 'b';
+
+console.log(leer({ modo: 'prueba' }, 'modo'), letra);
+try { leer({}, 'puerto'); } catch (error) { console.log(String(error)); }`;
+
+## Míralo
+
+`fallo` no devuelve ningún texto. Y aun así cabe donde se espera uno:
+
+```ts
+function fallo(mensaje: string): never {
+  throw new Error(mensaje);
+}
+
+const puerto: string | undefined = '8080';
+const seguro: string = puerto ?? fallo('Falta el puerto');
+```
+
+## Pruébalo
+
+<Cabe titulo="¿Quién cabe en quién?" antes={"declare const imposible: never;\ndeclare const cualquiera: any;"} tipos={[
+  { v: 'never', dice: 'No cabe **nada**. Ni siquiera `any`.' },
+  { v: 'string', dice: '`never` cabe aquí. Y en todos los demás tipos.' },
+  { v: 'unknown', dice: 'Aquí cabe todo, `never` incluido. Es el extremo contrario.' },
+]} valores={["'hola'", 'undefined', 'cualquiera', 'imposible']} />
+
+## La idea
+
+`never` es un tipo **sin ningún valor**. No es `null` ni `undefined`, que son valores. Es «esto no pasa».
+
+### Por qué cabe en todas partes
+
+«Todos los `never` son textos» es cierto, porque no hay ninguno que lo desmienta. Es como decir que todos los dinosaurios de tu cocina son verdes.
+
+En la práctica: si una expresión es `never`, el programa no llega a la línea siguiente, así que da igual qué se esperaba allí.
+
+### Es el cero de las uniones
+
+`string | never` es `string`. Añadir «nada» no añade nada. Se aprovecha para **filtrar**: lo que no quieres, lo conviertes en `never` y desaparece.
+
+### Dónde te lo encuentras
+
+| Lo ves en… | Quiere decir |
+|---|---|
+| El `default` de un `switch` | Has cubierto todos los casos |
+| Una rama de un `if` | Esa condición no se cumple nunca |
+| `string & number` | Nada es las dos cosas |
+| `never[]` | Una lista vacía sin tipo |
+| El retorno de una función | Siempre lanza un error |
+
+Si aparece donde no lo esperabas, el compilador intenta decirte algo. Mira **antes** de esa línea.
+
+## El código
+
+Toca `valor`: es `string`, sin rastro del fallo. Y mira `Textos`: solo han quedado las letras.
+
+<Editor archivo="ajustes.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2339]} codigo={`function ver(x: string | number) {\n  if (typeof x === 'string') return x;\n  if (typeof x === 'number') return x;\n  return x.toString();\n}`}>
+  <p>«<code>toString</code> no existe en <code>never</code>». A la última línea no llega nadie: ya devolviste los dos casos. Sobra.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+`seguro` es `string` porque solo hay dos finales: o había puerto, o el programa se detuvo. `never` es lo que permite decirlo:
+
+```ts
+type Uno = string | never; // string
+const puerto: Uno = '8080';
+```
+
+<Resumen>
+
+## En resumen
+
+- No hay ningún valor de tipo `never`.
+- Cabe en todos los tipos, y ninguno cabe en él.
+- Desaparece al unirse con otro.
+- Si sale sin llamarlo, hay algo imposible.
+
+<Esquema slot="dibujo" cajas={['`unknown`: todo', '`string`: algunos', '`never`: ninguno']} />
+
+</Resumen>

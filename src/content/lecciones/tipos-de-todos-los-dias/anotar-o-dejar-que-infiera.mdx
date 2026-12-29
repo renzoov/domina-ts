@@ -1,0 +1,165 @@
+---
+minutos: 9
+cabecera: 'Anotar o dejar que infiera'
+pregunta: 'Si el compilador ya sabe que `5` es un número, ¿para qué escribirlo?'
+resumen: Cuándo escribir tipos y cuándo dejar que TypeScript los deduzca. La regla de los parámetros, los resultados y las variables vacías.
+ejercicios:
+  - id: donde
+    tipo: opciones
+    enunciado: '¿Dónde **hace falta** escribir el tipo?'
+    codigo: |-
+      const precio = 20;
+      const precios = [10, 20];
+      function doble(n: number) { return n * 2; }
+    opciones: ['En `precio`', 'En `precios`', 'En `n`']
+    correcta: 2
+    bien: 'Un parámetro no tiene valor todavía: nadie puede deducirlo.'
+    mal: 'Ahí hay un valor a la vista. El compilador lo lee.'
+  - id: compilador
+    tipo: compilador
+    enunciado: 'No hay ni un tipo escrito. Di qué dedujo el compilador.'
+    codigo: |-
+      let puntos = 0;
+      const nombres = ['Ana', 'Luis'];
+      const largos = nombres.map((n) => n.length);
+      const hay = largos.length > 0;
+    preguntas:
+      - { nombre: puntos, vez: 1, opciones: ['0', 'number', 'any'] }
+      - { nombre: n, vez: 1, opciones: ['string', 'string[]', 'any'] }
+      - { nombre: largos, vez: 1, opciones: ['string[]', 'number', 'number[]'] }
+      - { nombre: hay, vez: 1, opciones: ['number', 'boolean', 'true'] }
+    bien: 'Cuatro tipos, cero anotaciones.'
+    mal: 'Sigue el valor desde la primera línea.'
+  - id: compila
+    tipo: compila
+    enunciado: 'La lista empieza vacía y el compilador no sabe qué va a llevar. Díselo.'
+    inicio: |-
+      function pares(hasta: number) {
+        const lista: never[] = [];
+        for (let i = 2; i <= hasta; i += 2) lista.push(i);
+        return lista;
+      }
+    solucion: |-
+      function pares(hasta: number) {
+        const lista: number[] = [];
+        for (let i = 2; i <= hasta; i += 2) lista.push(i);
+        return lista;
+      }
+    prueba: "console.log(pares(6).join(' '));"
+    salida: '2 4 6'
+    pistas:
+      - '`never[]` es «una lista donde no cabe nada».'
+      - 'Vas a guardar números: `number[]`.'
+    bien: 'Una lista vacía es de los pocos sitios donde conviene anotar.'
+    mal: '¿Qué se guarda con `push`?'
+---
+
+export const PARAM = `function precioFinal(precio, envio) {
+  return precio + envio;
+}`;
+export const TODO = `const nombre: string = 'Ana';
+const edad: number = 30;
+const activa: boolean = true;
+const notas: number[] = [7, 9];`;
+export const NADA = `const nombre = 'Ana';
+const edad = 30;
+const activa = true;
+const notas = [7, 9];`;
+export const EDITOR = `function precioFinal(precio: number, envio: number) {
+  return precio + envio;
+}
+
+const compras = [12, 30, 8];
+const totales = compras.map((compra) => precioFinal(compra, 5));
+const mayor = Math.max(...totales);
+
+console.log(totales, mayor);`;
+export const TARDE = `let ciudad = 'Lima';
+ciudad = 15;`;
+
+## Míralo
+
+Ni una anotación, y el compilador solo se queja de dos sitios:
+
+<Codigo espera={[7006, 7006]} codigo={PARAM}>
+  <p>«<code>precio</code> y <code>envio</code> son <code>any</code> sin que lo digas». No se queja del resultado: eso lo puede calcular. Lo que entra, no.</p>
+</Codigo>
+
+## Pruébalo
+
+Toca una y otra. ¿Notas la diferencia?
+
+<Prueba titulo="Con tipos y sin tipos" mira="edad" opciones={[
+  { v: 'Anotar todo', codigo: TODO, dice: 'Correcto, pero cada línea dice lo mismo dos veces.' },
+  { v: 'No anotar', codigo: NADA, dice: 'Más corto e igual de seguro. Al ser `const`, el tipo es incluso más preciso: exactamente `30`.' },
+]} />
+
+## La idea
+
+Cuando das un valor, el compilador mira cuál es y le pone el tipo. A eso se le llama **inferencia**. No es adivinar: es leer lo que ya escribiste.
+
+### La regla corta
+
+> Anota lo que **entra** en una función. Deja que se deduzca lo demás.
+
+| Lugar | ¿Anotar? | Por qué |
+|---|---|---|
+| Parámetros | Sí | Todavía no hay valor |
+| Variables con valor | No | El valor lo dice |
+| Lista vacía `[]` | Sí | No hay nada que leer |
+| Variable sin valor | Sí | Igual que la lista vacía |
+| Resultado de una función | A veces | Tiene su lección en la sección 4 |
+
+### El tipo se decide al crear la variable
+
+Con `let ciudad = 'Lima'`, `ciudad` es `string` para siempre. No cambia si más tarde le das otra cosa: da error.
+
+### Las funciones que pasas a otras
+
+En `compras.map((compra) => …)` no anotaste `compra`, y no hay error. El compilador sabe que `compras` es una lista de números, así que `map` te pasará números. El contexto lo explica.
+
+### ¿Y si anoto de más?
+
+No pasa nada grave, pero a veces pierdes información. `const edad: number = 30` solo recuerda que es un número. `const edad = 30` recuerda que es 30.
+
+## El código
+
+Toca `compra`, `totales` y `mayor`. Solo hay dos tipos escritos en todo el archivo.
+
+<Editor archivo="compras.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="¿Compila?" espera={[2322]} opciones={['Sí: nadie dijo que fuera un texto', 'No']} correcta={1} codigo={TARDE}>
+  <p>Lo dijo el primer valor. Desde la primera línea, <code>ciudad</code> es <code>string</code>.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={`let total;\ntotal = 'nada';\nconst suma: number = total;`}>
+  <p><code>total</code> nació sin valor y sin tipo. El compilador sigue lo que le vas dando: aquí es <code>string</code>, y no cabe en <code>number</code>.</p>
+  <p>Con <code>let total: number</code>, el aviso habría salido una línea antes, donde está el fallo de verdad.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Dos anotaciones, justo donde el compilador no podía saberlo:
+
+```ts
+function precioFinal(precio: number, envio: number) {
+  return precio + envio; // number, deducido
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- Inferir es leer el tipo del valor.
+- Anota los parámetros; casi nunca las variables.
+- Anota las listas vacías y lo que nace sin valor.
+- El tipo se fija al crear la variable.
+
+<Esquema slot="dibujo" dos={[['Escríbelo', 'Parámetros', 'Listas vacías'], ['Déjalo', 'Variables', 'Funciones en `map`']]} />
+
+</Resumen>

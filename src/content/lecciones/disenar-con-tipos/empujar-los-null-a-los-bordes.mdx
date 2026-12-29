@@ -1,0 +1,162 @@
+---
+minutos: 8
+cabecera: 'Empujar los `null` a los bordes'
+pregunta: 'Cada función empieza con `if (!usuario) return`. ¿Hace falta en todas?'
+resumen: Cómo comprobar la ausencia una sola vez, en la entrada, para que el resto del programa trabaje con datos seguros.
+ejercicios:
+  - id: donde
+    tipo: opciones
+    enunciado: '¿Dónde conviene comprobar que hay usuario?'
+    opciones: ['En cada función que lo use', 'Donde llega, una vez', 'En ninguna: se pone `!`']
+    correcta: 1
+    bien: 'De ahí para dentro, el tipo ya lo garantiza.'
+    mal: '¿Cuántas veces quieres hacerte la misma pregunta?'
+  - id: ordena
+    tipo: ordena
+    enunciado: 'Ordena el viaje de un dato por un programa bien hecho.'
+    pasos: ['Llega de fuera, y puede faltar', 'Se comprueba y se decide qué hacer si falta', 'Pasa a funciones que lo piden **entero**', 'Se muestra, sin más preguntas']
+    bien: 'La duda se queda en la puerta.'
+    mal: 'La comprobación va lo antes posible.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Quita la duda de `saludo` y de `inicial`. Que solo decida `cabecera`.'
+    inicio: |-
+      interface Usuario { nombre: string }
+
+      function saludo(u: Usuario | null) { return 'Hola, ' + u.nombre; }
+      function inicial(u: Usuario | null) { return u.nombre[0]; }
+
+      function cabecera(u: Usuario | null) {
+        return inicial(u) + ' · ' + saludo(u);
+      }
+
+      // @ts-expect-error: saludo ya no admite null
+      const falla = () => saludo(null);
+    solucion: |-
+      interface Usuario { nombre: string }
+
+      function saludo(u: Usuario) { return 'Hola, ' + u.nombre; }
+      function inicial(u: Usuario) { return u.nombre[0]; }
+
+      function cabecera(u: Usuario | null) {
+        if (!u) return 'Entrar';
+        return inicial(u) + ' · ' + saludo(u);
+      }
+
+      // @ts-expect-error: saludo ya no admite null
+      const falla = () => saludo(null);
+    prueba: "console.log(cabecera({ nombre: 'Ana' }), '/', cabecera(null));"
+    salida: 'A · Hola, Ana / Entrar'
+    pistas:
+      - '`saludo` e `inicial` piden un `Usuario`, sin `null`.'
+      - 'En `cabecera`, si no hay usuario, devuelve `''Entrar''`.'
+    bien: 'Una comprobación en vez de tres.'
+    mal: 'La salida sin usuario es el texto `Entrar`.'
+---
+
+export const EDITOR = `interface Pedido { id: number; total: number }
+
+const guardados = new Map<number, Pedido>([[1, { id: 1, total: 40 }]]);
+
+// Por dentro: nadie duda
+const conIva = (p: Pedido) => p.total * 1.21;
+const recibo = (p: Pedido) => 'Pedido ' + p.id + ': ' + conIva(p).toFixed(2) + ' €';
+
+// El borde: aquí se decide
+function mostrar(id: number) {
+  const pedido = guardados.get(id);
+  if (!pedido) return 'No existe el pedido ' + id;
+  return recibo(pedido);
+}
+
+console.log(mostrar(1));
+console.log(mostrar(9));`;
+
+## Míralo
+
+El `null` entra por una puerta y acaba en toda la casa:
+
+<Prueba titulo="¿Dónde se pregunta?" mira="texto" opciones={[
+  { v: 'En todas', codigo: "interface Pedido { total: number }\n\nfunction conIva(p: Pedido | null) { return p ? p.total * 1.21 : null; }\nfunction redondear(n: number | null) { return n === null ? null : Math.round(n); }\nfunction recibo(n: number | null) { return n === null ? null : n + ' €'; }\n\nconst texto = recibo(redondear(conIva({ total: 40 })));", dice: 'Tres comprobaciones, y al final la duda sigue ahí.' },
+  { v: 'Una vez', codigo: "interface Pedido { total: number }\n\nconst conIva = (p: Pedido) => p.total * 1.21;\nconst recibo = (n: number) => Math.round(n) + ' €';\n\nfunction mostrar(p: Pedido | null) {\n  return p ? recibo(conIva(p)) : 'No existe';\n}\n\nconst texto = mostrar({ total: 40 });", dice: 'Se decide arriba. Las de dentro solo calculan.' },
+]} />
+
+## Pruébalo
+
+<Recorre titulo="La duda se queda en la puerta" codigo={EDITOR} pasos={[
+  { l: 11, ve: ['pedido', 1], dice: '**Llega la duda.** `get` no sabe si el pedido existe.' },
+  { l: 12, dice: '**Se resuelve.** Si falta, se responde aquí mismo.' },
+  { l: 13, ve: ['pedido', 3], dice: 'A partir de esta línea ya no hay duda.' },
+  { l: 7, dice: '`recibo` pide un `Pedido`. No sabe que pudo faltar, ni le importa.' },
+  { l: 6, dice: 'Y `conIva`, igual. Son más cortas, y más fáciles de probar.' },
+]} />
+
+## La idea
+
+Una función que acepta `null` tiene que decidir qué hacer sin él. Casi ninguna sabe hacerlo bien: `conIva` no puede saber si hay que enseñar un aviso o volver al inicio. Quien lo sabe está **fuera**.
+
+La regla: **que las funciones de dentro pidan datos enteros, y que compruebe quien los trae.**
+
+### Dónde están los bordes
+
+- La respuesta de un servidor.
+- Un formulario.
+- `find`, `Map.get`, `document.querySelector`.
+- Lo guardado en el navegador.
+
+### Todo o nada
+
+Pasa lo mismo dentro de un objeto. Si `minimo` y `maximo` faltan siempre juntos, no los hagas anulables por separado:
+
+```ts
+interface Rango { minimo: number; maximo: number }
+
+function calcular(notas: number[]): Rango | null {
+  if (notas.length === 0) return null;
+  return { minimo: Math.min(...notas), maximo: Math.max(...notas) };
+}
+```
+
+Un solo `null` para el conjunto, y una sola comprobación.
+
+### Un valor por defecto también vale
+
+A veces la mejor respuesta a «no hay» es una lista vacía, un cero o un texto. Decídelo en el borde, y dentro no quedará ni rastro.
+
+## El código
+
+Cambia `recibo` para que acepte `Pedido | undefined`. Mira cuántas líneas tienes que tocar.
+
+<Editor archivo="pedidos.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2345]} codigo={`interface Pedido { id: number; total: number }\nconst recibo = (p: Pedido) => 'Pedido ' + p.id;\n\nconst pedidos: Pedido[] = [];\nrecibo(pedidos.find((p) => p.id === 1));`}>
+  <p>El error sale justo en el borde, que es donde hay que decidir. No lo muevas adentro cambiando <code>recibo</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+No. En una, la que recibe el dato de fuera:
+
+```ts
+interface Usuario { nombre: string }
+const saludo = (u: Usuario) => 'Hola, ' + u.nombre;
+
+function cabecera(u: Usuario | null) {
+  return u ? saludo(u) : 'Entrar';
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- Comprueba la ausencia una vez, en la entrada.
+- Dentro, pide los datos enteros.
+- Lo que falta junto, que sea un solo `null`.
+- Decide quien sabe qué hacer sin el dato.
+
+<Esquema slot="dibujo" cajas={['`Pedido | undefined`', 'Se comprueba', '`Pedido`']} />
+
+</Resumen>

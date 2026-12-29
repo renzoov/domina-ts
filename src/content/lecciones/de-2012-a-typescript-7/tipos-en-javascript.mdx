@@ -1,0 +1,93 @@
+---
+minutos: 7
+cabecera: 'Tipos en JavaScript: la propuesta de TC39'
+pregunta: '¿Y si el navegador aceptara `let edad: number` sin compilar nada?'
+resumen: Qué es la propuesta de anotaciones de tipos para JavaScript, en qué etapa está y qué quedaría fuera.
+ejercicios:
+  - id: hace
+    tipo: opciones
+    enunciado: 'Con la propuesta, ¿qué haría el navegador con `let edad: number = ''diez''`?'
+    opciones: ['Dar un error de tipos', 'Ejecutarlo: el tipo se trata como un comentario', 'Convertir el texto en número']
+    correcta: 1
+    bien: 'El navegador no comprobaría nada. Eso seguiría siendo tarea de TypeScript.'
+    mal: 'La idea se llamó al principio «tipos como comentarios».'
+  - id: fuera
+    tipo: opciones
+    enunciado: '¿Qué **no** se puede tratar como un comentario?'
+    codigo: |-
+      type Nombre = string;
+      interface Usuario { nombre: Nombre }
+      enum Color { Rojo, Verde }
+    opciones: ['`type`', '`interface`', '`enum`']
+    correcta: 2
+    bien: 'Un `enum` crea un objeto que existe al ejecutar. Si se borra, el programa se rompe.'
+    mal: '¿Cuál de los tres deja algo en el JavaScript final?'
+  - id: etapas
+    tipo: ordena
+    enunciado: 'Una propuesta de JavaScript recorre etapas. Ponlas en orden.'
+    pasos: ['Etapa 0: alguien trae una idea', 'Etapa 1: el grupo acepta estudiar el problema', 'Etapa 2: hay un borrador', 'Etapa 3: se prueba en los motores', 'Etapa 4: entra en el lenguaje']
+    bien: 'Los tipos en JavaScript están en la etapa 1. Falta mucho camino.'
+    mal: 'Van numeradas por lo segura que es la propuesta.'
+---
+
+## La pregunta
+
+Escribes un tipo en un archivo `.js` y el programa ni siquiera arranca:
+
+```txt
+let edad: number = 10;
+        ^
+SyntaxError: Unexpected token ':'
+```
+
+JavaScript no sabe qué hacer con esos dos puntos. ¿Y si aprendiera a saltárselos?
+
+## La propuesta, paso a paso
+
+<Linea titulo="Tipos como comentarios" hitos={[
+  { f: '2008', t: 'El primer intento', d: 'ECMAScript 4 quería tipos que el motor comprobara al ejecutar. Se abandonó.' },
+  { f: '9 mar 2022', t: 'Se presenta la idea', d: 'El equipo de TypeScript, con personas de Bloomberg e Igalia, propone que JavaScript acepte los tipos y los ignore.' },
+  { f: 'mar 2022', t: 'Etapa 1', d: 'TC39 acepta estudiarla. Quiere decir «el problema interesa», no «se va a hacer».' },
+  { f: '2025', t: 'Node se adelanta', d: 'Node quita los tipos de los archivos `.ts` por su cuenta, sin esperar al estándar.' },
+  { f: '2026', t: 'Sigue en la etapa 1', d: 'A finales de 2026 no ha avanzado. Nadie promete una fecha.' },
+]} />
+
+## Cómo pasó
+
+### Ignorar, no comprobar
+
+La propuesta no mete TypeScript en el navegador. Solo pide que JavaScript reserve un sitio para los tipos y **pase por encima**. Comprobarlos seguiría siendo cosa de una herramienta aparte, la que tú elijas.
+
+### Por qué no comprobarlos
+
+- **Costaría tiempo** cada vez que alguien abre una página.
+- **Congelaría las reglas.** Lo que entra en JavaScript no se puede quitar. TypeScript, en cambio, mejora sus tipos cada tres meses.
+
+### Lo que quedaría fuera
+
+Solo cabe lo que se puede borrar sin cambiar el programa. Mira la diferencia:
+
+<Lado titulo="El tipo se borra; el enum, no" codigo={`type Nombre = string;\nconst ana: Nombre = 'Ana';\n\nenum Color { Rojo, Verde }`} />
+
+### Mientras tanto
+
+Ya puedes escribir tipos en un `.js` sin romper nada: dentro de comentarios JSDoc, que TypeScript también lee. Lo verás en la ruta 2, al migrar un proyecto.
+
+## Fuentes
+
+- [A Proposal For Type Syntax in JavaScript](https://devblogs.microsoft.com/typescript/a-proposal-for-type-syntax-in-javascript/), 2022.
+- [ECMAScript proposal: Type Annotations](https://github.com/tc39/proposal-type-annotations), el texto.
+- [Stage 1 Proposals](https://github.com/tc39/proposals/blob/main/stage-1-proposals.md), la lista de TC39. Consultada en diciembre de 2026.
+
+<Resumen>
+
+## En resumen
+
+- La propuesta pide que JavaScript acepte los tipos y los ignore.
+- El navegador no comprobaría nada.
+- `enum` quedaría fuera, porque genera código.
+- Está en la etapa 1 de 4 desde 2022.
+
+<Esquema slot="dibujo" mal dos={[['Lo que no es', 'Un navegador que revisa tipos'], ['Lo que es', 'Un navegador que se los salta']]} />
+
+</Resumen>

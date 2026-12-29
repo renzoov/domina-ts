@@ -1,0 +1,139 @@
+---
+minutos: 10
+cabecera: 'Plantillas de literales'
+pregunta: '`''10px''` sí, `''10em''` no. ¿Puede un tipo mirar cómo está escrito un texto?'
+resumen: Tipos con la forma de un texto en TypeScript, cómo combinar uniones, sacar partes con infer y no pasarse.
+ejercicios:
+  - id: cuantos
+    tipo: opciones
+    enunciado: '¿Cuántos textos hay en este tipo?'
+    codigo: |-
+      type Lado = 'arriba' | 'abajo';
+      type Tamanio = 's' | 'm' | 'l';
+      type Clase = `${Lado}-${Tamanio}`;
+    opciones: ['Dos', 'Cinco', 'Seis']
+    correcta: 2
+    bien: 'Se multiplican: 2 × 3. Con cuatro uniones de diez, serían diez mil.'
+    mal: 'Cada lado, con cada tamaño.'
+  - id: evento
+    tipo: tipos
+    enunciado: 'Escribe `Manejador<E>`: de `''clic''`, saca `''alClic''`.'
+    inicio: 'type Manejador<E extends string> = E;'
+    solucion: 'type Manejador<E extends string> = `al${Capitalize<E>}`;'
+    pruebas:
+      - { si: "Manejador<'clic'>", da: "'alClic'" }
+      - { si: "Manejador<'tecla' | 'rueda'>", da: "'alTecla' | 'alRueda'" }
+    pistas:
+      - 'Es una plantilla, con comillas invertidas.'
+      - '`Capitalize<E>` pone la mayúscula.'
+    bien: 'Y con una unión, se reparte sola.'
+    mal: 'Acuérdate de la mayúscula.'
+  - id: extension
+    tipo: tipos
+    enunciado: 'Escribe `Extension<F>`: de `''foto.png''`, saca `''png''`.'
+    inicio: 'type Extension<F extends string> = F;'
+    solucion: 'type Extension<F extends string> = F extends `${string}.${infer E}` ? E : never;'
+    pruebas:
+      - { si: "Extension<'foto.png'>", da: "'png'" }
+      - { si: "Extension<'leeme'>", da: 'never' }
+    pistas:
+      - 'Compara con un molde: algo, un punto y algo más.'
+      - 'A lo de después del punto, ponle `infer E`.'
+    bien: 'Con `foto.min.png` daría `min.png`: corta en el primer punto.'
+    mal: 'El molde lleva `${string}`, un punto y `${infer E}`.'
+---
+
+export const EDITOR = `type Medida = \`\${number}px\` | \`\${number}%\`;
+
+type Parametros<R extends string> =
+  R extends \`\${string}:\${infer P}/\${infer Resto}\` ? P | Parametros<Resto>
+  : R extends \`\${string}:\${infer P}\` ? P
+  : never;
+
+function construir<const R extends string>(ruta: R, datos: Record<Parametros<R>, string>) {
+  return ruta.replace(/:(\\w+)/g, (_, clave: string) => (datos as Record<string, string>)[clave]);
+}
+
+const ancho: Medida = '50%';
+const url = construir('/libros/:libro/paginas/:pagina', { libro: 'aura', pagina: '12' });
+
+console.log(ancho, url);`;
+
+## Míralo
+
+<Codigo espera={[2322, 2322]} codigo={"type Medida = `${number}px`;\n\nconst a: Medida = '10px';\nconst b: Medida = '10em';\nconst c: Medida = 'mucho';"}>
+  <p>El tipo no dice «un texto», sino «un número seguido de <code>px</code>». Con otra unidad, no encaja.</p>
+</Codigo>
+
+## Pruébalo
+
+<Tubo titulo="Textos que se fabrican" tipos antes={"type Lado = 'arriba' | 'abajo';"} codigo={'type Nada = never'} rotulo="`…${T}…`" llamadas={[
+  { v: '`margen-${Lado}`', entra: "'arriba' | 'abajo'", hueco: 'Lado', dice: 'Una opción por cada valor.' },
+  { v: '`${Lado}-${1 | 2}`', entra: 'Lado, 1 | 2', hueco: 'Lado, 1 | 2', dice: 'Con dos uniones, todas las combinaciones.' },
+  { v: 'Uppercase<Lado>', entra: "'arriba' | 'abajo'", hueco: 'Lado', dice: 'Hay cuatro para las letras: `Uppercase`, `Lowercase`, `Capitalize` y `Uncapitalize`.' },
+  { v: '`${number}%`', entra: 'number', hueco: 'number', dice: 'Con un tipo amplio no hay lista: queda un **molde** de textos.' },
+]} />
+
+## La idea
+
+Un tipo entre comillas invertidas es un **molde de texto**. En los huecos `${…}` van otros tipos.
+
+```ts
+type Hora = `${number}:${number}`;
+type Clase = `boton-${'chico' | 'grande'}`; // 'boton-chico' | 'boton-grande'
+```
+
+### Leer un texto
+
+Con `infer`, el molde se puede usar al revés: en vez de fabricar un texto, lo desmonta.
+
+```ts
+type Dominio<C> = C extends `${string}@${infer D}` ? D : never;
+type D = Dominio<'ana@correo.es'>; // 'correo.es'
+```
+
+Así, algunas librerías leen los parámetros de una ruta como `/libros/:libro` y te piden exactamente esos.
+
+### Lo que no mira
+
+`${number}` acepta `'-5'`, `'1e3'`, `'0010'` y hasta `'10 '`, con un espacio detrás: vale todo lo que JavaScript sepa convertir en número. No comprueba rangos ni largos: `'99:99'` es una `Hora`. Es un molde, no una validación. Y con lo que llega de fuera, que es `string` sin más, no ayuda nada: eso se comprueba al ejecutar.
+
+### Cuidado al multiplicar
+
+Las uniones se combinan todas con todas. Cinco uniones de diez opciones son cien mil textos, y el compilador se planta. Si crece, usa un molde con `string`.
+
+## El código
+
+Cambia la ruta por `/libros/:libro` y verás que sobra `pagina`. Quita una clave y verás que falta.
+
+<Editor archivo="rutas.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={"type Medida = `${number}px`;\n\nfunction ancho(n: string): Medida {\n  return `${n}px`;\n}"}>
+  <p><code>n</code> es cualquier texto, así que sale «cualquier cosa seguida de <code>px</code>». Pide un <code>number</code> y encajará.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Puede mirar la **forma**, no el sentido:
+
+```ts
+type Medida = `${number}px`;
+
+const ancho = (n: number): Medida => `${n}px`;
+const diez = ancho(10);
+```
+
+<Resumen>
+
+## En resumen
+
+- Un tipo puede ser un molde de texto.
+- Con uniones, salen todas las combinaciones.
+- Con `infer`, se saca una parte.
+- Mira la forma, no si el dato tiene sentido.
+
+<Esquema slot="dibujo" camino={["`'/libros/:libro'`", '`${string}:${infer P}`', "`'libro'`"]} />
+
+</Resumen>

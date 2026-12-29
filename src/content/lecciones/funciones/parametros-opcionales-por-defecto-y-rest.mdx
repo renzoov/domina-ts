@@ -1,0 +1,153 @@
+---
+minutos: 9
+cabecera: 'Parámetros: opcionales, por defecto y rest'
+pregunta: '¿Cómo se dice «este dato es obligatorio, este puede faltar y de estos manda los que quieras»?'
+resumen: Los tres tipos de parámetros de una función en TypeScript, cuándo usar cada uno y en qué orden van.
+ejercicios:
+  - id: defecto
+    tipo: compilador
+    enunciado: '¿Qué tipo tiene cada parámetro **dentro** de la función?'
+    codigo: |-
+      function cafe(tamanio = 'mediano', azucar?: number, ...extras: string[]) {
+        return [tamanio, azucar, extras];
+      }
+    preguntas:
+      - { nombre: tamanio, vez: 1, opciones: ['string', 'string | undefined', "'mediano'"] }
+      - { nombre: azucar, vez: 1, opciones: ['number', 'number | undefined', 'any'] }
+      - { nombre: extras, vez: 1, opciones: ['string', 'string[]', 'string[] | undefined'] }
+    bien: 'El valor por defecto quita el `undefined`. El opcional lo deja.'
+    mal: 'Si no lo mandan, ¿qué vale dentro?'
+  - id: orden
+    tipo: opciones
+    enunciado: '¿Cuál de estas declaraciones da error?'
+    opciones: ['`(a: string, b?: number)`', '`(a?: string, b: number)`', '`(a: string, ...b: number[])`']
+    correcta: 1
+    bien: 'Si `a` puede faltar y `b` no, ¿a cuál va el primer dato? Los obligatorios van delante.'
+    mal: 'Esa se entiende sin dudas. Busca la que no.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Haz que `sumar` acepte los números que quieras.'
+    inicio: |-
+      function sumar(a: number) {
+        return a;
+      }
+
+      const poco = sumar(1, 2);
+      const mucho = sumar(1, 2, 3, 4);
+    solucion: |-
+      function sumar(...numeros: number[]) {
+        return numeros.reduce((total, n) => total + n, 0);
+      }
+
+      const poco = sumar(1, 2);
+      const mucho = sumar(1, 2, 3, 4);
+    prueba: 'console.log(poco, mucho, sumar());'
+    salida: '3 10 0'
+    pistas:
+      - 'Tres puntos delante del nombre los recogen todos.'
+      - 'El tipo es una lista: `...numeros: number[]`.'
+      - 'Para sumarlos, `reduce` empezando en 0.'
+    bien: 'Dentro es una lista normal.'
+    mal: 'No añadas parámetros uno a uno.'
+---
+
+export const FN = `function reservar(nombre: string, personas = 2, nota?: string) {
+  return nombre + ', ' + personas + (nota ? ', ' + nota : '');
+}`;
+export const MIRA = `function reservar(nombre: string, hora: string, nota: string) {
+  return nombre + ' a las ' + hora + '. ' + nota.toUpperCase();
+}
+
+reservar('Ana', '21:00');`;
+export const EDITOR = `function reservar(nombre: string, personas = 2, nota?: string) {
+  const extra = nota ? ' (' + nota + ')' : '';
+  return nombre + ', mesa para ' + personas + extra;
+}
+
+function avisar(texto: string, ...quienes: string[]) {
+  return texto + ' → ' + quienes.join(', ');
+}
+
+console.log(reservar('Ana'));
+console.log(reservar('Luis', 5, 'terraza'));
+console.log(reservar('Eva', undefined, 'trona'));
+console.log(avisar('Mesa lista', 'Ana', 'Luis'));`;
+
+## Míralo
+
+Casi nadie escribe una nota al reservar. La función la exige:
+
+<Codigo espera={[2554]} codigo={MIRA}>
+  <p>«Se esperaban 3 argumentos y hay 2». En JavaScript, <code>nota</code> habría sido <code>undefined</code>, y <code>toUpperCase</code> habría roto el programa.</p>
+</Codigo>
+
+## Pruébalo
+
+<Tubo titulo="¿Qué deja entrar `reservar`?" codigo={FN} rotulo="reservar" llamadas={[
+  { v: "reservar('Ana')", entra: "'Ana'", dice: 'Solo lo obligatorio. `personas` vale 2 y `nota` no está.' },
+  { v: "reservar('Ana', 4)", entra: "'Ana', 4", dice: 'El 4 sustituye al valor por defecto.' },
+  { v: "reservar('Ana', undefined, 'trona')", entra: "'Ana', undefined, 'trona'", dice: '`undefined` quiere decir «usa el de siempre»: `personas` vuelve a ser 2.' },
+  { v: 'reservar()', entra: 'nada', espera: [2554], dice: '`nombre` no lleva `?` ni valor: es obligatorio.' },
+]} />
+
+## La idea
+
+| Se escribe | Quien llama | Dentro de la función |
+|---|---|---|
+| `a: number` | Tiene que mandarlo | `number` |
+| `a?: number` | Puede no mandarlo | `number \| undefined` |
+| `a = 2` | Puede no mandarlo | `number` |
+| `...a: number[]` | Manda los que quiera | `number[]` |
+
+### Por defecto, mejor que opcional
+
+Si hay un valor razonable, ponlo: `personas = 2`. El tipo se deduce y dentro no hay `undefined` que comprobar. Deja `?` para cuando no haberlo significa algo.
+
+### El orden
+
+Primero los obligatorios, después los opcionales y, al final, el `...`. El compilador lo exige para los opcionales, porque los datos se reparten por posición.
+
+### Demasiados parámetros
+
+`crear('Ana', true, false, undefined, 3)` no hay quien lo lea. A partir de tres o cuatro, pide **un objeto**. La última lección de la sección lo explica.
+
+### Mandar de más tampoco vale
+
+JavaScript ignora los argumentos que sobran. TypeScript avisa: seguramente te equivocaste de función.
+
+## El código
+
+Toca `personas` y `nota` y compara sus tipos.
+
+<Editor archivo="reservas.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2556]} codigo={`function punto(x: number, y: number) {\n  return x + y;\n}\n\nconst datos = [3, 4];\npunto(...datos);`}>
+  <p>«Lo que se reparte con <code>...</code> tiene que ser una tupla». De una lista no se sabe cuántos hay, y <code>punto</code> pide exactamente dos. Con <code>[3, 4] as const</code> ya se sabe.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+```ts
+function reservar(nombre: string, hora: string, nota = '') {
+  return nombre + ' a las ' + hora + '. ' + nota.toUpperCase();
+}
+
+reservar('Ana', '21:00');
+```
+
+Con `nota = ''`, dentro siempre hay un texto. No hace falta ningún `if`.
+
+<Resumen>
+
+## En resumen
+
+- `?`: puede faltar, y dentro hay que comprobarlo.
+- `= valor`: puede faltar, y dentro siempre está.
+- `...`: recoge el resto en una lista.
+- Los obligatorios van primero.
+
+<Esquema slot="dibujo" pares={[['`a?: T`', '`T` o `undefined`'], ['`a = 2`', '`number` siempre'], ['`...a: T[]`', 'Una lista']]} />
+
+</Resumen>

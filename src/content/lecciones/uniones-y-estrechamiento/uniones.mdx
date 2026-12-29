@@ -1,0 +1,140 @@
+---
+minutos: 8
+cabecera: 'Uniones: una cosa o la otra'
+pregunta: 'Un identificador puede ser `7` o `''A7''`. ¿Qué puedes hacer con él sin saber cuál te tocó?'
+resumen: Qué es una unión en TypeScript, qué se puede hacer con ella sin comprobar y en qué se diferencian (A | B)[] y A[] | B[].
+ejercicios:
+  - id: comun
+    tipo: opciones
+    enunciado: '`x` es `string | string[]`. ¿Qué puedes usar **sin comprobar nada**?'
+    opciones: ['`x.toUpperCase()`', '`x.length`', '`x.push(''a'')`']
+    correcta: 1
+    bien: 'Los textos y las listas tienen `length`.'
+    mal: 'Tiene que funcionar en los dos casos.'
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Las uniones aparecen solas. ¿Qué sale?'
+    codigo: |-
+      declare const llueve: boolean;
+      const plan = llueve ? 'cine' : 8;
+      const mezcla = [1, null, 3];
+      declare const caja: { alto: number } | { alto: string };
+      const alto = caja.alto;
+    preguntas:
+      - { nombre: plan, vez: 1, opciones: ["'cine' | 8", 'string', 'number'] }
+      - { nombre: mezcla, vez: 1, opciones: ['number[]', '(number | null)[]', 'null[]'] }
+      - { nombre: alto, vez: 3, opciones: ['number', 'string', 'string | number'] }
+    bien: 'Donde hay dos caminos, hay una unión.'
+    mal: 'Junta lo que puede salir por cada lado.'
+  - id: compila
+    tipo: compila
+    enunciado: '`rellenar` acepta un número o un texto. Haz que devuelva siempre tres cifras.'
+    inicio: |-
+      function rellenar(id: string | number) {
+        return id.padStart(3, '0');
+      }
+    solucion: |-
+      function rellenar(id: string | number) {
+        return String(id).padStart(3, '0');
+      }
+    prueba: "console.log(rellenar(7), rellenar('42'));"
+    salida: '007 042'
+    pistas:
+      - 'Los números no tienen `padStart`.'
+      - 'A veces no hace falta preguntar: `String(id)` funciona con los dos.'
+    bien: 'Convertir los dos a lo mismo es a menudo lo más corto.'
+    mal: '¿Cómo lo dejas en un texto, venga lo que venga?'
+---
+
+export const MIRA = `function etiqueta(id: number | string) {
+  return id.toUpperCase();
+}`;
+export const EDITOR = `type Id = number | string;
+
+function etiqueta(id: Id) {
+  if (typeof id === 'number') return '#' + id.toFixed(0);
+  return id.toUpperCase();
+}
+
+const mezclados: Id[] = [7, 'a7', 12];
+const todos = mezclados.map(etiqueta);
+
+console.log(etiqueta(7), etiqueta('a7'));
+console.log(todos);`;
+
+## Míralo
+
+<Codigo espera={[2339]} codigo={MIRA}>
+  <p>«<code>toUpperCase</code> no existe en <code>string | number</code>. No existe en <code>number</code>». La segunda línea del mensaje dice cuál de los dos falla.</p>
+</Codigo>
+
+## Pruébalo
+
+<Conjuntos titulo="Una unión se puede dibujar" a="Textos" b="Números" soloA={["'a7'", "'hola'"]} ambos={[]} soloB={['7', '12']} dice={['Los valores que son texto.', 'Los valores que son número.', 'La unión es **todo**: textos y números. Más valores, y por eso sabes menos de cada uno.', 'La intersección está vacía: nada es texto y número a la vez. Es `never`.']} ops={['string', 'number', 'string | number', 'string & number']} />
+
+## La idea
+
+`A | B` se lee «A o B». El valor es de uno de los dos, y el compilador no sabe de cuál.
+
+### Lo que puedes hacer
+
+Solo lo que valga **en los dos casos**. Un texto y un número tienen `toString`, así que `id.toString()` compila. `toUpperCase` solo está en uno: no.
+
+Parece al revés de lo que uno espera. Cuantas más opciones añades, **menos** cosas puedes hacer sin preguntar.
+
+### Lo que puedes meter
+
+Al revés: cualquiera de los dos. A una función que pide `number | string` le puedes dar un número, un texto o una variable que sea de cualquiera de ellos.
+
+### Dos uniones que parecen la misma
+
+<Cabe titulo="Los paréntesis importan" tipos={[
+  { v: '(string | number)[]', dice: 'Una lista donde **cada elemento** es texto o número. Se pueden mezclar.' },
+  { v: 'string[] | number[]', dice: 'O una lista de textos **o** una de números. Mezcladas, no.' },
+  { v: 'string | number[]', dice: 'Un texto suelto, o una lista de números.' },
+]} valores={["['a', 'b']", '[1, 2]', "['a', 1]", "'a'"]} />
+
+### Repetidos y absorbidos
+
+`string | string` es `string`. Y `string | 'rojo'` también, porque `'rojo'` ya es un `string`: la opción concreta desaparece dentro de la amplia.
+
+## El código
+
+Con una pregunta, `typeof`, el compilador ya sabe cuál es. La lección 3 trata de eso.
+
+<Editor archivo="ids.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="¿Compila?" opciones={['Sí', 'No: hay que comprobar antes']} correcta={0} codigo={`interface Perro { nombre: string; ladrar(): void }\ninterface Gato { nombre: string; trepar(): void }\n\nfunction llamar(mascota: Perro | Gato) {\n  return 'Ven, ' + mascota.nombre;\n}`}>
+  <p><code>nombre</code> está en los dos. Para <code>ladrar</code>, en cambio, sí habría que comprobar.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2345]} codigo={`function doble(n: number) { return n * 2; }\n\ndeclare const dato: number | string;\ndoble(dato);`}>
+  <p>Podría ser un número. También podría ser un texto. Para entrar donde se pide <code>number</code>, tiene que serlo <strong>siempre</strong>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Con un `number | string` puedes hacer lo que valga para los dos, o preguntar cuál es:
+
+```ts
+function etiqueta(id: number | string) {
+  return String(id).toUpperCase(); // String() acepta los dos
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- `A | B`: es uno de los dos y no sabes cuál.
+- Puedes hacer solo lo común a los dos.
+- `(A | B)[]` se mezcla; `A[] | B[]`, no.
+- Para lo demás, pregunta.
+
+<Esquema slot="dibujo" dos={[['Entra', '`number`', '`string`'], ['Se puede usar', 'Lo que tienen los dos']]} />
+
+</Resumen>

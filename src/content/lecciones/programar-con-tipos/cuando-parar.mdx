@@ -1,0 +1,168 @@
+---
+minutos: 7
+cabecera: 'Cuándo parar: tipos que nadie entiende'
+pregunta: 'El tipo funciona, es perfecto y ocupa veinte líneas. ¿Lo dejas?'
+resumen: Cómo decidir si un tipo avanzado merece la pena, señales de que te has pasado y alternativas más sencillas.
+ejercicios:
+  - id: elegir
+    tipo: opciones
+    enunciado: 'Hay tres tamaños fijos y una función que los recibe. ¿Qué escribes?'
+    opciones: ['`''s'' | ''m'' | ''l''`', 'Un tipo que los saca de la hoja de estilos con plantillas', '`string`, y ya']
+    correcta: 0
+    bien: 'Se lee de un vistazo y protege igual.'
+    mal: 'Uno no protege y otro cuesta más de lo que vale.'
+  - id: senal
+    tipo: opciones
+    enunciado: '¿Cuál es la señal más clara de que un tipo se ha pasado?'
+    opciones: ['Usa `infer`', 'Cuando falla, nadie sabe qué ha hecho mal', 'Tiene más de tres líneas']
+    correcta: 1
+    bien: 'Un tipo está para ayudar cuando algo va mal.'
+    mal: 'Se puede usar bien. Piensa en quien recibe el error.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Cambia el tipo calculado por dos interfaces y una unión que se lean. La función no se toca.'
+    inicio: |-
+      type Def = { clic: 'x' | 'y'; tecla: 'codigo' };
+      type Evento = { [K in keyof Def]: { tipo: K } & { [P in Def[K]]: P extends 'codigo' ? string : numbre } }[keyof Def];
+
+      function ver(e: Evento) {
+        return e.tipo === 'clic' ? e.x + ',' + e.y : e.codigo;
+      }
+    solucion: |-
+      interface Clic { tipo: 'clic'; x: number; y: number }
+      interface Tecla { tipo: 'tecla'; codigo: string }
+      type Evento = Clic | Tecla;
+
+      function ver(e: Evento) {
+        return e.tipo === 'clic' ? e.x + ',' + e.y : e.codigo;
+      }
+    prueba: "console.log(ver({ tipo: 'clic', x: 1, y: 2 }), ver({ tipo: 'tecla', codigo: 'Enter' }));"
+    salida: '1,2 Enter'
+    veto: '\bin keyof\b|\bany\b'
+    pistas:
+      - 'Hay dos eventos: el clic, con `x` e `y`, y la tecla, con `codigo`.'
+      - 'Una interfaz para cada uno y `type Evento = Clic | Tecla`.'
+    bien: 'Y la errata que había dentro ni siquiera se veía.'
+    mal: 'Escribe los dos eventos a mano.'
+---
+
+export const LARGO = `type Rutas<T, P extends string = ''> = {
+  [K in keyof T & string]: T[K] extends object
+    ? \`\${P}\${K}\` | Rutas<T[K], \`\${P}\${K}.\`>
+    : \`\${P}\${K}\`;
+}[keyof T & string];
+
+const textos = { inicio: { titulo: 'Hola' }, ayuda: { titulo: 'Ayuda' } };
+
+function traducir(clave: Rutas<typeof textos>) {
+  return clave;
+}
+
+traducir('inicio.titlo');`;
+export const CORTO = `const textos = { inicio: { titulo: 'Hola' }, ayuda: { titulo: 'Ayuda' } };
+
+console.log(textos.inicio.titlo);`;
+export const EDITOR = `// Antes: { [K in keyof E as \`al\${Capitalize<K>}\`]?: (d: E[K]) => void }
+// Ahora: se lee
+
+interface Escuchas {
+  alClic?: (x: number, y: number) => void;
+  alTecla?: (codigo: string) => void;
+}
+
+function conectar(escuchas: Escuchas) {
+  escuchas.alClic?.(10, 20);
+  escuchas.alTecla?.('Enter');
+}
+
+conectar({
+  alClic: (x, y) => console.log('Clic en', x, y),
+  alTecla: (codigo) => console.log('Tecla', codigo),
+});`;
+
+## Míralo
+
+Dos maneras de evitar una errata en una traducción:
+
+<Prueba titulo="La misma protección" opciones={[
+  { v: 'Tipo calculado', codigo: LARGO, espera: [2345], dice: 'Impresionante. Y para usarlo hacen falta un tipo recursivo y una función que parta el texto por los puntos.' },
+  { v: 'Un objeto', codigo: CORTO, espera: [2551], dice: 'El mismo aviso, y encima te dice «¿querías decir `titulo`?». No hay ningún tipo: es JavaScript.' },
+]} />
+
+## Pruébalo
+
+Antes de dejar un tipo complicado, hazte estas preguntas en orden:
+
+<Recorre titulo="Cinco preguntas" codigo={"// 1. ¿Hay una forma de escribir el código que no lo necesite?\n// 2. ¿Basta con repetir tres líneas?\n// 3. ¿Lo usan en muchos sitios?\n// 4. Cuando falla, ¿el mensaje ayuda?\n// 5. ¿Lo entenderá otra persona dentro de seis meses?"} pasos={[
+  { l: 1, dice: 'Muchas veces el problema es la función, no su tipo. Un objeto en lugar de un texto con puntos, por ejemplo.' },
+  { l: 2, dice: 'Repetir un poco es más barato que una máquina que evita repetir.' },
+  { l: 3, dice: 'El esfuerzo se paga una vez y se cobra en cada uso. Con un solo uso, no sale a cuenta.' },
+  { l: 4, dice: 'Provoca un error a propósito y léelo. Es lo que verá todo el equipo.' },
+  { l: 5, dice: 'Esa persona puedes ser tú.' },
+]} />
+
+## La idea
+
+Los tipos avanzados enganchan. Son un rompecabezas, y al resolverlo uno se siente muy listo. Pero un tipo es una herramienta para **quien usa** el código, no para quien lo escribe.
+
+### Una balanza
+
+| Merece la pena | Casi nunca merece la pena |
+|---|---|
+| Librerías que usa mucha gente | Un componente de tu aplicación |
+| Evita un error que ya ha pasado | «Por si acaso» |
+| Quien lo usa ni se entera | Hay que explicarlo en una reunión |
+| Tiene pruebas y un comentario | Nadie se atreve a tocarlo |
+
+### Señales de alarma
+
+- El mensaje de error no cabe en la pantalla.
+- El editor tarda en responder.
+- Dentro hay un `any` o un `as` para que «cuadre».
+- Al leerlo, no sabes decir qué hace en una frase.
+
+### Bajar un escalón
+
+1. **Escribe los casos a mano.** Tres interfaces y una unión se entienden siempre.
+2. **Parte el tipo en trozos con nombre.** `type Clave = …`, `type Valor = …`.
+3. **Pide menos.** A veces `string` y una comprobación al ejecutar es la respuesta correcta.
+4. **Genera los tipos** con un programa, si salen de un esquema o de una base de datos.
+
+### Si se queda
+
+Ponle un nombre claro, un comentario con **un ejemplo de lo que entra y lo que sale**, y un par de pruebas.
+
+## El código
+
+Dos eventos escritos a mano. Cuando sean veinte, vuelve a pensarlo.
+
+<Editor archivo="escuchas.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={"type Prefijo<T, P extends string> = {\n  [K in keyof T as K extends string ? `${P}${Capitalize<K>}` : never]: T[K];\n};\n\nconst d: Prefijo<{ calle: string; numero: number }, 'envio'> = {\n  envioCalle: 'Sol',\n  envioNumero: '4',\n};"}>
+  <p>El error es muy simple, un número entre comillas, pero hay que atravesar un mapeado, un <code>as</code> y una plantilla para entenderlo. Con <code>{'{ envio: { calle, numero } }'}</code> no haría falta ningún tipo.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Depende de quién lo vaya a usar, y de qué verá cuando se equivoque. En tu aplicación, casi siempre hay algo más corto:
+
+```ts
+interface Clic { tipo: 'clic'; x: number; y: number }
+interface Tecla { tipo: 'tecla'; codigo: string }
+type Evento = Clic | Tecla;
+```
+
+<Resumen>
+
+## En resumen
+
+- Un tipo es para quien lo usa.
+- Antes de calcularlo, cambia el código o repite un poco.
+- Provoca un error y léelo: eso verán los demás.
+- Si se queda, nombre, ejemplo y pruebas.
+
+<Esquema slot="dibujo" dos={[['Quédatelo', 'Muchos usos', 'Buen mensaje'], ['Suéltalo', 'Un uso', 'Nadie lo entiende']]} />
+
+</Resumen>

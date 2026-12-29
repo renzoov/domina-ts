@@ -1,0 +1,178 @@
+---
+minutos: 9
+cabecera: 'Cómo leer un error del compilador'
+pregunta: 'Tres líneas en inglés, llenas de comillas y llaves. ¿Por dónde se empieza?'
+resumen: Cómo se lee un mensaje de error de TypeScript. El lugar, el código, la primera línea y la última, que suele tener la causa.
+ejercicios:
+  - id: donde
+    tipo: opciones
+    enunciado: 'La terminal dice `compra.ts(12,8): error TS2339`. ¿Qué es el `12`?'
+    opciones: ['El número de errores', 'La línea', 'La versión de TypeScript']
+    correcta: 1
+    bien: 'Línea 12, columna 8. `TS2339` es el código del error.'
+    mal: 'Entre paréntesis va el lugar.'
+  - id: causa
+    tipo: opciones
+    enunciado: 'En un error de varias líneas, ¿dónde suele estar la causa concreta?'
+    opciones: ['En la primera', 'En la última', 'En el código `TS`']
+    correcta: 1
+    bien: 'La primera dice qué no encaja en conjunto; la última, la pieza exacta.'
+    mal: 'Cada línea entra un poco más adentro que la anterior.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Lee el error hasta la última línea y arregla solo lo que hace falta.'
+    inicio: |-
+      interface Envio {
+        ciudad: string;
+        paquete: { peso: number; fragil: boolean };
+      }
+
+      const envio: Envio = {
+        ciudad: 'Lima',
+        paquete: { peso: '3', fragil: true },
+      };
+    solucion: |-
+      interface Envio {
+        ciudad: string;
+        paquete: { peso: number; fragil: boolean };
+      }
+
+      const envio: Envio = {
+        ciudad: 'Lima',
+        paquete: { peso: 3, fragil: true },
+      };
+    prueba: 'console.log(envio.paquete.peso + 1);'
+    salida: '4'
+    pistas:
+      - 'El mensaje dice que un `string` no cabe en un `number`.'
+      - 'Está dentro de `paquete`.'
+    bien: 'Un par de comillas. El mensaje señalaba justo ahí.'
+    mal: 'No cambies la interfaz: el dato es lo que está mal.'
+---
+
+export const LARGO = `interface Pedido {
+  cliente: string;
+  envio: { ciudad: string; codigo: number };
+}
+
+const datos = { cliente: 'Ana', envio: { ciudad: 'Quito', codigo: '170' } };
+const pedido: Pedido = datos;`;
+export const UNO = `const precio: number = 'diez';`;
+export const DOS = `const usuario = { nombre: 'Ana' };
+usuario.edad;`;
+export const TRES = `function sumar(a: number, b: number) {
+  return a + b;
+}
+sumar(1);`;
+export const CUATRO = `const lista = [1, 2, 3];
+console.log(lisat.length);`;
+export const EDITOR = `interface Pedido {
+  cliente: string;
+  envio: { ciudad: string; codigo: number };
+}
+
+const datos = { cliente: 'Ana', envio: { ciudad: 'Quito', codigo: '170' } };
+const pedido: Pedido = datos;
+
+console.log(pedido.envio.codigo);`;
+
+## Míralo
+
+<Codigo espera={[2322]} codigo={LARGO}>
+  <p>Léelo de abajo arriba: «un <code>string</code> no cabe en un <code>number</code>», y eso pasa en <code>envio.codigo</code>.</p>
+</Codigo>
+
+Parece mucho texto. En realidad dice una sola cosa, cada vez más de cerca.
+
+## Pruébalo
+
+Estos cuatro mensajes son los que más vas a ver. Toca cada uno.
+
+<Prueba titulo="Los cuatro de siempre" opciones={[
+  { v: 'TS2322', codigo: UNO, espera: [2322], dice: '**Esto no cabe ahí.** «El tipo A no se puede asignar al tipo B». A es lo que tienes; B, lo que se pide.' },
+  { v: 'TS2339', codigo: DOS, espera: [2339], dice: '**Eso no existe.** La propiedad no está en ese tipo. Suele ser un nombre mal escrito, o un objeto distinto del que creías.' },
+  { v: 'TS2554', codigo: TRES, espera: [2554], dice: '**Faltan o sobran argumentos.** «Se esperaban 2, pero llegó 1».' },
+  { v: 'TS2552', codigo: CUATRO, espera: [2552], dice: '**No conozco ese nombre.** Y si hay uno parecido, te lo propone: «Did you mean…?».' },
+]} />
+
+## La idea
+
+En la terminal, un error tiene siempre las mismas partes:
+
+```txt
+pedido.ts(7,7): error TS2322: Type '…' is not assignable to type 'Pedido'.
+```
+
+| Parte | Qué dice |
+|---|---|
+| `pedido.ts` | El archivo |
+| `(7,7)` | Línea y columna |
+| `TS2322` | El código. Búscalo tal cual si no entiendes el mensaje |
+| Lo demás | Qué pasa |
+
+### «Is not assignable to»
+
+Es la frase más repetida. Quiere decir **«no cabe en»**. El orden importa:
+
+- **A la izquierda, lo que tienes.**
+- **A la derecha, lo que se pide.**
+
+`Type 'string' is not assignable to type 'number'`: tienes un texto donde se pide un número.
+
+### Los mensajes en escalera
+
+Cuando el problema está dentro de un objeto, el compilador baja escalón por escalón:
+
+<Recorre titulo="Bajar hasta la causa" espera={[2322]} codigo={LARGO} pasos={[
+  { l: 7, dice: '**Primera línea del mensaje:** `datos` no cabe en `Pedido`. Es verdad, pero no dice por qué.' },
+  { l: 3, dice: '**Segunda:** «los tipos de `envio.codigo` son incompatibles». Ya sabes en qué propiedad mirar.' },
+  { l: 6, ve: ['codigo', 2], dice: '**Última:** «`string` no cabe en `number`». `\'170\'` lleva comillas y se pedía un número. Esta es la causa.' },
+]} />
+
+Empieza por la última línea y sube solo si te hace falta.
+
+### Varios errores a la vez
+
+Arregla **el primero** y vuelve a mirar. Muchas veces los demás eran consecuencia suya.
+
+## El código
+
+Arréglalo de dos maneras: quita las comillas de `'170'`, o cambia `codigo: number` por `codigo: string`. Las dos compilan. ¿Cuál es la correcta? Depende de qué sea un código postal en tu programa.
+
+<Editor archivo="pedido.ts" codigo={EDITOR} espera={[2322]} />
+
+## ¿Por qué no compila?
+
+Aquí el error no está donde lo subraya:
+
+<Codigo espera={[2345]} codigo={`function pagar(precio: number) {\n  return precio * 1.21;\n}\n\nconst precio = '100';\npagar(precio);`}>
+  <p>El compilador señala la última línea, donde se rompe la regla. La causa está una línea antes: alguien puso comillas a <code>100</code>.</p>
+</Codigo>
+
+El subrayado dice **dónde choca**. Pregúntate de dónde viene ese valor.
+
+## Ahora lo entiendes
+
+De aquel mensaje largo solo hacían falta tres palabras: `envio.codigo`, `string`, `number`.
+
+```ts
+interface Pedido {
+  cliente: string;
+  envio: { ciudad: string; codigo: number };
+}
+
+const pedido: Pedido = { cliente: 'Ana', envio: { ciudad: 'Quito', codigo: 170 } };
+```
+
+<Resumen>
+
+## En resumen
+
+- Archivo, línea, código `TS` y mensaje.
+- «Is not assignable to» quiere decir «no cabe en».
+- A la izquierda, lo que tienes; a la derecha, lo que se pide.
+- La última línea suele tener la causa.
+
+<Esquema slot="dibujo" camino={['`datos` no cabe en `Pedido`', 'Es por `envio.codigo`', '`string` no cabe en `number`']} />
+
+</Resumen>

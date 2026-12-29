@@ -1,0 +1,194 @@
+---
+minutos: 8
+cabecera: 'Propiedades e inicialización estricta'
+pregunta: 'Dices que un usuario tiene nombre. ¿Quién se lo pone?'
+resumen: Cómo declarar propiedades en una clase de TypeScript y por qué strictPropertyInitialization exige un valor inicial.
+ejercicios:
+  - id: cual
+    tipo: opciones
+    enunciado: '¿Qué propiedad da error?'
+    codigo: |-
+      class Partida {
+        puntos = 0;
+        jugador: string;
+        mejor?: number;
+      }
+    espera: [2564]
+    opciones: ['`puntos`', '`jugador`', '`mejor`']
+    correcta: 1
+    bien: 'Promete un texto y nadie se lo da.'
+    mal: 'Busca la que promete algo y nace vacía.'
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Los tipos de las propiedades también se deducen.'
+    codigo: |-
+      class Reloj {
+        horas = 0;
+        zona: string | null = null;
+        ver() { return this.horas; }
+      }
+      const reloj = new Reloj();
+      const zona = reloj.zona;
+      const ahora = reloj.ver();
+    preguntas:
+      - { nombre: reloj, vez: 1, opciones: ['Reloj', 'typeof Reloj', 'object'] }
+      - { nombre: zona, vez: 2, opciones: ['null', 'string', 'string | null'] }
+      - { nombre: ahora, vez: 1, opciones: ['0', 'number', 'any'] }
+    bien: '`new Reloj()` da un valor de tipo `Reloj`.'
+    mal: 'La propiedad `zona` puede cambiar más tarde.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Haz que `Cuenta` reciba el titular al crearla. El saldo empieza en 0.'
+    inicio: |-
+      class Cuenta {
+        titular: string;
+        saldo: number;
+
+        ingresar(cantidad: number) {
+          this.saldo += cantidad;
+        }
+      }
+    solucion: |-
+      class Cuenta {
+        titular: string;
+        saldo = 0;
+
+        constructor(titular: string) {
+          this.titular = titular;
+        }
+
+        ingresar(cantidad: number) {
+          this.saldo += cantidad;
+        }
+      }
+    prueba: |-
+      const c = new Cuenta('Ana');
+      c.ingresar(50);
+      console.log(c.titular, c.saldo);
+    salida: 'Ana 50'
+    pistas:
+      - 'El saldo siempre empieza igual: `saldo = 0`.'
+      - 'El titular lo sabe quien crea la cuenta: un `constructor`.'
+    bien: 'Cada propiedad tiene quien la rellene.'
+    mal: '¿Qué valor es siempre el mismo y cuál llega de fuera?'
+---
+
+export const MIRA = `class Usuario {
+  nombre: string;
+
+  saludar() {
+    return 'Hola, ' + this.nombre.toUpperCase();
+  }
+}`;
+export const EDITOR = `class Usuario {
+  nombre: string;
+  visitas = 0;
+  apodo?: string;
+  readonly alta = new Date(2026, 0, 1);
+
+  constructor(nombre: string) {
+    this.nombre = nombre;
+  }
+
+  saludar() {
+    this.visitas++;
+    return 'Hola, ' + (this.apodo ?? this.nombre);
+  }
+}
+
+const ana = new Usuario('Ana');
+console.log(ana.saludar());
+ana.apodo = 'Anita';
+console.log(ana.saludar(), ana.visitas, ana.alta.getFullYear());`;
+
+## Míralo
+
+<Codigo espera={[2564]} codigo={MIRA}>
+  <p>«<code>nombre</code> no tiene valor inicial ni se asigna en el constructor». Al crear el usuario valdría <code>undefined</code>, y <code>toUpperCase</code> se rompería.</p>
+</Codigo>
+
+## Pruébalo
+
+Toda propiedad tiene que tener quien la rellene. Hay cuatro salidas:
+
+<Prueba titulo="¿Quién pone el nombre?" opciones={[
+  { v: 'Un valor', codigo: "class Usuario {\n  nombre = 'Anónimo';\n}", dice: 'Todos empiezan igual. El tipo se deduce.' },
+  { v: 'El constructor', codigo: "class Usuario {\n  nombre: string;\n  constructor(nombre: string) {\n    this.nombre = nombre;\n  }\n}", dice: 'Lo sabe quien crea el objeto. Es lo más habitual.' },
+  { v: 'Puede faltar', codigo: "class Usuario {\n  nombre?: string;\n}", dice: 'Se admite que no esté, y habrá que comprobarlo al leer.' },
+  { v: 'Prometerlo', codigo: "class Usuario {\n  nombre!: string;\n}", dice: '«Alguien lo pondrá, confía en mí». Es otro `!`: nadie lo comprueba.' },
+]} />
+
+## La idea
+
+En TypeScript, las propiedades de una clase se declaran arriba, con su tipo. No basta con usarlas en el constructor, como en JavaScript.
+
+```ts
+class Punto {
+  x = 0;              // number, deducido
+  y: number;          // hay que darle valor
+  etiqueta?: string;  // puede faltar
+
+  constructor(y: number) {
+    this.y = y;
+  }
+}
+```
+
+### La opción
+
+`strictPropertyInitialization` revisa que ninguna propiedad se quede vacía al acabar el constructor. Está dentro de `strict` y necesita `strictNullChecks`.
+
+Solo mira **el constructor**. Si lo rellenas en otro método, `iniciar()`, no lo da por bueno: alguien podría no llamarlo.
+
+### El `!`
+
+`nombre!: string` calla el aviso. Tiene sentido cuando otra herramienta rellena la propiedad, como pasa en Angular o en algunas librerías de bases de datos. En tu código, casi siempre hay algo mejor.
+
+### `readonly`
+
+Se le da valor al declararla o en el constructor, y después ya no se cambia.
+
+## El código
+
+Borra la línea `this.nombre = nombre` y mira dónde sale el error.
+
+<Editor archivo="usuario.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="El valor se pone en otro método. ¿Compila?" espera={[2564]} opciones={['Sí', 'No']} correcta={1} codigo={`class Mapa {\n  zoom: number;\n  constructor() { this.reiniciar(); }\n  reiniciar() { this.zoom = 1; }\n}`}>
+  <p>El compilador no sigue las llamadas del constructor. Escribe <code>zoom = 1</code> al declararla, y <code>reiniciar</code> puede seguir igual.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2339]} codigo={`class Caja {\n  constructor(alto: number) {\n    this.alto = alto;\n  }\n}`}>
+  <p>«<code>alto</code> no existe en <code>Caja</code>». En JavaScript esto crea la propiedad. En TypeScript hay que declararla antes: <code>alto: number;</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+```ts
+class Usuario {
+  nombre: string;
+
+  constructor(nombre: string) {
+    this.nombre = nombre;
+  }
+}
+```
+
+Lo pone quien lo crea. Ya no puede existir un usuario sin nombre.
+
+<Resumen>
+
+## En resumen
+
+- Las propiedades se declaran con su tipo.
+- Cada una necesita un valor: al declararla o en el constructor.
+- `?` admite que falte.
+- `!` lo promete sin pruebas.
+
+<Esquema slot="dibujo" pares={[['`x = 0`', 'Siempre igual'], ['`constructor`', 'Lo da quien crea'], ['`x?: T`', 'Puede faltar']]} />
+
+</Resumen>

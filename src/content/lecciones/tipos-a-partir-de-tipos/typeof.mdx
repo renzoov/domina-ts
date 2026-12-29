@@ -1,0 +1,141 @@
+---
+minutos: 7
+cabecera: '`typeof`: del valor al tipo'
+pregunta: 'Ya tienes el objeto escrito. ¿Hay que escribir también su tipo?'
+resumen: Cómo sacar un tipo de una variable, un objeto o una función con typeof y cuándo combinarlo con as const.
+ejercicios:
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Dos `typeof`, dos resultados.'
+    codigo: |-
+      const base = { tema: 'claro', letra: 16 };
+      const fija = { tema: 'claro', letra: 16 } as const;
+
+      declare const a: typeof base;
+      declare const b: typeof fija;
+      const x = a.tema, y = b.tema;
+    preguntas:
+      - { nombre: x, vez: 1, opciones: ['string', "'claro'", 'any'] }
+      - { nombre: y, vez: 1, opciones: ['string', "'claro'", 'any'] }
+    bien: '`typeof` copia lo que el compilador sabe del valor. Ni más ni menos.'
+    mal: '¿Qué tipo tenía ya cada objeto?'
+  - id: funcion
+    tipo: opciones
+    enunciado: '¿Qué es `typeof sumar`, si `sumar` es una función?'
+    opciones: ['El tipo de lo que devuelve', 'El tipo de la función entera', 'El texto `''function''`']
+    correcta: 1
+    bien: 'Para lo que devuelve está `ReturnType`, dentro de poco.'
+    mal: 'Es el tipo de la variable `sumar`.'
+  - id: compila
+    tipo: compila
+    enunciado: 'No repitas la forma del objeto: saca `Ajustes` de `porDefecto`.'
+    inicio: |-
+      const porDefecto = { idioma: 'es', volumen: 50, sonido: true };
+
+      function aplicar(cambios: Partial<Ajustes>): Ajustes {
+        return { ...porDefecto, ...cambios };
+      }
+    solucion: |-
+      const porDefecto = { idioma: 'es', volumen: 50, sonido: true };
+      type Ajustes = typeof porDefecto;
+
+      function aplicar(cambios: Partial<Ajustes>): Ajustes {
+        return { ...porDefecto, ...cambios };
+      }
+    prueba: 'console.log(aplicar({ volumen: 80 }).volumen, aplicar({}).idioma);'
+    salida: '80 es'
+    pistas:
+      - 'Falta una línea: `type Ajustes = …`.'
+      - '`typeof` seguido del nombre del objeto.'
+    bien: 'Si añades un ajuste al objeto, el tipo se entera.'
+    mal: 'Solo falta crear el tipo.'
+---
+
+export const EDITOR = `const porDefecto = {
+  tema: 'claro',
+  letra: 16,
+  atajos: { guardar: 'ctrl+s', buscar: 'ctrl+f' },
+};
+
+type Ajustes = typeof porDefecto;
+type Atajos = typeof porDefecto.atajos;
+
+function describir(ajustes: Ajustes, atajos: Atajos) {
+  return ajustes.tema + ', ' + ajustes.letra + ' px, ' + atajos.guardar;
+}
+
+console.log(describir(porDefecto, porDefecto.atajos));`;
+
+## Míralo
+
+El objeto y su tipo, escritos por separado. Alguien añadió `idioma` solo en un sitio:
+
+<Codigo espera={[2353]} codigo={`interface Ajustes { tema: string; letra: number }\n\nconst porDefecto: Ajustes = { tema: 'claro', letra: 16, idioma: 'es' };`}>
+  <p>Dos listas de lo mismo acaban por no coincidir. Aquí avisa. Pero podrías tener solo una.</p>
+</Codigo>
+
+## Pruébalo
+
+<Tubo titulo="`typeof` lee un valor" tipos antes={"const taza = { nombre: 'Taza', precio: 8 };\nconst tallas = ['S', 'M'] as const;\nfunction sumar(a: number, b: number) { return a + b; }"} codigo={'type Lee<T> = T'} rotulo="typeof" llamadas={[
+  { v: 'typeof taza', entra: "const taza = { nombre: 'Taza', precio: 8 }", dice: 'Un objeto. Los valores se ensanchan, como siempre.' },
+  { v: 'typeof tallas', entra: "const tallas = ['S', 'M'] as const", dice: 'Con `as const`, el tipo exacto.' },
+  { v: 'typeof sumar', entra: 'function sumar(a: number, b: number)', dice: 'La función entera: lo que entra y lo que sale.' },
+]} />
+
+## La idea
+
+En el mundo de los tipos, `typeof` seguido de un nombre quiere decir **«el tipo que ya tiene esa variable»**. Es el puente del mundo de los valores al de los tipos.
+
+```ts
+const porDefecto = { tema: 'claro', letra: 16 };
+type Ajustes = typeof porDefecto; // { tema: string; letra: number }
+```
+
+No calcula nada: copia lo que el compilador ya sabía.
+
+### No confundir con el otro
+
+El `typeof` de JavaScript se ejecuta y da un texto: `typeof 5` es `'number'`. El de los tipos se borra. Se distinguen por dónde están: después de `type … =` o de `:`, es el de los tipos.
+
+### Solo admite nombres
+
+Se puede `typeof ajustes` y `typeof ajustes.atajos`. No `typeof sumar(1, 2)` ni `typeof (a + b)`: no se ejecuta nada.
+
+### ¿Tipo primero o valor primero?
+
+- **Valor primero** cuando ya existe y es la verdad: unos ajustes, una tabla de colores, una lista de opciones.
+- **Tipo primero** cuando describe algo que llegará de fuera o que otros tienen que cumplir: un `Usuario`, un `Pedido`.
+
+## El código
+
+Añade `idioma: 'es'` al objeto. No hay que tocar nada más, y `Ajustes` ya lo tiene.
+
+<Editor archivo="ajustes.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2749]} codigo={`const porDefecto = { tema: 'claro' };\n\ntype Ajustes = porDefecto;`}>
+  <p>Un valor no es un tipo. El mensaje trae la solución: «¿querías decir <code>typeof porDefecto</code>?».</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+No. Escríbelo una vez, donde de verdad vive, y saca el tipo de ahí:
+
+```ts
+const porDefecto = { tema: 'claro', letra: 16, idioma: 'es' };
+type Ajustes = typeof porDefecto;
+```
+
+<Resumen>
+
+## En resumen
+
+- `typeof x`, en un tipo, es el tipo de `x`.
+- Copia lo que el compilador ya sabe.
+- Con `as const`, copia los valores exactos.
+- Solo admite nombres, no operaciones.
+
+<Esquema slot="dibujo" camino={['Valor', '`typeof`', 'Tipo']} />
+
+</Resumen>

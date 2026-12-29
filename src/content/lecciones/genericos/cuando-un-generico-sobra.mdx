@@ -1,0 +1,146 @@
+---
+minutos: 7
+cabecera: 'Cuándo un genérico sobra'
+pregunta: '`function imprimir<T>(x: T): void`. ¿Qué gana esa `T`?'
+resumen: Una regla sencilla para saber si un parámetro de tipo hace algo o solo estorba, y qué escribir en su lugar.
+ejercicios:
+  - id: cual
+    tipo: opciones
+    enunciado: '¿Cuál de estas necesita el hueco?'
+    opciones: ['`function largo<T extends string>(t: T): number`', '`function escribir<T>(x: T): void`', '`function copiar<T>(lista: T[]): T[]`']
+    correcta: 2
+    bien: 'Aparece dos veces: ata lo que entra con lo que sale.'
+    mal: 'Cuenta cuántas veces sale `T` después de declararse.'
+  - id: mentira
+    tipo: detective
+    enunciado: 'Un genérico que promete sin comprobar. ¿Qué línea pide un tipo que nadie verifica?'
+    codigo: |-
+      function leer<T>(texto: string): T {
+        return JSON.parse(texto);
+      }
+      const usuario = leer<{ nombre: string }>('{"nick":"ana"}');
+      console.log(usuario.nombre.length);
+    linea: 4
+    salida: "TypeError: Cannot read properties of undefined (reading 'length')"
+    bien: 'Es un `as` disfrazado. `T` solo sale: nada de lo que entra lo confirma.'
+    mal: 'La función no promete nada concreto. ¿Quién escogió el tipo?'
+  - id: compila
+    tipo: compila
+    enunciado: 'Quita los dos huecos que sobran. El resultado tiene que comportarse igual.'
+    inicio: |-
+      function saludar<N extends string, V extends number>(nombre: N, veces: V): string {
+        return ('Hola, ' + nombre + '. ').repeat(veces).trim();
+      }
+    solucion: |-
+      function saludar(nombre: string, veces: number): string {
+        return ('Hola, ' + nombre + '. ').repeat(veces).trim();
+      }
+    prueba: "console.log(saludar('Ana', 2));"
+    salida: 'Hola, Ana. Hola, Ana.'
+    veto: '<'
+    pistas:
+      - 'Cada hueco aparece una sola vez.'
+      - 'Pon la condición directamente en el parámetro.'
+    bien: 'Dice lo mismo con la mitad de símbolos.'
+    mal: 'No debe quedar ningún `<…>`.'
+---
+
+export const EDITOR = `// Sobra: T sale una sola vez
+function contarMal<T extends unknown[]>(lista: T): number {
+  return lista.length;
+}
+
+// Igual, sin hueco
+function contar(lista: readonly unknown[]): number {
+  return lista.length;
+}
+
+// Aquí sí: ata la entrada con la salida
+function sinRepetir<T>(lista: readonly T[]): T[] {
+  return [...new Set(lista)];
+}
+
+const unicos = sinRepetir(['a', 'b', 'a']);
+console.log(contarMal([1, 2]), contar([1, 2]), unicos);`;
+
+## Míralo
+
+Dos firmas. ¿Alguna acepta algo que la otra no?
+
+```ts
+function imprimirA<T>(x: T): void { console.log(x); }
+function imprimirB(x: unknown): void { console.log(x); }
+```
+
+Ninguna. La primera solo es más difícil de leer.
+
+## Pruébalo
+
+<Prueba titulo="¿Hace algo la `T`?" mira="sale" opciones={[
+  { v: 'Una vez', codigo: "function primera<T extends string>(t: T): string { return t.charAt(0); }\n\nconst sale = primera('sol');", dice: '`T` aparece en un parámetro y en ningún sitio más. **Sobra**: escribe `t: string`.' },
+  { v: 'Entrada y salida', codigo: "function igual<T extends string>(t: T): T { return t; }\n\nconst sale = igual('sol' as const);", dice: 'Sale lo mismo que entró. La `T` lo cuenta.' },
+  { v: 'Dos entradas', codigo: "function contiene<T>(lista: T[], x: T): boolean { return lista.includes(x); }\n\nconst sale = contiene([1, 2], 2);", dice: 'Ata los dos parámetros: no puedes buscar un texto entre números.' },
+]} />
+
+## La idea
+
+> Un hueco tiene que aparecer **al menos dos veces** después de declararse. Si sale una, sobra.
+
+Los genéricos sirven para **relacionar**. Con una sola aparición no hay nada con lo que relacionar.
+
+| Si `T`… | Escribe |
+|---|---|
+| Sale una vez, sin condición | `unknown` |
+| Sale una vez, con condición | La condición: `string`, `{ id: number }` |
+| Solo está en el retorno | Cuidado: es un `as` disfrazado |
+| Sale dos veces o más | Déjalo |
+
+### El que solo está en la salida
+
+`function leer<T>(texto: string): T` parece comodísima. Pero `T` no se deduce de nada: la escribe quien llama, y nadie comprueba que sea verdad. Devuelve `unknown` y que se compruebe.
+
+### Más señales de que te has pasado
+
+- Hay que escribir `<…>` en casi todas las llamadas.
+- Hace falta un `as` dentro para que compile.
+- El mensaje de error ocupa la pantalla.
+- Nadie del equipo se atreve a tocarla.
+
+### Empieza sin huecos
+
+Escribe la función para el caso que tienes. Cuando llegue el segundo caso y veas qué cambia, pon el hueco justo ahí. Casi nunca se acierta al revés.
+
+## El código
+
+Las dos primeras hacen lo mismo. Cambia `sinRepetir` por una versión con `unknown[]` y mira qué pierde `unicos`.
+
+<Editor archivo="sobran.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={`function crear<T extends object>(): T {\n  return {};\n}`}>
+  <p>Quien llame elegirá <code>T</code>, y tú prometes dárselo. <code>{'{}'}</code> no puede cumplir con todos. Si te dan ganas de poner un <code>as T</code>, el hueco sobra.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Nada. Sale una vez, así que no relaciona nada:
+
+```ts
+function imprimir(x: unknown): void {
+  console.log(x);
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- Un hueco sirve para relacionar tipos.
+- Si aparece una vez, sobra.
+- Si solo está en la salida, es un `as` disfrazado.
+- Empieza sin genéricos y añádelos cuando duela.
+
+<Esquema slot="dibujo" mal dos={[['Sobra', '`<T>(x: T): void`'], ['Hace falta', '`<T>(x: T[]): T`']]} />
+
+</Resumen>

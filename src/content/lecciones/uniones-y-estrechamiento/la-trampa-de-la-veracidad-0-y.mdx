@@ -1,0 +1,162 @@
+---
+minutos: 8
+cabecera: 'La trampa de la veracidad: `0` y `''''`'
+pregunta: 'Quedan 0 unidades. La web dice «Sin datos». ¿Qué línea tiene la culpa?'
+resumen: Por qué if (x) descarta también 0 y el texto vacío, qué ve el compilador y cómo preguntar lo que de verdad quieres saber.
+ejercicios:
+  - id: falsos
+    tipo: opciones
+    enunciado: '¿Cuál de estos valores **sí** entra en `if (x)`?'
+    opciones: ['`0`', '`''''`', '`''0''`', '`NaN`']
+    correcta: 2
+    bien: 'Es un texto con algo dentro. Da igual qué.'
+    mal: 'Ese cuenta como falso.'
+  - id: detective
+    tipo: detective
+    enunciado: 'Pusieron el volumen a 0 y suena a 50. ¿Qué línea lo cambió?'
+    codigo: |-
+      const guardado: number | undefined = Number('0');
+      const maximo = 100;
+      const volumen = guardado || 50;
+      console.log(Math.min(volumen, maximo));
+    linea: 3
+    salida: '50'
+    bien: '`||` descarta el `0`. Con `??` se habría quedado.'
+    mal: '¿Quién mete un 50?'
+  - id: compila
+    tipo: compila
+    enunciado: 'Compila, pero falla con `0`. Haz que «No hay dato» salga solo cuando no haya dato.'
+    inicio: |-
+      function mostrar(grados: number | null) {
+        if (!grados) return 'No hay dato';
+        return grados + ' °C';
+      }
+    solucion: |-
+      function mostrar(grados: number | null) {
+        if (grados === null) return 'No hay dato';
+        return grados + ' °C';
+      }
+    prueba: 'console.log(mostrar(0), mostrar(-3), mostrar(null));'
+    salida: '0 °C -3 °C No hay dato'
+    pistas:
+      - '`!0` es `true`.'
+      - 'Pregunta justo por lo que quieres descartar: `null`.'
+    bien: 'El compilador no podía verlo: los tipos eran correctos.'
+    mal: '`0` es una temperatura.'
+---
+
+export const STOCK = `function stock(unidades: number | undefined) {
+  if (unidades) return 'Quedan ' + unidades;
+  return 'Sin datos';
+}
+
+console.log(stock(5));
+console.log(stock(undefined));
+console.log(stock(0));`;
+export const STOCK2 = `function stock(unidades: number | undefined) {
+  if (unidades !== undefined) return 'Quedan ' + unidades;
+  return 'Sin datos';
+}
+
+console.log(stock(5));
+console.log(stock(undefined));
+console.log(stock(0));`;
+export const EDITOR = `interface Ajustes { volumen?: number; apodo?: string }
+
+function leer(ajustes: Ajustes) {
+  const volumen = ajustes.volumen ?? 50;
+  const apodo = ajustes.apodo || 'Sin apodo';
+  return volumen + ' / ' + apodo;
+}
+
+console.log(leer({}));
+console.log(leer({ volumen: 0, apodo: '' }));`;
+
+## Míralo
+
+Compila sin una queja. Mira la tercera línea del resultado:
+
+<Prueba titulo="¿Quedan cero o no se sabe?" corre opciones={[
+  { v: 'if (unidades)', codigo: STOCK, dice: '`0` cuenta como falso, así que cae donde no toca.' },
+  { v: '!== undefined', codigo: STOCK2, dice: 'Pregunta justo lo que quieres saber.' },
+]} />
+
+## Pruébalo
+
+Lo que el compilador sabe en cada rama:
+
+<Recorre titulo="El `0` que se queda" codigo={`function ver(dato: number | string | null) {\n  if (dato) {\n    return dato;\n  }\n  return dato;\n}`} pasos={[
+  { l: 1, ve: ['dato', 1], dice: 'Entran tres cosas posibles.' },
+  { l: 3, ve: ['dato', 3], dice: 'Dentro del `if`, `null` ha desaparecido. Bien.' },
+  { l: 5, ve: ['dato', 4], dice: 'Fuera no queda solo `null`. También `0` y `""`. **TypeScript lo sabe** y te lo enseña.' },
+]} />
+
+## La idea
+
+`if (x)` no pregunta «¿hay algo?». Pregunta «¿es verdadero?». En JavaScript hay ocho valores que cuentan como falsos:
+
+`false`, `0`, `-0`, `0n`, `''`, `NaN`, `null` y `undefined`.
+
+Todo lo demás es verdadero, también `'0'`, `[]` y `{}`.
+
+### El compilador no avisa
+
+Los tipos encajan: en las dos ramas haces algo válido. El fallo está en el significado, y eso solo lo sabes tú. Lo que sí hace es enseñarte la pista: si tocas la variable en la otra rama, verás el `0` o el `""`.
+
+### Pregunta lo que quieres saber
+
+| Quieres saber si… | Escribe |
+|---|---|
+| Hay un dato, sea cual sea | `x !== undefined` o `x != null` |
+| Un texto no está vacío | `texto !== ''` |
+| Una lista tiene algo | `lista.length > 0` |
+| Un objeto existe | `if (objeto)`: aquí no hay trampa |
+
+Con objetos, `if (x)` es perfecto: un objeto nunca es falso. La trampa es de números, textos y `boolean`.
+
+### `??` y `||`
+
+Es la misma diferencia. `??` pone el repuesto si no hay nada; `||`, si hay algo falso. A veces quieres `||`: un apodo vacío no sirve como apodo.
+
+## El código
+
+`volumen` usa `??` y respeta el 0. `apodo` usa `||` y cambia el vacío. Intercámbialos.
+
+<Editor archivo="ajustes.ts" codigo={EDITOR} />
+
+## Predice
+
+<Predice pregunta="La lista está vacía. ¿Qué escribe?" opciones={['`hay`', '`no hay`']} correcta={0} codigo={`const lista: number[] = [];\nconsole.log(lista ? 'hay' : 'no hay');`}>
+  <p>Una lista vacía es un objeto, y los objetos siempre son verdaderos. Mira <code>lista.length</code>.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2774]} codigo={`function activa() { return Math.random() > 0.5; }\n\nif (activa) {\n  console.log('Encendida');\n}`}>
+  <p>«Esta condición siempre es verdadera. ¿Querías llamarla?». Una función existe siempre. Faltan los paréntesis: <code>activa()</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+La culpa era de `if (unidades)`. «Cero» es un dato; «no sé» no lo es:
+
+```ts
+function stock(unidades: number | undefined) {
+  if (unidades === undefined) return 'Sin datos';
+  if (unidades === 0) return 'Agotado';
+  return 'Quedan ' + unidades;
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- `if (x)` descarta también `0`, `''` y `NaN`.
+- El compilador no avisa: los tipos encajan.
+- Con números y textos, pregunta algo concreto.
+- `??` respeta el cero; `||`, no.
+
+<Esquema slot="dibujo" dos={[['Falso', '`0`', "`''`", '`null`'], ['Verdadero', "`'0'`", '`[]`', '`{}`']]} />
+
+</Resumen>

@@ -1,0 +1,152 @@
+---
+minutos: 9
+cabecera: 'Relacionar parámetros con `keyof`'
+pregunta: '`leer(usuario, ''edda'')`. ¿Puede el compilador saber que esa propiedad no existe?'
+resumen: Cómo unir dos parámetros de tipo con keyof para que la clave exista en el objeto y el resultado tenga el tipo de esa propiedad.
+ejercicios:
+  - id: compilador
+    tipo: compilador
+    enunciado: 'El resultado depende de la clave.'
+    codigo: |-
+      function leer<T, K extends keyof T>(objeto: T, clave: K) { return objeto[clave]; }
+
+      const libro = { titulo: 'Rayuela', paginas: 600, leido: true };
+      const a = leer(libro, 'paginas');
+      const b = leer(libro, 'titulo');
+    preguntas:
+      - { nombre: a, vez: 1, opciones: ['number', 'string | number | boolean', 'any'] }
+      - { nombre: b, vez: 1, opciones: ['string', 'string | number | boolean', "'titulo'"] }
+    bien: 'No da «alguna propiedad»: da **esa**.'
+    mal: 'Mira qué clave se manda y qué hay en ella.'
+  - id: sin
+    tipo: opciones
+    enunciado: 'Si en vez de `K extends keyof T` escribes `clave: keyof T`, ¿qué se pierde?'
+    opciones: ['Que la clave exista', 'Saber **cuál** es la propiedad: sale la unión de todas', 'Nada']
+    correcta: 1
+    bien: 'Con el hueco `K` se recuerda la clave exacta.'
+    mal: '`keyof T` ya obliga a que exista. ¿Y el resultado?'
+  - id: compila
+    tipo: compila
+    enunciado: '`ordenarPor` recibe una lista y el nombre de una propiedad. Escribe sus tipos para que la propiedad tenga que existir.'
+    inicio: |-
+      function ordenarPor(lista, clave) {
+        return [...lista].sort((a, b) => (a[clave] > b[clave] ? 1 : -1));
+      }
+
+      const libros = [{ titulo: 'Rayuela', paginas: 600 }, { titulo: 'Aura', paginas: 80 }];
+
+      // @ts-expect-error: no hay «autor»
+      ordenarPor(libros, 'autor');
+    solucion: |-
+      function ordenarPor<T>(lista: T[], clave: keyof T) {
+        return [...lista].sort((a, b) => (a[clave] > b[clave] ? 1 : -1));
+      }
+
+      const libros = [{ titulo: 'Rayuela', paginas: 600 }, { titulo: 'Aura', paginas: 80 }];
+
+      // @ts-expect-error: no hay «autor»
+      ordenarPor(libros, 'autor');
+    prueba: "console.log(ordenarPor(libros, 'paginas')[0].titulo, ordenarPor(libros, 'titulo').length);"
+    salida: 'Aura 2'
+    pistas:
+      - 'Un hueco para los elementos: `lista: T[]`.'
+      - 'La clave es una de las de `T`: `keyof T`.'
+    bien: 'Aquí no hacía falta un segundo hueco: el resultado no depende de la clave.'
+    mal: '¿Cómo se dice «una de las propiedades de `T`»?'
+---
+
+export const EDITOR = `function leer<T, K extends keyof T>(objeto: T, clave: K): T[K] {
+  return objeto[clave];
+}
+
+function cambiar<T, K extends keyof T>(objeto: T, clave: K, valor: T[K]): T {
+  return { ...objeto, [clave]: valor };
+}
+
+const usuario = { nombre: 'Ana', edad: 30 };
+
+const edad = leer(usuario, 'edad');
+const mayor = cambiar(usuario, 'edad', edad + 1);
+
+console.log(edad, mayor);`;
+
+## Míralo
+
+<Prueba titulo="Leer una propiedad por su nombre" mira="edad" opciones={[
+  { v: 'Con string', codigo: "function leer(objeto: any, clave: string) { return objeto[clave]; }\n\nconst usuario = { nombre: 'Ana', edad: 30 };\nconst edad = leer(usuario, 'edda');", dice: 'Compila con la errata, y no sabe qué sale.' },
+  { v: 'Con keyof', codigo: "function leer<T, K extends keyof T>(objeto: T, clave: K) { return objeto[clave]; }\n\nconst usuario = { nombre: 'Ana', edad: 30 };\nconst edad = leer(usuario, 'edad');", dice: 'Sabe qué claves hay y qué tipo tiene cada una.' },
+  { v: 'Con la errata', codigo: "function leer<T, K extends keyof T>(objeto: T, clave: K) { return objeto[clave]; }\n\nconst usuario = { nombre: 'Ana', edad: 30 };\nconst edad = leer(usuario, 'edda');", espera: [2345], dice: '«`"edda"` no cabe en `"edad" | "nombre"`». Te enseña las que hay.' },
+]} />
+
+## Pruébalo
+
+<Tubo titulo="Dos huecos atados" antes={"const usuario = { nombre: 'Ana', edad: 30 };"} codigo={'function leer<T, K extends keyof T>(objeto: T, clave: K): T[K] { return objeto[clave]; }'} rotulo="usuario[T]" llamadas={[
+  { v: "leer(usuario, 'nombre')", entra: "'nombre'", hueco: "'nombre'", dice: '`K` es `\'nombre\'`, y lo que sale es el tipo de esa propiedad.' },
+  { v: "leer(usuario, 'edad')", entra: "'edad'", hueco: "'edad'", dice: 'Otra clave, otro tipo.' },
+  { v: "leer(usuario, 'altura')", entra: "'altura'", espera: [2345], dice: 'No es una de sus claves.' },
+]} />
+
+## La idea
+
+Tres piezas que encajan:
+
+1. **`keyof T`**: los nombres de las propiedades de `T`. Para el usuario, `'nombre' | 'edad'`.
+2. **`K extends keyof T`**: un segundo hueco que solo admite uno de esos nombres.
+3. **`T[K]`**: el tipo de lo que hay en esa propiedad.
+
+```ts
+function leer<T, K extends keyof T>(objeto: T, clave: K): T[K] {
+  return objeto[clave];
+}
+```
+
+Se lee: «dame un objeto y **una de sus claves**, y te devuelvo lo que hay **en esa clave**».
+
+### ¿Por qué un segundo hueco?
+
+Con `clave: keyof T` la clave tendría que existir igual. Pero al salir solo se sabría «alguna de sus propiedades»: `string | number`. El hueco `K` recuerda **cuál** pediste.
+
+Si el resultado no depende de la clave, como al ordenar, `keyof T` a secas es suficiente.
+
+### También para escribir
+
+En `cambiar`, el valor es `T[K]`: a la edad solo se le puede dar un número. Los tres parámetros están atados.
+
+Este patrón está en todas partes: formularios, tablas, ordenaciones, ajustes.
+
+## El código
+
+Prueba `cambiar(usuario, 'edad', 'treinta')`. Después, `cambiar(usuario, 'nombre', 'Eva')`.
+
+<Editor archivo="leer.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2536]} codigo={`type Leer<T> = (objeto: T, clave: string) => T[string];`}>
+  <p>«<code>string</code> no sirve para entrar en <code>T</code>». No todas las cadenas son claves de <code>T</code>. Hay que decir que es una de las suyas: <code>K extends keyof T</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Sí puede: el objeto le dice qué claves hay, y la clave que mandas tiene que ser una de ellas.
+
+```ts
+function leer<T, K extends keyof T>(objeto: T, clave: K): T[K] {
+  return objeto[clave];
+}
+
+const edad = leer({ nombre: 'Ana', edad: 30 }, 'edad'); // number
+```
+
+<Resumen>
+
+## En resumen
+
+- `keyof T` son las claves de `T`.
+- `K extends keyof T` recuerda cuál elegiste.
+- `T[K]` es lo que hay en esa clave.
+- Si no necesitas saber cuál, basta con `keyof T`.
+
+<Esquema slot="dibujo" camino={['`T`', '`K extends keyof T`', '`T[K]`']} />
+
+</Resumen>

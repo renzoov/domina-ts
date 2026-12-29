@@ -1,0 +1,160 @@
+---
+minutos: 8
+cabecera: '`unknown`: cualquier cosa, con cuidado'
+pregunta: 'Llega un dato y no sabes qué es. ¿Cómo se dice eso sin rendirse?'
+resumen: Qué es unknown, en qué se diferencia de any y cómo pasar de no saber nada a un tipo concreto.
+ejercicios:
+  - id: diferencia
+    tipo: opciones
+    enunciado: '`x` es `unknown`. ¿Qué se puede hacer sin comprobar?'
+    opciones: ['`x.length`', '`x + 1`', '`console.log(x)`']
+    correcta: 2
+    bien: 'Pasarlo a quien acepta cualquier cosa, sí. Mirar dentro, no.'
+    mal: 'Eso supone que sabes qué es.'
+  - id: compilador
+    tipo: compilador
+    enunciado: '¿Qué se va sabiendo?'
+    codigo: |-
+      function ver(x: unknown) {
+        if (typeof x === 'string') return x;
+        if (Array.isArray(x)) return x;
+        if (x instanceof Date) return x;
+        return x;
+      }
+    preguntas:
+      - { nombre: x, vez: 3, opciones: ['string', 'unknown', 'any'] }
+      - { nombre: x, vez: 5, opciones: ['unknown[]', 'any[]', 'string[]'] }
+      - { nombre: x, vez: 8, opciones: ['unknown', 'never', 'object'] }
+    bien: 'Ojo con el segundo: `Array.isArray` mete un `any[]`. Y al final `unknown` sigue siendo todo lo demás.'
+    mal: 'De `unknown` no se puede quitar nada: es demasiado grande.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Haz que `sumar` sume solo los números de una lista donde puede venir cualquier cosa.'
+    inicio: |-
+      function sumar(cosas: unknown[]) {
+        let total = 0;
+        for (const cosa of cosas) {
+          total += cosa;
+        }
+        return total;
+      }
+    solucion: |-
+      function sumar(cosas: unknown[]) {
+        let total = 0;
+        for (const cosa of cosas) {
+          if (typeof cosa === 'number') total += cosa;
+        }
+        return total;
+      }
+    prueba: "console.log(sumar([1, '2', null, 3, {}]));"
+    salida: '4'
+    veto: '\bany\b|\bas\b'
+    pistas:
+      - 'Antes de sumar, pregunta.'
+      - '`typeof cosa === ''number''`'
+    bien: 'Con `any` habría salido un texto rarísimo.'
+    mal: 'El `''2''` es un texto: no se suma.'
+---
+
+export const A1 = `const dato: any = JSON.parse('42');
+console.log(dato.toUpperCase());`;
+export const A2 = `const dato: unknown = JSON.parse('42');
+console.log(dato.toUpperCase());`;
+export const A3 = `const dato: unknown = JSON.parse('42');
+if (typeof dato === 'string') console.log(dato.toUpperCase());
+else console.log('No es un texto:', dato);`;
+export const EDITOR = `function describir(x: unknown): string {
+  if (x === null) return 'nada';
+  if (typeof x === 'string') return 'texto de ' + x.length;
+  if (typeof x === 'number') return 'número ' + x.toFixed(1);
+  if (typeof x === 'object' && 'nombre' in x) return 'se llama ' + String(x.nombre);
+  return 'algo de tipo ' + typeof x;
+}
+
+const cosas: unknown[] = ['sol', 3, null, { nombre: 'Ana' }, true];
+for (const cosa of cosas) console.log(describir(cosa));`;
+
+## Míralo
+
+El mismo dato, tres actitudes:
+
+<Prueba titulo="Llega un `42`" corre opciones={[
+  { v: 'any', codigo: A1, dice: '«No me preguntes». Compila y se rompe.' },
+  { v: 'unknown', codigo: A2, espera: [18046], dice: '«No sé qué es». No te deja tocarlo.' },
+  { v: 'unknown y preguntar', codigo: A3, dice: 'Preguntas, y cada rama sabe lo que tiene.' },
+]} />
+
+## Pruébalo
+
+<Mapa />
+
+`unknown` está arriba del todo: **todo cabe en él**, y él no cabe en nada más que en sí mismo y en `any`.
+
+## La idea
+
+`unknown` es la forma honrada de decir «puede ser cualquier cosa». Acepta lo mismo que `any`. La diferencia está en lo que te deja hacer después: nada, hasta que compruebes.
+
+| | `any` | `unknown` |
+|---|---|---|
+| ¿Qué se puede meter? | Todo | Todo |
+| ¿Se puede usar sin mirar? | Sí | No |
+| ¿Cabe en un `string`? | Sí | No |
+| ¿Se contagia? | Sí | No |
+
+### Dónde usarlo
+
+- **Lo que llega de fuera**: `JSON.parse`, una respuesta, un formulario.
+- **Lo que solo pasas de largo**: una función que registra cualquier valor.
+- **En lugar de `any`**, siempre que dudes.
+
+### Cómo salir
+
+Con las preguntas de la sección 5: `typeof`, `instanceof`, `in`, `Array.isArray` o una guarda propia. Cada una lo hace más pequeño.
+
+Para llegar a una propiedad hacen falta tres pasos: que sea un objeto, que no sea `null` y que la tenga.
+
+```ts
+declare const x: unknown;
+if (typeof x === 'object' && x !== null && 'nombre' in x) {
+  console.log(x.nombre); // sigue siendo unknown
+}
+```
+
+Es largo a propósito: son las cosas que de verdad pueden fallar.
+
+## El código
+
+Toca `x` en cada línea. Cambia el orden de las comprobaciones y mira cuáles dejan de compilar.
+
+<Editor archivo="describir.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={`const dato: unknown = 'hola';\nconst texto: string = dato;`}>
+  <p>Tú ves el <code>'hola'</code>, pero dijiste que <code>dato</code> era <code>unknown</code>, y el compilador te hace caso. Si sabes el tipo, no lo escondas; si no, pregunta.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+`unknown` no es rendirse: es dejar la pregunta escrita para que nadie se la salte.
+
+```ts
+const dato: unknown = JSON.parse('42');
+
+if (typeof dato === 'number') {
+  console.log(dato.toFixed(1));
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- `unknown` acepta cualquier valor.
+- No deja usarlo hasta que preguntas.
+- No se contagia.
+- Es lo que toca para datos de fuera.
+
+<Esquema slot="dibujo" camino={['`unknown`', '`typeof x`', '`number`']} />
+
+</Resumen>

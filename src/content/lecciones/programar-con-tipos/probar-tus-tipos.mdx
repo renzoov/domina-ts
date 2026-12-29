@@ -1,0 +1,162 @@
+---
+minutos: 8
+cabecera: 'Probar tus tipos'
+pregunta: 'Escribiste un tipo de diez líneas. ¿Cómo sabes que mañana seguirá funcionando?'
+resumen: Cómo escribir pruebas para tipos de TypeScript, comparar dos tipos con exactitud y comprobar que algo no compila.
+ejercicios:
+  - id: any
+    tipo: opciones
+    enunciado: 'Compruebas `Resultado extends string` y `Resultado` es `any`. ¿Pasa la prueba?'
+    opciones: ['No', 'Sí, y por eso no sirve']
+    correcta: 1
+    bien: '`any` cabe en todo. Hace falta una comparación exacta.'
+    mal: '¿Dónde cabe `any`?'
+  - id: negativa
+    tipo: opciones
+    enunciado: '¿Cómo pruebas que una llamada **no** debe compilar?'
+    opciones: ['Con un comentario que lo avise', 'Con `// @ts-expect-error` encima', 'No se puede']
+    correcta: 1
+    bien: 'Si un día compila, el comentario da error.'
+    mal: 'Lo viste en la sección 6.'
+  - id: escribe
+    tipo: compila
+    enunciado: '`Iniciales` tiene un fallo, y la segunda prueba lo ha encontrado. Arregla el tipo, no las pruebas.'
+    inicio: |-
+      type Igual<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
+      type Comprueba<T extends true> = T;
+
+      type Iniciales<T extends string> = T extends `${infer L}${string}` ? L : never;
+
+      type Pruebas = [
+        Comprueba<Igual<Iniciales<'ana' | 'luis'>, 'A' | 'L'>>,
+        Comprueba<Igual<Iniciales<''>, never>>,
+      ];
+    solucion: |-
+      type Igual<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
+      type Comprueba<T extends true> = T;
+
+      type Iniciales<T extends string> = T extends `${infer L}${string}` ? Uppercase<L> : never;
+
+      type Pruebas = [
+        Comprueba<Igual<Iniciales<'ana' | 'luis'>, 'A' | 'L'>>,
+        Comprueba<Igual<Iniciales<''>, never>>,
+      ];
+    prueba: |-
+      const una: Iniciales<'eva'> = 'E';
+      console.log(una);
+    salida: E
+    pistas:
+      - 'La prueba espera mayúsculas.'
+      - 'Hay un tipo para eso: `Uppercase<L>`.'
+    bien: 'La prueba falló, dijo dónde, y ahora queda vigilando.'
+    mal: 'Compara lo que sale con lo que se espera: `''a''` y `''A''`.'
+---
+
+export const IGUAL = `type Igual<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
+type Comprueba<T extends true> = T;
+`;
+export const EDITOR = `${IGUAL}
+// El tipo que quieres probar
+type SinNulos<T> = { [K in keyof T]: NonNullable<T[K]> };
+
+// Las pruebas
+type Pruebas = [
+  Comprueba<Igual<SinNulos<{ a: string | null }>, { a: string }>>,
+  Comprueba<Igual<SinNulos<{ a: number }>, { a: number }>>,
+  Comprueba<Igual<SinNulos<{}>, {}>>,
+];
+
+// Y lo que no debe compilar
+// @ts-expect-error: null ya no cabe
+const mal: SinNulos<{ a: string | null }> = { a: null };
+
+console.log('Si esto se ve, las pruebas pasan');`;
+
+## Míralo
+
+Un tipo con un fallo, y una prueba demasiado amable:
+
+<Prueba titulo="¿Quién lo encuentra?" opciones={[
+  { v: 'Con extends', codigo: IGUAL + "\n// ¡Se coló un any!\ntype Nombre<T> = T extends { nombre: infer N } ? any : never;\n\ntype Prueba = Comprueba<Nombre<{ nombre: string }> extends string ? true : false>;", espera: [2344], dice: 'Con `any`, un condicional da **las dos ramas** a la vez. Avisa, pero con un mensaje confuso.' },
+  { v: 'Asignando', codigo: "// ¡Se coló un any!\ntype Nombre<T> = T extends { nombre: infer N } ? any : never;\n\ndeclare const n: Nombre<{ nombre: string }>;\nconst prueba: string = n;", dice: 'Pasa. `any` cabe en todo, y el fallo sigue ahí.' },
+  { v: 'Exacta', codigo: IGUAL + "\n// ¡Se coló un any!\ntype Nombre<T> = T extends { nombre: infer N } ? any : never;\n\ntype Prueba = Comprueba<Igual<Nombre<{ nombre: string }>, string>>;", espera: [2344], dice: '«`false` no cabe en `true`»: no son **el mismo** tipo.' },
+]} />
+
+## Pruébalo
+
+<Tubo titulo="La máquina de comparar" tipos antes={IGUAL} codigo={'type Nada = never'} rotulo="Igual<A, B>" llamadas={[
+  { v: 'Igual<string, string>', entra: 'string, string', dice: 'El mismo.' },
+  { v: "Igual<string, 'hola'>", entra: "string, 'hola'", dice: 'Uno cabe en el otro, pero no son iguales.' },
+  { v: 'Igual<string, any>', entra: 'string, any', dice: 'Ni siquiera `any` lo engaña.' },
+  { v: 'Igual<{ a?: 1 }, { a: 1 | undefined }>', entra: '{ a?: 1 }, { a: 1 | undefined }', dice: 'Nota hasta la diferencia entre faltar y estar vacío.' },
+]} />
+
+## La idea
+
+Un tipo que calcula es **código**. Tiene casos raros y se rompe cuando alguien lo cambia. Se prueba igual que una función: das una entrada y dices qué debe salir. La diferencia es que quien pasa las pruebas es el compilador.
+
+### Dos piezas
+
+```ts
+type Igual<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
+type Comprueba<T extends true> = T;
+```
+
+`Igual` parece un conjuro. No hace falta entenderlo: compara dos tipos por dentro, sin que `any` lo engañe. Casi todo el mundo lo copia de otro sitio, y los ejercicios de esta web lo usan para corregirte.
+
+`Comprueba` solo acepta `true`. Si recibe `false`, no compila, y ahí tienes tu prueba roja.
+
+### Qué probar
+
+- El caso normal.
+- Los raros: `never`, `any`, una unión, un objeto vacío, una propiedad opcional.
+- Lo que **no** debe compilar, con `@ts-expect-error`.
+
+### Dónde ponerlas
+
+En un archivo aparte, `utiles.test-d.ts`, que revise `tsc --noEmit`. Si ya usas Vitest, trae `expectTypeOf`, que se lee mejor. La ruta 2 lo cuenta.
+
+### ¿Hace falta?
+
+Para una `interface`, no. Para un tipo con condicionales que usa todo el equipo, sí. Si dudas de cómo se comporta, ya necesitas una prueba.
+
+## El código
+
+Cambia `NonNullable<T[K]>` por `T[K]`. Fallan una prueba **y** el `@ts-expect-error`.
+
+<Editor archivo="utiles.test-d.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2344]} codigo={IGUAL + "\ntype Quita<T, U> = T extends U ? never : T;\n\ntype Prueba = Comprueba<Igual<Quita<'a' | 'b', 'a'>, 'a'>>;"}>
+  <p>Aquí el tipo está bien y la prueba está mal: al quitar <code>'a'</code> queda <code>'b'</code>. Las pruebas también se equivocan. Lee siempre las dos partes.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Se lo preguntas al compilador, y lo dejas escrito:
+
+```ts
+type Igual<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
+type Comprueba<T extends true> = T;
+
+type Cabeza<T> = T extends [infer P, ...unknown[]] ? P : never;
+type P1 = Comprueba<Igual<Cabeza<[1, 2]>, 1>>;
+type P2 = Comprueba<Igual<Cabeza<[]>, never>>;
+```
+
+<Resumen>
+
+## En resumen
+
+- Un tipo que calcula se prueba, como el código.
+- «Cabe en» no basta: `any` lo engaña.
+- `Igual` compara con exactitud.
+- `@ts-expect-error` prueba lo que no debe compilar.
+
+<Esquema slot="dibujo" camino={['Tu tipo', '`Igual<…>`', '`true`', '`Comprueba`']} />
+
+</Resumen>

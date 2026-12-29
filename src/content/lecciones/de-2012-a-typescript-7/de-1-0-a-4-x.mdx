@@ -1,0 +1,96 @@
+---
+minutos: 9
+cabecera: 'De 1.0 a 4.x: lo que cambió todo'
+pregunta: 'El TypeScript de 2014 no te avisaba de un `null`. ¿Cuándo aprendió lo que hoy das por hecho?'
+resumen: Las versiones de TypeScript que más cambiaron el lenguaje, de la 1.0 a la 4.9. Null estricto, tipos condicionales, unknown, plantillas y satisfies.
+ejercicios:
+  - id: dos
+    tipo: opciones
+    enunciado: '¿Qué trajo la 2.0 que cambió la forma de programar?'
+    opciones: ['Las clases', '`strictNullChecks`: `null` dejó de caber en todos los tipos', 'La flecha `=>`']
+    correcta: 1
+    bien: 'Hasta entonces, un `string` podía ser `null` y nadie avisaba.'
+    mal: 'Tiene que ver con el fallo más común de JavaScript.'
+  - id: mirar
+    tipo: opciones
+    enunciado: '¿Qué línea **no** se podía escribir antes de la 4.9?'
+    codigo: |-
+      const puerto = { web: 80 } satisfies Record<string, number>;
+      const dato: unknown = 'hola';
+      type Clave = keyof { a: 1; b: 2 };
+    opciones: ['La primera', 'La segunda', 'La tercera']
+    correcta: 0
+    bien: '`satisfies` es de noviembre de 2022.'
+    mal: '`unknown` es de la 3.0 y `keyof`, de la 2.1.'
+  - id: orden
+    tipo: ordena
+    enunciado: 'Ordena las novedades, de la más antigua a la más nueva.'
+    pasos: ['`strictNullChecks` (2.0)', 'Tipos condicionales (2.8)', '`unknown` (3.0)', 'Plantillas de literales (4.1)', '`satisfies` (4.9)']
+    bien: 'Primero la seguridad, después los tipos que calculan.'
+    mal: 'El control de `null` llegó antes que todo lo demás.'
+---
+
+## La pregunta
+
+Este código compilaba sin una queja en TypeScript 1.8. Hoy no:
+
+<Codigo espera={[2322]} codigo={`let nombre: string = 'Ana';\nnombre = null;`}>
+  <p>«<code>null</code> no se puede asignar a <code>string</code>». Durante sus cuatro primeros años, TypeScript no decía nada.</p>
+</Codigo>
+
+## Ocho años en siete paradas
+
+<Linea titulo="Las versiones que cambiaron todo" hitos={[
+  { f: '1.0', t: 'Abril de 2014', d: 'Interfaces, clases, genéricos y `enum`. Todavía no hay forma de decir «uno u otro»: las uniones llegan en la 1.4.' },
+  { f: '2.0', t: 'Septiembre de 2016', d: '`strictNullChecks`, `never` y las uniones discriminadas. El compilador empieza a seguir tu código de arriba abajo.' },
+  { f: '2.8', t: 'Marzo de 2018', d: 'Los tipos condicionales, `T extends U ? A : B`. Los tipos ya pueden decidir.' },
+  { f: '3.0', t: 'Julio de 2018', d: '`unknown`, el hermano prudente de `any`, y las referencias entre proyectos.' },
+  { f: '3.7', t: 'Noviembre de 2019', d: 'Trae `?.` y `??`, que el equipo ayudó a llevar a JavaScript, y las funciones de aserción.' },
+  { f: '4.1', t: 'Noviembre de 2020', d: 'Las plantillas de literales: tipos que se arman con trozos de texto.' },
+  { f: '4.9', t: 'Noviembre de 2022', d: '`satisfies`: comprobar un valor sin perder el detalle de su tipo.' },
+]} />
+
+## Cómo pasó
+
+### 2.0: el error de los mil millones
+
+Tony Hoare, que inventó la referencia nula en 1965, la llamó su «error de los mil millones de dólares». La 2.0 separó `null` y `undefined` de los demás tipos. Desde entonces, si algo puede faltar, el tipo lo dice.
+
+Se activaba aparte, para no romper lo que ya había. La costumbre de avisar primero y obligar después viene de ahí: `strict` no fue el valor normal hasta la 6.0, diez años más tarde.
+
+### 2.8: tipos que calculan
+
+Con los tipos mapeados de la 2.1 y los condicionales de la 2.8, los tipos se volvieron un pequeño lenguaje aparte. Las librerías empezaron a deducir solas lo que antes escribías a mano.
+
+### 3.7: JavaScript también avanza
+
+`?.` y `??` no son de TypeScript: son de JavaScript. Personas del equipo trabajaron en esas propuestas en TC39, el grupo que decide cómo crece el lenguaje. Es la regla de la casa: lo que se ejecuta se propone en JavaScript; TypeScript se ocupa de los tipos.
+
+```ts
+const usuario: { direccion?: { ciudad: string } } = {};
+const ciudad = usuario.direccion?.ciudad ?? 'Sin ciudad'; // string
+```
+
+### 4.x: precisión
+
+Tuplas variádicas, plantillas, `satisfies`. Son herramientas para describir con exactitud lo que las librerías ya hacían. Las verás una por una en las secciones 6 y 12.
+
+## Fuentes
+
+- [Announcing TypeScript 2.0](https://devblogs.microsoft.com/typescript/announcing-typescript-2-0/), 2016.
+- [TypeScript 2.8](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-2-8.html), notas de la versión, 2018.
+- [Announcing TypeScript 3.0](https://devblogs.microsoft.com/typescript/announcing-typescript-3-0/), 2018, y [3.7](https://devblogs.microsoft.com/typescript/announcing-typescript-3-7/), 2019.
+- [Announcing TypeScript 4.1](https://devblogs.microsoft.com/typescript/announcing-typescript-4-1/), 2020, y [4.9](https://devblogs.microsoft.com/typescript/announcing-typescript-4-9/), 2022.
+
+<Resumen>
+
+## En resumen
+
+- La 2.0 separó `null` de los demás tipos.
+- La 2.8 trajo tipos que deciden.
+- La 3.0 trajo `unknown`; la 4.9, `satisfies`.
+- Lo que se ejecuta se propone en JavaScript, no solo en TypeScript.
+
+<Esquema slot="dibujo" pares={[['2.0', '`null` aparte'], ['2.8', 'Condicionales'], ['3.0', '`unknown`'], ['4.1', 'Plantillas'], ['4.9', '`satisfies`']]} />
+
+</Resumen>

@@ -1,0 +1,27 @@
+---
+// Un código contado línea a línea. El cohete señala la línea y el tipo de cada paso lo da el compilador.
+import { enLinea, pinta, porLineas } from '../../util/pinta';
+import { revisa, tipoDe } from '../../util/revisa';
+import type { Opciones } from '../../motor/nucleo';
+interface Props { titulo: string; codigo: string; espera?: number[]; opciones?: Opciones; pasos: { l: number; /** Variable y qué aparición de su nombre se mira */ ve?: [string, number?]; dice: string }[] }
+const { titulo, codigo, espera, opciones, pasos } = Astro.props;
+const r = await revisa(codigo, { espera, opciones, donde: titulo }), total = codigo.split('\n').length;
+const vs = pasos.map((p) => { if (p.l > total) throw new Error(`Recorre «${titulo}»: no hay línea ${p.l}`); return { l: p.l, q: p.ve ? `<span>${p.ve[0]}:</span> <b>${enLinea(tipoDe(r, ...p.ve).tipo)}</b>` : '', dice: enLinea(p.dice) }; });
+const conTipo = vs.some((v) => v.q);
+---
+<div class="panel" data-recorre={JSON.stringify(vs)}>
+  <div class="cab"><b set:html={enLinea(titulo)} /><span data-cual></span></div>
+  <div class="rec"><svg viewBox="0 0 44 24" aria-hidden="true"><path d="M9 12 0 7v10z" fill="#ffb03b" /><path d="M16 6 8 0v7zM16 18l-8 6v-7z" fill="#ff8440" /><path d="M9 6h20c7 0 12 3 15 6-3 3-8 6-15 6H9z" fill="#fff" /><circle cx="30" cy="12" r="3" fill="#2f7fc4" /></svg><pre class="cod lineas" tabindex="0"><code set:html={porLineas(pinta(codigo, { errores: r.errores }))} /></pre></div>
+  <div aria-live="polite">{conTipo && <p class="queda" data-q></p>}<p class="di" data-dice></p></div>
+  <div class="bts"><button type="button" class="bt d" data-m>Anterior</button><button type="button" class="bt" data-m>Siguiente</button><button type="button" class="bt d" data-m>Reproducir</button></div>
+</div>
+<script>
+  import { pasos, todos, uno } from '../../guiones/comun';
+  todos('[data-recorre]').forEach((c) => {
+    const vs = JSON.parse(c.dataset.recorre!) as { l: number; q: string; dice: string }[], ls = todos('.l', c), co = c.querySelector<SVGElement>('.rec svg')!, q = c.querySelector('[data-q]');
+    pasos(c, vs.length, (n) => { const v = vs[n], l = ls[v.l - 1]; ls.forEach((x) => x.classList.toggle('on', x === l)); co.style.transform = `translateY(${l.offsetTop + (l.offsetHeight - 17) / 2}px)`; if (q) q.innerHTML = v.q || '&nbsp;'; uno('[data-dice]', c).innerHTML = v.dice; }, { cada: 4500 });
+  });
+</script>
+<style is:global>
+  .rec{position:relative}.rec .lineas{position:static}.rec .lineas .l{padding-left:46px}.rec svg{position:absolute;left:8px;top:0;width:32px;height:17px;z-index:1;transition:transform .5s cubic-bezier(.5,0,.2,1)}
+</style>

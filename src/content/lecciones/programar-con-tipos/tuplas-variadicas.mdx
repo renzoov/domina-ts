@@ -1,0 +1,167 @@
+---
+minutos: 8
+cabecera: 'Tuplas variádicas'
+pregunta: 'Unes dos tuplas y TypeScript te da una lista de «lo que sea». ¿Cómo se conserva cada sitio?'
+resumen: Cómo usar los tres puntos dentro de una tupla para unir, partir y escribir funciones que conservan la posición de cada elemento.
+ejercicios:
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Une y recorta.'
+    codigo: |-
+      type Unir<A extends unknown[], B extends unknown[]> = [...A, ...B];
+      type SinPrimero<T extends unknown[]> = T extends [unknown, ...infer R] ? R : [];
+
+      declare const a: Unir<[1, 2], ['a']>;
+      declare const b: SinPrimero<[string, number, Date]>;
+      const x = a, y = b;
+    preguntas:
+      - { nombre: x, vez: 1, opciones: ["[1, 2, 'a']", "(1 | 2 | 'a')[]", "[[1, 2], ['a']]"] }
+      - { nombre: y, vez: 1, opciones: ['[number, Date]', '(number | Date)[]', '[string]'] }
+    bien: 'Cada uno sigue en su sitio.'
+    mal: '`...` reparte la tupla dentro de otra, igual que con los valores.'
+  - id: anteponer
+    tipo: tipos
+    enunciado: 'Escribe `ConId<T>`: la misma tupla con un `number` delante.'
+    inicio: 'type ConId<T extends unknown[]> = T;'
+    solucion: 'type ConId<T extends unknown[]> = [number, ...T];'
+    pruebas:
+      - { si: 'ConId<[string]>', da: '[number, string]' }
+      - { si: 'ConId<[]>', da: '[number]' }
+      - { si: 'ConId<string[]>', da: '[number, ...string[]]' }
+    pistas:
+      - 'Una tupla nueva entre corchetes.'
+      - 'Reparte la otra con tres puntos.'
+    bien: 'También con una lista de largo desconocido.'
+    mal: 'Se escribe igual que con valores: `[1, ...lista]`.'
+  - id: compila
+    tipo: compila
+    enunciado: '`conRegistro` recibe una función y devuelve otra que pide **lo mismo**, y antes apunta los datos. Escribe sus tipos.'
+    inicio: |-
+      const apuntes: string[] = [];
+
+      function conRegistro(fn) {
+        return (...datos) => {
+          apuntes.push(datos.join('+'));
+          return fn(...datos);
+        };
+      }
+    solucion: |-
+      const apuntes: string[] = [];
+
+      function conRegistro<A extends unknown[], R>(fn: (...datos: A) => R) {
+        return (...datos: A): R => {
+          apuntes.push(datos.join('+'));
+          return fn(...datos);
+        };
+      }
+    prueba: |-
+      const sumar = conRegistro((a: number, b: number) => a + b);
+      const total: number = sumar(2, 3);
+      // @ts-expect-error: falta un número
+      const falla = () => sumar(2);
+      console.log(total, apuntes[0]);
+    salida: '5 2+3'
+    pistas:
+      - 'Un hueco para **todos** los parámetros a la vez: `A extends unknown[]`.'
+      - 'Y otro para el resultado: `R`.'
+      - '`fn: (...datos: A) => R`'
+    bien: 'Es la base de casi cualquier función que envuelve a otra.'
+    mal: '`A` es una tupla con todos los parámetros.'
+---
+
+export const EDITOR = `function unir<A extends unknown[], B extends unknown[]>(a: [...A], b: [...B]): [...A, ...B] {
+  return [...a, ...b];
+}
+
+function medir<A extends unknown[], R>(nombre: string, fn: (...datos: A) => R) {
+  return (...datos: A): R => {
+    console.log(nombre + ' con ' + datos.length + ' datos');
+    return fn(...datos);
+  };
+}
+
+const fila = unir(['Ana', 30], [true]);
+const activa = fila[2];
+
+const area = medir('area', (ancho: number, alto: number) => ancho * alto);
+console.log(fila, activa, area(3, 4));`;
+
+## Míralo
+
+<Prueba titulo="Unir dos tuplas" mira="tercero" opciones={[
+  { v: 'Con listas', codigo: "function unir<T, U>(a: T[], b: U[]): (T | U)[] { return [...a, ...b]; }\n\nconst [, , tercero] = unir(['Ana', 30], [true]);", dice: 'Se mezcló todo. Cualquier posición puede ser cualquier cosa.' },
+  { v: 'Con tuplas', codigo: "function unir<A extends unknown[], B extends unknown[]>(a: [...A], b: [...B]): [...A, ...B] { return [...a, ...b]; }\n\nconst [, , tercero] = unir(['Ana', 30], [true]);", dice: 'Cada elemento conserva su sitio. El tercero es el `boolean`.' },
+]} />
+
+## Pruébalo
+
+<Tubo titulo="Tres puntos dentro de una tupla" tipos antes={"type Punto = [x: number, y: number];"} codigo={'type Nada = never'} rotulo="[…, ...T]" llamadas={[
+  { v: '[...Punto, string]', entra: '[number, number]', hueco: 'Punto', dice: 'Uno más al final.' },
+  { v: '[string, ...Punto]', entra: '[number, number]', hueco: 'Punto', dice: 'O delante.' },
+  { v: '[...Punto, ...Punto]', entra: 'Punto, Punto', hueco: 'Punto', dice: 'O dos veces.' },
+  { v: '[string, ...number[]]', entra: 'number[]', hueco: 'number[]', dice: 'Con una lista normal, el largo queda abierto.' },
+]} />
+
+## La idea
+
+Los tres puntos hacen en los tipos lo mismo que en los valores: **reparten**.
+
+| Valores | Tipos |
+|---|---|
+| `[...a, ...b]` | `[...A, ...B]` |
+| `const [uno, ...resto] = a` | `A extends [infer U, ...infer R]` |
+
+### El gran uso: envolver funciones
+
+Los parámetros de una función son una tupla. Con **un solo hueco** los recoges todos, con su orden y sus nombres:
+
+```ts
+function envolver<A extends unknown[], R>(fn: (...datos: A) => R) {
+  return (...datos: A): R => fn(...datos);
+}
+```
+
+La función que sale pide exactamente lo mismo que la que entró. Registrar, repetir, esperar, guardar en caché: todas se escriben así.
+
+### El detalle de `[...A]`
+
+En el parámetro se escribe `a: [...A]`, y no `a: A`. Es una pista para el compilador: «entiéndelo como una tupla, no como una lista».
+
+### Añadir un parámetro
+
+`(id: number, ...datos: A) => R` pide un `id` y, después, lo que pidiera la original.
+
+## El código
+
+Toca `fila`, `activa` y `area`. El editor recuerda hasta los nombres `ancho` y `alto`.
+
+<Editor archivo="envolver.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[1265]} codigo={`type Mezcla = [...string[], ...number[]];`}>
+  <p>«No puede haber dos restos de largo abierto». No se sabría dónde acaban los textos y empiezan los números. Uno, sí, y en cualquier sitio.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+```ts
+function unir<A extends unknown[], B extends unknown[]>(a: [...A], b: [...B]): [...A, ...B] {
+  return [...a, ...b];
+}
+
+const [nombre, edad, activa] = unir(['Ana', 30], [true]);
+```
+
+<Resumen>
+
+## En resumen
+
+- `...` reparte una tupla dentro de otra.
+- `A extends unknown[]` recoge todos los parámetros.
+- Así se envuelve una función sin perder nada.
+- Solo cabe un resto de largo abierto.
+
+<Esquema slot="dibujo" camino={['`[string, number]`', '`[...A, ...B]`', '`[string, number, boolean]`']} />
+
+</Resumen>

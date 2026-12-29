@@ -1,0 +1,79 @@
+---
+minutos: 14
+cabecera: 'Reto: los tipos especiales'
+pregunta: 'Un archivo de ajustes que llega de fuera, lleno de `any`, `as` y silencios. ¿Lo limpias?'
+resumen: Reto de la sección 6. any, unknown, never, as, satisfies y errores en catch.
+ejercicios:
+  - { id: anyunk, tipo: opciones, enunciado: '¿Cuál te obliga a comprobar antes de usar?', opciones: ['`any`', '`unknown`', 'Los dos'], correcta: 1, bien: 'Los dos aceptan todo; solo uno te frena.', mal: '`any` te deja hacer lo que quieras.' }
+  - { id: asn, tipo: opciones, enunciado: '`''20'' as unknown as number`. ¿Qué vale?', opciones: ['`20`, un número', '`''20''`, un texto', '`NaN`'], correcta: 1, bien: '`as` no convierte.', mal: '¿Qué queda de `as` al compilar?' }
+  - { id: sat, tipo: opciones, enunciado: 'Quieres comprobar un objeto y conservar su tipo exacto. ¿Qué usas?', opciones: ['`: T`', '`as T`', '`satisfies T`'], correcta: 2, bien: 'Comprueba y no olvida.', mal: 'Uno olvida el detalle y el otro no comprueba.' }
+  - { id: exp, tipo: opciones, enunciado: '¿Por qué `@ts-expect-error` y no `@ts-ignore`?', opciones: ['Es más nuevo', 'Avisa cuando ya no hace falta', 'Calla más errores'], correcta: 1, bien: 'Un silencio que se queja si sobra.', mal: 'Piensa en el día que alguien arregle esa línea.' }
+  - id: detective
+    tipo: detective
+    enunciado: 'Compila, y sale mal. ¿Qué línea hizo una promesa que nadie comprobó?'
+    codigo: |-
+      const crudo: unknown = JSON.parse('{ "puerto": "80" }');
+      const ajustes = crudo as { puerto: number };
+      const siguiente = ajustes.puerto + 1;
+      console.log(siguiente);
+    linea: 2
+    salida: '801'
+    bien: 'La primera línea es prudente. La segunda tira la prudencia por la ventana.'
+    mal: '`unknown` está bien puesto. ¿Quién se lo salta?'
+  - id: ajustes
+    tipo: compila
+    enunciado: 'Reescribe `leer` sin `any` ni `as`. Si el texto no es JSON, o el puerto no es un número, devuelve los ajustes de `base`.'
+    inicio: |-
+      const base = { puerto: 3000, modo: 'normal' };
+
+      function leer(texto: string): { puerto: number } {
+        const datos = JSON.parse(texto) as any;
+        return { puerto: datos.puerto };
+      }
+    solucion: |-
+      const base = { puerto: 3000, modo: 'normal' } satisfies { puerto: number; modo: string };
+
+      function leer(texto: string): { puerto: number } {
+        try {
+          const datos: unknown = JSON.parse(texto);
+          if (typeof datos === 'object' && datos !== null && 'puerto' in datos && typeof datos.puerto === 'number') {
+            return { puerto: datos.puerto };
+          }
+          return base;
+        } catch {
+          return base;
+        }
+      }
+    prueba: |-
+      console.log(leer('{ "puerto": 80 }').puerto);
+      console.log(leer('{ "puerto": "80" }').puerto, leer('null').puerto, leer('[').puerto);
+    salida: "80\n3000 3000 3000"
+    veto: '\bany\b|\bas\b'
+    pistas:
+      - 'Guarda el resultado de `JSON.parse` en un `unknown`.'
+      - 'Hay que comprobar cuatro cosas: que es un objeto, que no es `null`, que tiene `puerto` y que es un número.'
+      - 'Un `try` alrededor, y en el `catch` devuelve `base`.'
+    bien: 'Cuatro textos rotos de cuatro maneras, y ninguno tira el programa.'
+    mal: 'Prueba mentalmente con `null`, con un texto y con un JSON a medias.'
+---
+
+## Cómo va este Reto
+
+Repaso, un caso para el detective y una función que hoy se fía de todo. Vas a dejarla sin `any` y sin `as`.
+
+## Lo que ya sabes
+
+- Qué apaga `any` y qué te exige `unknown`.
+- Que `as` no cambia ningún valor.
+- Comprobar sin perder detalle con `satisfies`.
+- Leer un error sin suponer nada.
+
+<Resumen>
+
+## Lo que viene
+
+La sección 7 cambia la forma de mirar: un tipo es un conjunto de valores. Con esa idea, muchas reglas que parecían sueltas se vuelven una sola.
+
+<Esquema slot="dibujo" dos={[['Te fías', '`any`', '`as`', '`!`'], ['Compruebas', '`unknown`', '`satisfies`', '`instanceof`']]} />
+
+</Resumen>

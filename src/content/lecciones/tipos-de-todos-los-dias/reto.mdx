@@ -1,0 +1,88 @@
+---
+minutos: 14
+cabecera: 'Reto: tipos de todos los días'
+pregunta: 'Una tienda de camisetas con sus tallas, sus precios y su carrito. ¿La dejas a prueba de despistes?'
+resumen: Reto de la sección 2. Inferencia, primitivos, arrays, tuplas, literales, as const y alias en un programa.
+ejercicios:
+  - { id: anotar, tipo: opciones, enunciado: '¿Qué conviene anotar casi siempre?', opciones: ['Las variables', 'Los parámetros de las funciones', 'Todo'], correcta: 1, bien: 'Es lo que no se puede deducir.', mal: 'Donde hay un valor, el tipo se deduce.' }
+  - { id: nan, tipo: opciones, enunciado: '¿Qué tipo tiene `NaN`?', opciones: ['`undefined`', '`number`', 'No tiene'], correcta: 1, bien: 'Por eso el compilador no avisa cuando aparece.', mal: 'Pregúntale a JavaScript: `typeof NaN`.' }
+  - { id: solo, tipo: opciones, enunciado: 'Tu función solo lee una lista. ¿Qué tipo le pones?', opciones: ['`number[]`', '`readonly number[]`', '`[number]`'], correcta: 1, bien: 'Acepta más listas y promete no tocarlas.', mal: 'Hay otro que acepta más y promete más.' }
+  - { id: alias, tipo: opciones, enunciado: '`type Metros = number`. ¿Cabe un `Metros` en un `number`?', opciones: ['Sí, es el mismo tipo', 'No, son distintos', 'Solo con `as`'], correcta: 0, bien: 'Un alias es un apodo.', mal: 'Cambia el nombre por lo que significa.' }
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Sé el compilador en este archivo.'
+    codigo: |-
+      const tallas = ['S', 'M', 'L'] as const;
+      let elegida = tallas[1];
+      const precios = [15, 18, 20];
+      const caro = precios.at(-1);
+      const fila: [string, number] = ['Camiseta', 15];
+      const [producto, coste] = fila;
+    preguntas:
+      - { nombre: elegida, vez: 1, opciones: ['string', "'M'", "'S' | 'M' | 'L'"] }
+      - { nombre: caro, vez: 1, opciones: ['number', 'number | undefined', '20'] }
+      - { nombre: coste, vez: 1, opciones: ['string | number', '15', 'number'] }
+    bien: '`at` puede no encontrar nada, y su tipo lo dice.'
+    mal: '¿Se sabe exactamente cuál es, o solo de qué clase es?'
+  - id: tienda
+    tipo: compila
+    enunciado: 'Arregla la tienda. `Talla` debe salir de la lista `tallas`, `resumen` no puede tocar el carrito y todo tiene que compilar.'
+    inicio: |-
+      const tallas = ['S', 'M', 'L'];
+      type Talla = (typeof tallas)[number];
+      type Linea = [talla: Talla, precio: number];
+
+      function resumen(carrito: readonly Linea[]) {
+        const orden = carrito.sort((a, b) => a[1] - b[1]);
+        const total = orden.reduce((suma, linea) => suma + linea[1], 0);
+        return `${orden[0][0]} es la más barata. Total: ${total}`;
+      }
+
+      const carrito = [['M', 18], ['S', 15]];
+    solucion: |-
+      const tallas = ['S', 'M', 'L'] as const;
+      type Talla = (typeof tallas)[number];
+      type Linea = [talla: Talla, precio: number];
+
+      function resumen(carrito: readonly Linea[]) {
+        const orden = [...carrito].sort((a, b) => a[1] - b[1]);
+        const total = orden.reduce((suma, linea) => suma + linea[1], 0);
+        return `${orden[0][0]} es la más barata. Total: ${total}`;
+      }
+
+      const carrito: Linea[] = [['M', 18], ['S', 15]];
+    prueba: |-
+      const soloTallas: readonly ['S', 'M', 'L'] = tallas;
+      console.log(resumen(carrito));
+      console.log(carrito[0][0], soloTallas.length);
+    salida: "S es la más barata. Total: 33\nM 3"
+    pistas:
+      - 'Son tres arreglos: la lista de tallas, el `sort` y el carrito.'
+      - 'Para que las tallas se recuerden exactas, `as const`.'
+      - 'Copia el carrito antes de ordenarlo, y dile a `carrito` que es `Linea[]`.'
+    bien: 'Una talla inventada, un precio en texto o una lista desordenada ya no pasan.'
+    mal: 'Arréglalos de uno en uno, empezando por arriba.'
+---
+
+## Cómo va este Reto
+
+Cuatro preguntas de repaso, un archivo para leer como lo lee el compilador y una tienda por arreglar.
+
+La tienda tiene tres problemas. El mensaje de cada uno ya lo has visto en esta sección.
+
+## Lo que ya sabes
+
+- Anotar lo justo.
+- Distinguir `string` de `String`, y desconfiar de `NaN`.
+- Proteger listas con `readonly`.
+- Usar tuplas, literales, `as const` y alias.
+
+<Resumen>
+
+## Lo que viene
+
+La sección 3 es para los objetos: qué se les puede pedir, qué puede faltar y qué puede sobrar.
+
+<Esquema slot="dibujo" cajas={['`string[]`', "`readonly ['S', 'M', 'L']`", "`'S'`"]} />
+
+</Resumen>

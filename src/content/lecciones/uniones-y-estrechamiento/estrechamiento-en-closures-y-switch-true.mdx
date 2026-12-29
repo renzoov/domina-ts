@@ -1,0 +1,183 @@
+---
+minutos: 9
+cabecera: 'Estrechar en closures y con `switch (true)`'
+pregunta: 'Compruebas una variable, y dentro de un callback vuelve la duda. ¿Se le ha olvidado?'
+resumen: Por qué el estrechamiento se pierde dentro de una función, qué mejoró TypeScript 5.4 y cómo funciona switch (true).
+ejercicios:
+  - id: cual
+    tipo: opciones
+    enunciado: '¿En cuál se conserva lo comprobado dentro del callback?'
+    codigo: |-
+      let a: string | null = Math.random() > 0.5 ? 'a' : null;
+      const b: string | null = Math.random() > 0.5 ? 'b' : null;
+
+      if (a && b) setTimeout(() => console.log(b.length));
+      a = null;
+    opciones: ['En `a`', 'En `b`', 'En las dos']
+    correcta: 1
+    bien: '`b` es `const`: no puede cambiar mientras tanto.'
+    mal: 'Alguna de las dos cambia después. ¿Cuándo se ejecuta el callback?'
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Un `switch (true)` estrecha en cada `case`.'
+    codigo: |-
+      function ver(x: string | number | string[]) {
+        switch (true) {
+          case typeof x === 'string':
+            return x;
+          case Array.isArray(x):
+            return x;
+          default:
+            return x;
+        }
+      }
+    preguntas:
+      - { nombre: x, vez: 3, opciones: ['string', 'number', 'string[]'] }
+      - { nombre: x, vez: 5, opciones: ['string', 'number', 'string[]'] }
+      - { nombre: x, vez: 6, opciones: ['string', 'number', 'never'] }
+    bien: 'Igual que una cadena de `if`.'
+    mal: 'Cada `case` es una pregunta, y se responden en orden.'
+  - id: compila
+    tipo: compila
+    enunciado: '`mensaje` cambia más tarde, así que en el callback vuelve la duda. Arréglalo sin `!`.'
+    inicio: |-
+      function programar(entrada: string | null, tareas: (() => string)[]) {
+        let mensaje = entrada;
+        if (mensaje === null) return;
+        tareas.push(() => mensaje.toUpperCase());
+        mensaje = null;
+      }
+    solucion: |-
+      function programar(entrada: string | null, tareas: (() => string)[]) {
+        let mensaje = entrada;
+        if (mensaje === null) return;
+        const seguro = mensaje;
+        tareas.push(() => seguro.toUpperCase());
+        mensaje = null;
+      }
+    prueba: |-
+      const tareas: (() => string)[] = [];
+      programar('hola', tareas);
+      console.log(tareas[0]());
+    salida: HOLA
+    veto: 'mensaje!'
+    pistas:
+      - 'Cuando el callback se ejecute, `mensaje` ya será `null`. El aviso tiene razón.'
+      - 'Guarda el valor en una `const` después de comprobarlo.'
+    bien: 'El compilador había encontrado un fallo de verdad.'
+    mal: 'Usa una variable que no pueda cambiar.'
+---
+
+export const CAMBIA = `function programar(url: string | null) {
+  if (url === null) return;
+
+  setTimeout(() => console.log(url.length));
+  url = null;
+}`;
+export const QUIETA = `function programar(url: string | null) {
+  if (url === null) url = '/inicio';
+
+  setTimeout(() => console.log(url.length));
+}`;
+export const EDITOR = `function talla(cm: number, nota: string | null) {
+  switch (true) {
+    case Number.isNaN(cm): return 'No es un número';
+    case cm < 160: return 'S';
+    case cm < 175: return 'M';
+    default: return 'L' + (nota ? ' (' + nota + ')' : '');
+  }
+}
+
+function avisar(texto: string | null) {
+  texto ??= 'Sin texto';
+  return [1, 2].map((n) => n + ': ' + texto.toUpperCase());
+}
+
+console.log(talla(170, null), talla(180, 'larga'));
+console.log(avisar(null));`;
+
+## Míralo
+
+Los dos comprueban `url` y la usan más tarde. Uno compila:
+
+<Prueba titulo="¿Se puede fiar?" opciones={[
+  { v: 'Cambia después', codigo: CAMBIA, espera: [18047], dice: 'Cuando el callback se ejecute, `url` ya será `null`. El aviso **tiene razón**.' },
+  { v: 'No cambia más', codigo: QUIETA, dice: 'Después de crear el callback nadie la toca. Desde TypeScript 5.4, el compilador lo sabe.' },
+]} />
+
+## Pruébalo
+
+<Recorre titulo="Quién se ejecuta cuándo" codigo={QUIETA} pasos={[
+  { l: 1, ve: ['url', 1], dice: 'Al entrar puede ser `null`.' },
+  { l: 2, dice: 'Si lo es, se le da un valor. Es la **última** vez que cambia.' },
+  { l: 4, ve: ['url', 4], dice: 'El callback se ejecutará después, pero ya no hay cambios pendientes: sigue siendo un texto.' },
+]} />
+
+## La idea
+
+Un **closure** es una función que usa variables de fuera. No se ejecuta donde está escrita, sino cuando alguien la llama. Mientras tanto, esas variables pueden cambiar.
+
+Por eso lo que comprobaste fuera no siempre vale dentro.
+
+| La variable | ¿Vale dentro? |
+|---|---|
+| `const` | Siempre |
+| `let` o parámetro que no cambia **después** | Sí, desde la 5.4 |
+| `let` que cambia después | No |
+| Propiedad de un objeto, `u.nombre` | No |
+
+La última sorprende. `u` puede ser `const`, pero cualquiera puede cambiar `u.nombre`.
+
+### El arreglo de siempre
+
+Guárdalo en una `const` después de comprobarlo. Esa ya no se mueve:
+
+```ts
+function ver(u: { nombre: string | null }) {
+  const { nombre } = u;
+  if (nombre !== null) setTimeout(() => console.log(nombre.length));
+}
+```
+
+### `switch (true)`
+
+Un `switch` normal compara un valor con varios. Con `switch (true)`, cada `case` es **una pregunta**, y se entra en la primera que dé `true`. Desde TypeScript 5.3, cada una estrecha como un `if`.
+
+Viene bien cuando hay muchas condiciones seguidas. Con dos o tres, los `if` se leen mejor.
+
+## El código
+
+En `avisar`, añade `texto = null;` antes del `return`… y después, debajo del `map`. Compara los avisos.
+
+<Editor archivo="tallas.ts" codigo={EDITOR} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[18047]} codigo={`const usuario: { nombre: string | null } = JSON.parse('{"nombre":"Ana"}');\n\nif (usuario.nombre !== null) {\n  setTimeout(() => console.log(usuario.nombre.length));\n}`}>
+  <p><code>usuario</code> es <code>const</code>, pero su <code>nombre</code> puede cambiar antes de que pase el tiempo. Sácalo a una <code>const</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+No se le ha olvidado. El callback se ejecuta **en otro momento**, y para entonces la comprobación puede ser vieja. Si nada cambia, se conserva; si algo cambia, avisa.
+
+```ts
+function programar(url: string | null) {
+  if (url === null) return;
+  const fija = url;
+  setTimeout(() => console.log(fija.length));
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- Un callback se ejecuta más tarde.
+- Lo comprobado vale si la variable ya no cambia.
+- Las propiedades de un objeto siempre pueden cambiar.
+- `switch (true)` estrecha en cada `case`.
+
+<Esquema slot="dibujo" dos={[['Se conserva', '`const`', '`let` quieta'], ['Se pierde', '`let` que cambia', '`obj.dato`']]} />
+
+</Resumen>
