@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: 'Aceptar mucho, devolver algo preciso'
 pregunta: 'Tu función pide `string[]` y rechaza una lista de solo lectura que ni siquiera iba a tocar. ¿Quién es el exigente?'
 resumen: Por qué los parámetros deben pedir lo mínimo y los resultados prometer lo máximo, con listas, objetos y uniones.
@@ -127,9 +127,9 @@ Cambia el resultado de `aFecha` por `Fecha`. Mira dónde aparecen los problemas.
 
 Al revés: entra poco y sale demasiado.
 
-<Codigo espera={[2339]} codigo={`function leer(valor: string): string | Date {\n  return new Date(valor);\n}\n\nleer('2026-01-01').getFullYear();`}>
-  <p>Siempre devuelve un <code>Date</code>, pero su tipo dice que quizá no. Quien llama paga una comprobación que no hace falta.</p>
-</Codigo>
+<Codigo espera={[2339]} codigo={`function leer(valor: string): string | Date {\n  return new Date(valor);\n}\n\nleer('2026-01-01').getFullYear();`} />
+
+<PorQue mensaje={"La propiedad `getFullYear` no existe en `string | Date`. No existe en `string`."} porque={"Mira el cuerpo: siempre devuelve un `Date`. Pero quien llama no ve el cuerpo, solo la firma, y la firma dice «un texto o una fecha». Tiene que prepararse para un texto que no llegará nunca.\n\nEl tipo no miente, pero es **vago**. Y la vaguedad la paga cada sitio que usa la función, no quien la escribió."} arregla={"Promete lo que de verdad sale:"} codigo={"function leer(valor: string): Date {\n  return new Date(valor);\n}\n\nleer('2026-01-01').getFullYear();"} />
 
 ## Ahora lo entiendes
 

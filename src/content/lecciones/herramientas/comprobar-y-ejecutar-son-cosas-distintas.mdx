@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 pregunta: 'El editor subraya en rojo, y la página funciona. ¿A quién le haces caso?'
 resumen: Los cuatro puestos por los que pasa tu código, qué mira cada uno y por qué un error de tipos no detiene nada por sí solo.
 ejercicios:
@@ -92,9 +92,11 @@ Hasta `tsc` separa los dos trabajos.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2345]} codigo={`function saludar(nombre: string) {\n  return 'Hola, ' + nombre;\n}\n\nsaludar(42);`}>
-  <p>Al ejecutar sale «Hola, 42», y no se rompe nada. El error no dice «esto falla». Dice «esto no es lo que prometiste».</p>
-</Codigo>
+Esto se ejecuta sin ningún problema:
+
+<Codigo espera={[2345]} codigo={`function saludar(nombre: string) {\n  return 'Hola, ' + nombre;\n}\n\nsaludar(42);`} />
+
+<PorQue mensaje={"Un argumento de tipo `number` no cabe en un parámetro de tipo `string`."} porque={"Al ejecutar sale «Hola, 42», y no se rompe nada. ¿Se equivoca el compilador? No. Contesta a otra pregunta. Tú preguntas «¿funciona?» y él responde «¿es lo que dijiste?».\n\nDijiste que `nombre` es un texto. Hoy, con una suma de textos, un número cuela. Mañana alguien añade `nombre.trim()` a la función, con toda la razón, y esta llamada se rompe."} arregla={"Cumple lo prometido, o cambia la promesa si los números también valen:"} codigo={"function saludar(nombre: string | number) {\n  return 'Hola, ' + nombre;\n}\n\nsaludar(42);"} />
 
 ## Ahora lo entiendes
 

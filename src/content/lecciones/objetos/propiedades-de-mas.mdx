@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Propiedades de más: a veces avisa, a veces no'
 pregunta: 'El mismo objeto: escrito aquí da error, guardado antes en una variable no. ¿Es un fallo?'
 resumen: Cuándo TypeScript comprueba las propiedades de más, por qué solo en los objetos recién escritos y qué hacer.
@@ -126,9 +126,11 @@ No promete que un `Peticion` tenga solo esas propiedades. Al ejecutar puede lleg
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2353]} codigo={`type Forma = { lado: number } | { radio: number };\n\nconst f: Forma = { lado: 2, color: 'rojo' };`}>
-  <p>En una unión se mira si la propiedad está en <strong>alguna</strong> de las opciones. <code>color</code> no está en ninguna. <code>{'{ lado: 2, radio: 1 }'}</code>, en cambio, pasaría.</p>
-</Codigo>
+Una forma tiene lado o radio. Aquí, además, se le pone color:
+
+<Codigo espera={[2353]} codigo={`type Forma = { lado: number } | { radio: number };\n\nconst f: Forma = { lado: 2, color: 'rojo' };`} />
+
+<PorQue mensaje={"Un objeto literal solo puede llevar propiedades conocidas, y `color` no existe en `Forma`."} porque={"El objeto se escribe en el mismo sitio donde se entrega, así que se revisa lo que sobra. En una unión, una propiedad se da por buena si está en **alguna** de las opciones. `color` no está en ninguna.\n\nEso tiene un efecto curioso: `{ lado: 2, radio: 1 }` sí pasaría, porque cada propiedad existe en una de las dos. Para evitarlo hace falta una unión discriminada, de la sección 5."} arregla={"Si el color importa, añádelo a las dos opciones:"} codigo={"type Forma = ({ lado: number } | { radio: number }) & { color?: string };\n\nconst f: Forma = { lado: 2, color: 'rojo' };"} />
 
 ## Ahora lo entiendes
 

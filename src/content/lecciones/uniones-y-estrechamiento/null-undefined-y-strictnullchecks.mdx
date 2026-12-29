@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: '`null`, `undefined` y `strictNullChecks`'
 pregunta: 'El error más famoso de JavaScript habla de algo que es `undefined`. ¿Se puede acabar con él?'
 resumen: Qué hace strictNullChecks, cómo tratar null y undefined en TypeScript y para qué sirven ?. y ??.
@@ -130,9 +130,11 @@ Toca `usuario` antes y después del `if`. Después quita el `if`.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={`const entrada: { nombre: string | null } = { nombre: null };\nconst nombre: string = entrada.nombre;`}>
-  <p><code>null</code> no cabe en <code>string</code>. No lo cierres con un <code>!</code>: decide qué nombre se enseña cuando no hay ninguno.</p>
-</Codigo>
+El nombre puede no estar, y se guarda en una variable que solo admite textos:
+
+<Codigo espera={[2322]} codigo={`const entrada: { nombre: string | null } = { nombre: null };\nconst nombre: string = entrada.nombre;`} />
+
+<PorQue mensaje={"`string | null` no cabe en `string`. `null` no cabe en `string`."} porque={"La primera línea del mensaje dice qué intentas; la segunda, qué parte estorba. De las dos posibilidades, el texto cabe y `null` no.\n\nSi se permitiera, la variable `nombre` diría «soy un texto» y llevaría un `null` dentro. El fallo saltaría más tarde, en otra línea, al usarla."} arregla={"Decide aquí mismo qué se enseña cuando no hay nombre. Poner un `!` solo escondería la pregunta:"} codigo={"const entrada: { nombre: string | null } = { nombre: null };\nconst nombre: string = entrada.nombre ?? 'Sin nombre';"} />
 
 ## Ahora lo entiendes
 

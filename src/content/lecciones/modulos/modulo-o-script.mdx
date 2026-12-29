@@ -1,5 +1,5 @@
 ---
-minutos: 7
+minutos: 9
 cabecera: 'Módulo o script'
 pregunta: 'Dos archivos que no tienen nada que ver, y uno se queja de que `nombre` ya existe en el otro. ¿Cómo lo sabe?'
 resumen: Qué diferencia un módulo de un script en TypeScript, por qué se mezclan los nombres y cómo evitarlo.
@@ -66,6 +66,14 @@ Un script comparte también los nombres del navegador. Por eso este archivo de u
 
 <Proyecto titulo="Un nombre que ya existe" archivos={{ 'app.ts': "const name = 'Ana';", 'tsconfig.json': TS() }} espera={[2451, 2451]} dice="`name` es una variable global del navegador desde los años noventa. En un módulo no molesta." />
 
+### La pizarra y el cuaderno
+
+Un script escribe en la pizarra de la clase. Todo el mundo lo ve, y si dos personas ponen `nombre`, se pisan.
+
+Un módulo escribe en su cuaderno. Nadie más lo ve, salvo lo que decidas enseñar con `export`. Dos cuadernos pueden tener un `nombre` cada uno sin problema.
+
+La pregunta del principio era esa: dos archivos sin ningún `import` ni `export` son dos personas escribiendo en la misma pizarra.
+
 ### Hoy, siempre módulos
 
 Los empaquetadores y Node con `"type": "module"` tratan todo como módulos. Si es tu caso, `"moduleDetection": "force"` hace que TypeScript piense lo mismo. Con `"module": "nodenext"` ya viene así.
@@ -83,7 +91,11 @@ En estas páginas, cada editor es un módulo. Por eso `name` no da problemas.
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="await en un script" archivos={{ 'app.ts': "const dato = await Promise.resolve(1);\n\nconsole.log(dato);", 'tsconfig.json': TS() }} espera={[1375]} dice="`await` suelto solo vale en un módulo. El propio mensaje propone añadir `export {}`." />
+Un archivo que solo espera un dato y lo enseña:
+
+<Proyecto titulo="await en un script" archivos={{ 'app.ts': "const dato = await Promise.resolve(1);\n\nconsole.log(dato);", 'tsconfig.json': TS() }} espera={[1375]} />
+
+<PorQue mensaje={"`await` solo se admite en el primer nivel de un archivo cuando ese archivo es un módulo, y este no tiene imports ni exports. Prueba a añadir un `export {}` vacío."} porque={"Los scripts se ejecutan de un tirón: mientras uno trabaja, la página espera. Un `await` suelto la dejaría parada. Los módulos se cargan aparte y sí pueden esperar.\n\nTypeScript decide qué es tu archivo mirando si hay algún `import` o `export`. No hay ninguno, así que lo toma por un script."} arregla={"Dile que es un módulo. `export {}` no exporta nada: solo es la señal:"} codigo={"const dato = await Promise.resolve(1);\n\nconsole.log(dato);\nexport {};"} />
 
 ## Ahora lo entiendes
 

@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Formularios y variables de entorno'
 pregunta: '`PUERTO=3000` y el servidor escucha en el puerto `"30001"`. ¿Qué ha sumado?'
 resumen: Cómo leer con seguridad lo que siempre llega como texto, los campos de un formulario y las variables de entorno.
@@ -121,9 +121,11 @@ Leer un parámetro de la dirección, con un valor por defecto:
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2339, 2531]} codigo={`const datos = new FormData();\n\nconst correo = datos.get('correo').toLowerCase();`}>
-  <p>Dos motivos a la vez: puede no estar, y puede ser un archivo. Con <code>typeof correo === 'string'</code> se resuelven los dos.</p>
-</Codigo>
+Se lee el correo de un formulario y se pasa a minúsculas:
+
+<Codigo espera={[2339, 2531]} codigo={`const datos = new FormData();\n\nconst correo = datos.get('correo').toLowerCase();`} />
+
+<PorQue mensaje={"Dos errores en la misma línea. La propiedad `toLowerCase` no existe en `File`. Y el objeto puede ser `null`."} porque={"`get` puede dar tres cosas: un texto, un archivo o nada. Solo la primera tiene `toLowerCase`, y cada aviso habla de una de las otras dos.\n\nEl compilador no conoce tu HTML. Para él, `'correo'` es un nombre cualquiera: puede no haber un campo así, o ser uno de tipo `file`."} arregla={"Una sola pregunta descarta las dos cosas:"} codigo={"const datos = new FormData();\nconst correo = datos.get('correo');\n\nif (typeof correo === 'string') {\n  console.log(correo.toLowerCase());\n} else {\n  console.log('Falta el correo');\n}"} />
 
 ## Ahora lo entiendes
 

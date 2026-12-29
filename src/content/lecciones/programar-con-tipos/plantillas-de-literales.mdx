@@ -1,5 +1,5 @@
 ---
-minutos: 10
+minutos: 12
 cabecera: 'Plantillas de literales'
 pregunta: '`''10px''` sí, `''10em''` no. ¿Puede un tipo mirar cómo está escrito un texto?'
 resumen: Tipos con la forma de un texto en TypeScript, cómo combinar uniones, sacar partes con infer y no pasarse.
@@ -83,6 +83,16 @@ type Hora = `${number}:${number}`;
 type Clase = `boton-${'chico' | 'grande'}`; // 'boton-chico' | 'boton-grande'
 ```
 
+### ¿Cuándo ayuda de verdad?
+
+Cuando el texto lo escribes **tú, en el código**, y tiene una forma fija:
+
+- `margen('10px')`, y no `margen('10')`.
+- `traducir('menu.inicio')`, con claves de la forma `` `${Pagina}.${Texto}` ``.
+- `al('click')` y `al('teclado')`, que se convierten en `alClick` y `alTeclado`.
+
+En los tres, una errata se ve al escribirla y el editor puede sugerir las opciones. Es como un impreso con casillas: no te deja poner la fecha donde va el nombre, aunque no sepa si esa fecha es la correcta.
+
 ### Leer un texto
 
 Con `infer`, el molde se puede usar al revés: en vez de fabricar un texto, lo desmonta.
@@ -110,9 +120,11 @@ Cambia la ruta por `/libros/:libro` y verás que sobra `pagina`. Quita una clave
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={"type Medida = `${number}px`;\n\nfunction ancho(n: string): Medida {\n  return `${n}px`;\n}"}>
-  <p><code>n</code> es cualquier texto, así que sale «cualquier cosa seguida de <code>px</code>». Pide un <code>number</code> y encajará.</p>
-</Codigo>
+Una función que añade `px` a lo que le den:
+
+<Codigo espera={[2322]} codigo={"type Medida = `${number}px`;\n\nfunction ancho(n: string): Medida {\n  return `${n}px`;\n}"} />
+
+<PorQue mensaje={"«Un texto cualquiera seguido de px» no cabe en «un número seguido de px»."} porque={"El molde pide un número delante de `px`. `n` es un `string`, y puede ser `'10'` o `'hola'`. Con el segundo saldría `'holapx'`, que no es una medida.\n\nEl compilador sigue el texto pieza a pieza. Sabe que el final está bien, y que el problema está en el principio."} arregla={"Pide un número, y la plantilla encaja con el molde:"} codigo={"type Medida = `${number}px`;\n\nfunction ancho(n: number): Medida {\n  return `${n}px`;\n}"} />
 
 ## Ahora lo entiendes
 

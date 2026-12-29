@@ -1,5 +1,5 @@
 ---
-minutos: 10
+minutos: 12
 cabecera: 'Promesas y `async`'
 pregunta: 'Pides tres cosas a la vez, una falla y pierdes las tres. ¿Era obligatorio?'
 resumen: Qué tipos dan las promesas, cómo combinar varias, qué pasa con los errores y los await olvidados.
@@ -66,6 +66,18 @@ Cambia `allSettled` por `all` y mira qué error da el compilador en el bucle.
 
 ## La idea
 
+### El avisador de la hamburguesería
+
+Pides, pagas y te dan un aparato que vibrará cuando esté lista. El aparato **no es** la hamburguesa: no se puede comer. Pero mientras esperas puedes buscar mesa.
+
+- Una promesa es ese aparato.
+- `Promise<Hamburguesa>` dice qué te darán cuando vibre.
+- `await` es quedarse esperando hasta tenerla en la mano.
+
+El tipo está ahí para que no muerdas el aparato. `pedido.trim()` no existe en una promesa; `(await pedido).trim()`, sí.
+
+Acaba de tres maneras: sigue pendiente, sale bien o sale mal. Y el tipo **solo cuenta la segunda**.
+
 ### Los tipos
 
 - Una función `async` que devuelve un `T` es de tipo `Promise<T>`. Siempre.
@@ -81,7 +93,16 @@ Cambia `allSettled` por `all` y mira qué error da el compilador en el bucle.
 | `Promise.race` | Con la primera, bien o mal | Una unión |
 | `Promise.any` | Con la primera **que salga bien** | Una unión |
 
-El resultado de `allSettled` es una unión con etiqueta, de las de la sección 6: mira `status` antes de leer.
+El resultado de `allSettled` es una unión con etiqueta, de las de la sección 5: mira `status` antes de leer.
+
+### ¿Cuál de las cuatro?
+
+- **`all`**: necesitas todas para seguir. Sin el usuario o sin sus pedidos, la página no tiene sentido.
+- **`allSettled`**: cada una vale por su cuenta. Tres avisos en un panel: si falla uno, enseñas los otros dos.
+- **`race`**: te importa la primera que acabe, sea como sea. Sirve para poner un límite de tiempo.
+- **`any`**: te sirve cualquiera que salga bien. Tres servidores con el mismo archivo.
+
+La que se elige por costumbre es `all`, y es la que responde a la pregunta del principio: con una que falle, pierdes las demás. Pregúntate antes si de verdad las necesitas todas.
 
 ### Una detrás de otra, sin querer
 
@@ -92,7 +113,7 @@ El resultado de `allSettled` es una unión con etiqueta, de las de la sección 6
 
 ### Los errores no están en el tipo
 
-`Promise<Usuario>` no dice que puede fallar. En `catch`, el error es `unknown`: compruébalo con `instanceof`. Si quieres que se vea en el tipo, devuelve un resultado, como en la sección 12.
+`Promise<Usuario>` no dice que puede fallar. En `catch`, el error es `unknown`: compruébalo con `instanceof`. Si quieres que se vea en el tipo, devuelve un resultado, como en la sección 13.
 
 ### El `await` que nadie espera
 
@@ -118,9 +139,11 @@ Un tiempo límite para cualquier promesa. El tipo de lo que esperas no se pierde
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[1064]} codigo={`async function edad(): number {\n  return 30;\n}`}>
-  <p>Aunque escribas <code>return 30</code>, una función <code>async</code> da una promesa. El tipo es <code>Promise&lt;number&gt;</code>.</p>
-</Codigo>
+La función devuelve 30, y eso es lo que se anota:
+
+<Codigo espera={[1064]} codigo={`async function edad(): number {\n  return 30;\n}`} />
+
+<PorQue mensaje={"El tipo de retorno de una función `async` tiene que ser `Promise<T>`. ¿Querías escribir `Promise<number>`?"} porque={"`async` cambia lo que recibe quien llama. Aunque el cuerpo diga `return 30`, JavaScript mete ese 30 en una promesa **siempre**, también si no hay nada que esperar.\n\nLa anotación habla de lo que sale de la función, no de lo que pones detrás de `return`. Lo que sale es la promesa."} arregla={"Anota la promesa. Dentro sigues devolviendo el número:"} codigo={"async function edad(): Promise<number> {\n  return 30;\n}\n\nconst n = await edad(); // number\nexport {};"} />
 
 ## Ahora lo entiendes
 

@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Medir: `--extendedDiagnostics` y trazas'
 pregunta: 'El proyecto tarda cuarenta segundos en comprobarse. ¿Por qué archivo empiezas a mirar?'
 resumen: Cómo leer el informe de tiempos de TypeScript, cómo encontrar el archivo y la línea culpables con una traza y qué arreglar primero.
@@ -175,9 +175,11 @@ De una traza, lo que interesa es quién se lleva la mayor parte:
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2589]} codigo={`type Gira<T> = T extends string ? Gira<\`\${T}!\`> : never;\n\ntype Fin = Gira<'hola'>;`}>
-  <p>«Es demasiado profunda y puede ser infinita». Es la alarma más clara de que un tipo cuesta demasiado: el compilador ha puesto el límite por ti. Aquí siempre hay un texto, así que nunca para.</p>
-</Codigo>
+Un tipo que añade una exclamación en cada vuelta:
+
+<Codigo espera={[2589]} codigo={`type Gira<T> = T extends string ? Gira<\`\${T}!\`> : never;\n\ntype Fin = Gira<'hola'>;`} />
+
+<PorQue mensaje={"La creación de este tipo es demasiado profunda, y puede ser infinita."} porque={"`Gira` se llama a sí mismo mientras `T` sea un texto. Y `'hola!'` también es un texto, y `'hola!!'`, y el siguiente. La rama del no, que es la que pararía, no se alcanza nunca.\n\nEl compilador no adivina que es infinito. Va contando vueltas, y al llegar a su límite se planta. Es la alarma más clara de que un tipo cuesta demasiado."} arregla={"Pon un freno. Aquí, una tupla que crece en cada vuelta hace de contador:"} codigo={"type Gira<T extends string, Vueltas extends 1[] = []> =\n  Vueltas['length'] extends 3 ? T : Gira<`${T}!`, [...Vueltas, 1]>;\n\nconst fin: Gira<'hola'> = 'hola!!!';"} />
 
 ## Ahora lo entiendes
 

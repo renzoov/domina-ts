@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: 'Fusión de declaraciones'
 pregunta: 'Escribes `interface Usuario` en dos sitios y no hay error. ¿Cuál gana?'
 resumen: Qué pasa cuando dos declaraciones tienen el mismo nombre, cuáles se suman y cuándo es un accidente.
@@ -97,9 +97,11 @@ console.log('Van', siguiente.ultimo);`} />
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2717]} codigo={`interface Producto {\n  precio: number;\n}\ninterface Producto {\n  precio: string;\n}`}>
-  <p>Se suman, pero no se corrigen. Si el nombre se repite, el tipo tiene que ser el mismo.</p>
-</Codigo>
+Dos interfaces con el mismo nombre, que no se ponen de acuerdo:
+
+<Codigo espera={[2717]} codigo={`interface Producto {\n  precio: number;\n}\ninterface Producto {\n  precio: string;\n}`} />
+
+<PorQue mensaje={"Las declaraciones repetidas de una propiedad tienen que tener el mismo tipo. `precio` tiene que ser `number`, y aquí es `string`."} porque={"Dos `interface Producto` son **una sola**, escrita en dos trozos. Al juntarlas, `precio` sería un número y un texto. No gana la última: se suman, y esto no se puede sumar.\n\nMuchas veces el error viene de otro sitio: querías dos tipos distintos y, sin darte cuenta, les pusiste el mismo nombre."} arregla={"Si son dos cosas, dales dos nombres:"} codigo={"interface Producto {\n  precio: number;\n}\ninterface ProductoDeFormulario {\n  precio: string;\n}"} />
 
 ## Ahora lo entiendes
 

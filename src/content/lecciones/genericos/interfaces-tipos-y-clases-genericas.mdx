@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 11
 cabecera: 'Interfaces, tipos y clases genéricas'
 pregunta: 'La respuesta de un servidor siempre trae lo mismo, menos los datos. ¿Un tipo para cada una?'
 resumen: Cómo poner huecos en interfaces, alias y clases de TypeScript, y qué diferencia hay entre un hueco en el tipo y uno en el método.
@@ -113,6 +113,19 @@ type Pareja<A, B> = [A, B];
 class Cache<T> { guardado: T[] = []; }
 ```
 
+### El mismo sobre, distinta carta
+
+Un sobre siempre tiene lo mismo: remitente, dirección y sello. Lo que cambia es la carta. No diseñas un sobre para facturas y otro para felicitaciones.
+
+```ts
+interface Respuesta<T> { estado: number; datos: T }
+
+type DeUsuario = Respuesta<{ nombre: string }>;
+type DeLista = Respuesta<string[]>;
+```
+
+Al escribir `Respuesta<string[]>`, el compilador coge la interfaz y cambia cada `T` por `string[]`. Queda `{ estado: number; datos: string[] }`. Es una sustitución, nada más.
+
 ### En los tipos no se deduce
 
 Una función deduce sus huecos de lo que le mandas. Un tipo no recibe nada, así que hay que escribirlos: `Respuesta<number>`. Con las clases hay suerte: `new Set(['a'])` lo deduce del constructor.
@@ -136,9 +149,11 @@ Si te salen tres o cuatro huecos en una interfaz tuya, para y piensa. Suele ser 
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2302]} codigo={`class Caja<T> {\n  valor: T;\n  static vacia: T;\n  constructor(valor: T) { this.valor = valor; }\n}`}>
-  <p>«Lo estático no puede usar el hueco de la clase». Lo <code>static</code> es uno para todas, y cada <code>Caja</code> tiene su <code>T</code>. ¿De cuál sería?</p>
-</Codigo>
+Una caja con su valor, y una caja vacía compartida por todas:
+
+<Codigo espera={[2302]} codigo={`class Caja<T> {\n  valor: T;\n  static vacia: T;\n  constructor(valor: T) { this.valor = valor; }\n}`} />
+
+<PorQue mensaje={"Los miembros estáticos no pueden usar los parámetros de tipo de la clase."} porque={"`T` se decide al crear cada caja: una es de textos y otra de números. Lo `static` no pertenece a ninguna, sino a la clase, y hay **uno solo**. ¿Sería un texto o un número?\n\nEs como preguntar de qué color es el molde, cuando el color se le pone a cada pieza."} arregla={"Si necesitas algo estático que varíe, que sea un método con su propio hueco. Así se decide en cada llamada:"} codigo={"class Caja<T> {\n  valor: T;\n  constructor(valor: T) { this.valor = valor; }\n  static vacia<U>() { return new Caja<U | null>(null); }\n}\nconst caja = Caja.vacia<string>();"} />
 
 ## Ahora lo entiendes
 

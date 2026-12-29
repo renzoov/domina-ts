@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: '`void`, `undefined` y `never`'
 pregunta: 'Tres maneras de decir «aquí no sale nada». ¿Por qué tres?'
 resumen: Qué significa que una función devuelva void, undefined o never y por qué void deja pasar valores en los callbacks.
@@ -136,9 +136,11 @@ Toca `limpio`. Es `string`: la parte de `fallo` no añade nada. Manda un texto v
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[1345]} codigo={`function guardar(texto: string) {\n  console.log(texto);\n}\n\nif (guardar('hola')) console.log('Guardado');`}>
-  <p>«No se puede preguntar si un <code>void</code> es verdadero». Esperabas un sí o un no, y la función no lo da. O devuelve un <code>boolean</code>, o sobra el <code>if</code>.</p>
-</Codigo>
+Se quiere saber si se guardó antes de escribir «Guardado»:
+
+<Codigo espera={[1345]} codigo={`function guardar(texto: string) {\n  console.log(texto);\n}\n\nif (guardar('hola')) console.log('Guardado');`} />
+
+<PorQue mensaje={"No se puede preguntar si una expresión de tipo `void` es verdadera."} porque={"`guardar` hace algo, pero no devuelve nada. Al ejecutar daría `undefined`, que cuenta como falso, y «Guardado» **no saldría nunca**, aunque todo fuera bien.\n\n`void` significa «no mires el resultado», y un `if` es justo mirarlo."} arregla={"Si necesitas saber cómo fue, que la función lo diga:"} codigo={"function guardar(texto: string): boolean {\n  console.log(texto);\n  return texto !== '';\n}\n\nif (guardar('hola')) console.log('Guardado');"} />
 
 ## Ahora lo entiendes
 

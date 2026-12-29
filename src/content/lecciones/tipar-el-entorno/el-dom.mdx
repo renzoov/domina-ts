@@ -1,5 +1,5 @@
 ---
-minutos: 10
+minutos: 12
 cabecera: 'El DOM: buscar elementos sin mentir'
 pregunta: '`document.querySelector(''.correo'').value`. Dos errores en una línea. ¿Qué sabe el compilador que tú no?'
 resumen: Qué tipo devuelve cada forma de buscar en la página, cómo comprobar el elemento de verdad y por qué evitar as.
@@ -67,6 +67,14 @@ Cada clase añade algo a la anterior. Elige una y mira qué tiene:
 
 Si el selector es **solo una etiqueta**, sabe cuál es. Con cualquier otra cosa, no se arriesga.
 
+### ¿Por qué hay tantos nombres?
+
+Imagina que preguntas en una tienda: «¿qué hay en la estantería roja?». Te dirán «algún producto». Si preguntas «¿dónde están las camisetas?», te darán camisetas.
+
+`querySelector('.correo')` es la primera pregunta: una estantería. `querySelector('input')` es la segunda: dices **qué** buscas.
+
+Y en las dos puede que no haya nada. El `| null` es la tienda diciendo «no quedan». JavaScript no lanza un error al buscar: te da un `null`, y el fallo llega después, al usarlo.
+
 ### Comprobar de verdad: `instanceof`
 
 Las clases del DOM existen al ejecutar. Así que se puede preguntar:
@@ -99,9 +107,11 @@ document.querySelector('.aviso')?.classList.add('visto');
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2339]} codigo={`const filas = document.querySelectorAll('.fila');\n\nfor (const fila of filas) {\n  fila.style.color = 'gold';\n}`}>
-  <p>Son <code>Element</code>, y esos pueden no tener <code>style</code>. Usa <code>querySelectorAll&lt;HTMLElement&gt;('.fila')</code> si el HTML es tuyo, o comprueba con <code>instanceof</code>.</p>
-</Codigo>
+Se buscan las filas por su clase y se pintan:
+
+<Codigo espera={[2339]} codigo={`const filas = document.querySelectorAll('.fila');\n\nfor (const fila of filas) {\n  fila.style.color = 'gold';\n}`} />
+
+<PorQue mensaje={"La propiedad `style` no existe en `Element`."} porque={"Vuelve al árbol de antes. Una clase, `'.fila'`, la puede llevar cualquier etiqueta, y el compilador se queda en lo más general: `Element`. `style` está un escalón más abajo, en `HTMLElement`.\n\nParece un capricho, porque todo lo que ves en la página tiene estilos. Pero `Element` incluye también etiquetas de otros lenguajes, como las de MathML o un XML cualquiera, y ahí no se promete."} arregla={"Pregunta dentro del bucle. Si el HTML es tuyo y lo tienes claro, también vale `querySelectorAll<HTMLElement>('.fila')`:"} codigo={"const filas = document.querySelectorAll('.fila');\n\nfor (const fila of filas) {\n  if (fila instanceof HTMLElement) fila.style.color = 'gold';\n}"} />
 
 ## Ahora lo entiendes
 

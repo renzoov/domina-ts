@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 10
 cabecera: 'Por qué existen los genéricos'
 pregunta: 'Una función que devuelve el primer elemento de una lista. ¿Qué tipo devuelve, si la lista puede ser de cualquier cosa?'
 resumen: Qué problema resuelven los genéricos en TypeScript y por qué ni any ni unknown sirven para eso.
@@ -96,6 +96,16 @@ function primero<T>(lista: T[]): T | undefined {
 
 Se lee: «para cualquier tipo `T`, dame una lista de `T` y te devolveré un `T`, o nada».
 
+### Por qué no basta con lo que ya sabías
+
+Prueba a escribir `primero` sin genéricos:
+
+- **Una por tipo**: `primeroTexto`, `primeroNumero`, `primeroUsuario`… El cuerpo es siempre el mismo. No se acaba nunca.
+- **Con `any`**: sirve para todo, pero lo que sale también es `any`. Has perdido la revisión.
+- **Con `unknown`**: sirve para todo y es seguro, pero metes una lista de textos y sale «algo». Tienes que volver a comprobar lo que ya sabías.
+
+Lo que falta es poder decir: «no sé qué es, pero **lo que salga es lo mismo que entró**». Es lo que hace un guardarropa: no le importa si dejas un abrigo o un paraguas, pero te devuelve lo tuyo. La ficha que une las dos cosas es `T`.
+
 ### Lo que aportan: relaciones
 
 `any` y `unknown` dicen «cualquier cosa». Un genérico dice **«la misma cosa»**. Lo que entra y lo que sale están atados, y eso no se puede contar de otra forma.
@@ -120,9 +130,11 @@ Nadie escribe `<string>` ni `<number>`: el compilador los deduce. Solo en `nada`
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2693]} codigo={`function esDe<T>(x: unknown) {\n  return x instanceof T;\n}`}>
-  <p><code>T</code> es solo un tipo, y se borra. Cuando esto se ejecute no habrá ningún <code>T</code> con el que comparar.</p>
-</Codigo>
+Se quiere saber si `x` es de la clase que se escriba en el hueco:
+
+<Codigo espera={[2693]} codigo={`function esDe<T>(x: unknown) {\n  return x instanceof T;\n}`} />
+
+<PorQue mensaje={"`T` es solo un tipo, pero aquí lo usas como un valor."} porque={"`x instanceof T` se ejecuta. Para entonces los tipos se han borrado y no hay ningún `T`. JavaScript buscaría una variable con ese nombre y no la encontraría.\n\nUn hueco de tipo es información para el compilador mientras escribes. No viaja con el programa."} arregla={"Si necesitas la clase al ejecutar, recíbela como un parámetro normal. `T` se deduce de ella:"} codigo={"function esDe<T>(x: unknown, Clase: new () => T): x is T {\n  return x instanceof Clase;\n}\n\nesDe(new Date(), Date);"} />
 
 ## Ahora lo entiendes
 

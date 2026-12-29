@@ -1,5 +1,5 @@
 ---
-minutos: 10
+minutos: 11
 cabecera: '`Partial`, `Required`, `Readonly`, `Pick` y `Omit`'
 pregunta: 'Para crear un usuario no hay `id`. Para editarlo, todo es opcional. ¿Tres interfaces casi iguales?'
 resumen: Los cinco tipos de utilidad para objetos de TypeScript, qué hace cada uno y qué trampas tienen.
@@ -148,9 +148,11 @@ Se combinan: `Partial<Omit<Usuario, 'id'>>` es «algunos cambios, y nunca el `id
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2344]} codigo={`interface Usuario { id: number; correo: string }\n\ntype Contacto = Pick<Usuario, 'correoo'>;`}>
-  <p>«<code>"correoo"</code> no cumple <code>keyof Usuario</code>». <code>Pick</code> sí lo comprueba. Cuando puedas elegir entre los dos, es más seguro.</p>
-</Codigo>
+Se quiere solo el correo, y hay una errata:
+
+<Codigo espera={[2344]} codigo={`interface Usuario { id: number; correo: string }\n\ntype Contacto = Pick<Usuario, 'correoo'>;`} />
+
+<PorQue mensaje={"`'correoo'` no cumple la condición `keyof Usuario`."} porque={"`Pick` está escrito así: `Pick<T, K extends keyof T>`. Su segundo hueco solo admite nombres de propiedades del primero, y las de `Usuario` son `'id' | 'correo'`.\n\n`Omit` no pone esa condición, y por eso la misma errata pasaría callada. Creerías haber quitado un dato que sigue ahí."} arregla={"Corrige el nombre:"} codigo={"interface Usuario { id: number; correo: string }\n\ntype Contacto = Pick<Usuario, 'correo'>;"} />
 
 ## Ahora lo entiendes
 

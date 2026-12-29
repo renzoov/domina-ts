@@ -1,5 +1,5 @@
 ---
-minutos: 10
+minutos: 12
 cabecera: '`infer`: sacar una pieza'
 pregunta: '`Promise<Usuario[]>`. ¿Cómo le dices «dame lo que hay dentro, sea lo que sea»?'
 resumen: Cómo usar infer en un tipo condicional para nombrar una parte de un tipo, con listas, funciones y promesas.
@@ -97,6 +97,21 @@ Se lee: «si `T` es una lista de algo, llama `E` a ese algo y dámelo. Si no, na
 
 Se parece a desestructurar: `const [primero] = lista` saca un valor de una lista. `infer` saca un tipo de otro.
 
+### Una plantilla con un agujero
+
+Piensa en esas cartulinas con una ventanita que se ponen encima de un texto y solo dejan ver una palabra. La cartulina es el molde; la ventanita, `infer`.
+
+Con `Promise<infer P>`, la cartulina tapa `Promise<` y `>`, y por la ventana se ve lo de en medio:
+
+```ts
+type Dentro<T> = T extends Promise<infer P> ? P : T;
+
+type A = Dentro<Promise<number>>; // por la ventana se ve: number
+type B = Dentro<string>;          // la cartulina no encaja: se queda string
+```
+
+Si el texto no tiene esa forma, la cartulina no encaja y no hay nada que mirar. Para eso está la rama del no.
+
 ### Moldes que se usan mucho
 
 | Molde | Saca |
@@ -123,9 +138,11 @@ Toca `u` y `donde`: sus tipos vienen de tres moldes encadenados.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2304]} codigo={`type Elemento<T> = T extends (infer E)[] ? E : E;`}>
-  <p>En la rama del no, <code>E</code> no existe: si no encajó, no hay nada que sacar. Pon <code>never</code>, o el propio <code>T</code>.</p>
-</Codigo>
+Si es una lista, se quiere el elemento. Y si no, también:
+
+<Codigo espera={[2304]} codigo={`type Elemento<T> = T extends (infer E)[] ? E : E;`} />
+
+<PorQue mensaje={"No se encuentra el nombre `E`."} porque={"`E` nace cuando el molde encaja. Si `T` es una lista de textos, `E` es `string`. Si `T` es un número, no ha encajado nada y nadie le ha dado valor a `E`.\n\nPor eso solo existe en la rama del sí, entre `?` y `:`. En la otra ni siquiera es un nombre conocido."} arregla={"Decide qué sale cuando no es una lista. `never` si no tiene sentido; `T` si prefieres dejarlo como estaba:"} codigo={"type Elemento<T> = T extends (infer E)[] ? E : T;\n\ntype A = Elemento<string[]>; // string\ntype B = Elemento<number>;   // number"} />
 
 ## Ahora lo entiendes
 

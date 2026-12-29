@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 10
 cabecera: 'Empujar los `null` a los bordes'
 pregunta: 'Cada función empieza con `if (!usuario) return`. ¿Hace falta en todas?'
 resumen: Cómo comprobar la ausencia una sola vez, en la entrada, para que el resto del programa trabaje con datos seguros.
@@ -104,6 +104,14 @@ La regla: **que las funciones de dentro pidan datos enteros, y que compruebe qui
 - `find`, `Map.get`, `document.querySelector`.
 - Lo guardado en el navegador.
 
+### La revisión en la entrada
+
+En un concierto miran la entrada **en la puerta**. No hay un vigilante en cada fila preguntando otra vez. Si estás sentado, es que alguien ya lo comprobó.
+
+Un programa sin bordes es el otro concierto: `if (!usuario) return` en cada función, por si acaso. Cuesta leerlo, y nadie sabe cuál de todos esos `if` hace falta de verdad.
+
+Pon la comprobación en la puerta y quita el `| null` de los tipos de dentro. Desde ese momento, el compilador hace de vigilante: si alguien intenta colar un usuario que quizá no existe, no compila.
+
 ### Todo o nada
 
 Pasa lo mismo dentro de un objeto. Si `minimo` y `maximo` faltan siempre juntos, no los hagas anulables por separado:
@@ -131,9 +139,11 @@ Cambia `recibo` para que acepte `Pedido | undefined`. Mira cuántas líneas tien
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2345]} codigo={`interface Pedido { id: number; total: number }\nconst recibo = (p: Pedido) => 'Pedido ' + p.id;\n\nconst pedidos: Pedido[] = [];\nrecibo(pedidos.find((p) => p.id === 1));`}>
-  <p>El error sale justo en el borde, que es donde hay que decidir. No lo muevas adentro cambiando <code>recibo</code>.</p>
-</Codigo>
+Se busca un pedido y se imprime su recibo:
+
+<Codigo espera={[2345]} codigo={`interface Pedido { id: number; total: number }\nconst recibo = (p: Pedido) => 'Pedido ' + p.id;\n\nconst pedidos: Pedido[] = [];\nrecibo(pedidos.find((p) => p.id === 1));`} />
+
+<PorQue mensaje={"`Pedido | undefined` no cabe en un parámetro de tipo `Pedido`. `undefined` no cabe en `Pedido`."} porque={"`find` puede no encontrar nada. Este es el borde: el sitio donde un dato dudoso intenta entrar en una función que pide uno entero.\n\nLa tentación es cambiar `recibo` para que acepte `undefined`. El error desaparece aquí, pero `recibo` no sabe qué hacer sin pedido. Devolverá algo raro, y la duda pasará a la siguiente función."} arregla={"Decide aquí, donde sabes qué significa que no esté:"} codigo={"interface Pedido { id: number; total: number }\nconst recibo = (p: Pedido) => 'Pedido ' + p.id;\n\nconst pedidos: Pedido[] = [];\nconst pedido = pedidos.find((p) => p.id === 1);\nconsole.log(pedido ? recibo(pedido) : 'Ese pedido no existe');"} />
 
 ## Ahora lo entiendes
 

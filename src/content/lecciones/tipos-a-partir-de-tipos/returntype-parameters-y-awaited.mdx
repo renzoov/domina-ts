@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: '`ReturnType`, `Parameters` y `Awaited`'
 pregunta: 'Una librería te da una función, pero no exporta el tipo de lo que devuelve. ¿Lo adivinas?'
 resumen: Cómo sacar los tipos de una función ya escrita, lo que devuelve, lo que recibe y lo que hay dentro de una promesa.
@@ -130,9 +130,11 @@ Solo miran la **última** firma. Es un límite conocido.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2344]} codigo={`interface Usuario { nombre: string }\n\ntype Mal = ReturnType<Usuario>;`}>
-  <p>«<code>Usuario</code> no cumple <code>(...args: any) =&gt; any</code>». Un objeto no devuelve nada. Hace falta el tipo de una función.</p>
-</Codigo>
+Se pide el retorno de algo que no es una función:
+
+<Codigo espera={[2344]} codigo={`interface Usuario { nombre: string }\n\ntype Mal = ReturnType<Usuario>;`} />
+
+<PorQue mensaje={"El tipo `Usuario` no cumple la condición `(...args: any) => any`. A `Usuario` le falta la firma de función."} porque={"`(...args: any) => any` quiere decir «cualquier función». `ReturnType` lo exige porque su trabajo es mirar qué hay a la derecha de la flecha. `Usuario` es una ficha de datos: no se llama, así que no devuelve.\n\nSuele pasar cuando se confunde la función con lo que da."} arregla={"Dale el tipo de una función. Si tienes la función, `typeof` lo saca:"} codigo={"function crearUsuario() {\n  return { nombre: 'Ana' };\n}\n\ntype Usuario = ReturnType<typeof crearUsuario>;"} />
 
 ## Ahora lo entiendes
 

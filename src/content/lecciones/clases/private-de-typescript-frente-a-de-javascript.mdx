@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: '`private` de TypeScript frente a `#` de JavaScript'
 pregunta: 'Marcas el saldo como privado. ¿De verdad nadie puede verlo?'
 resumen: Diferencias entre private y las propiedades con almohadilla, qué queda al ejecutar y cuál elegir.
@@ -139,9 +139,11 @@ El segundo resultado enseña `avisos`, y no el saldo.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2341]} codigo={`class Cuenta {\n  private saldo = 100;\n}\n\nconst cuenta = new Cuenta();\ncuenta.saldo = 1000000;`}>
-  <p>«<code>saldo</code> es privada y solo se puede usar dentro de <code>Cuenta</code>». Si hay que cambiarlo, que la clase ofrezca un método: <code>ingresar(cantidad)</code>.</p>
-</Codigo>
+Una cuenta con saldo privado, y un intento de hacerse rico:
+
+<Codigo espera={[2341]} codigo={`class Cuenta {\n  private saldo = 100;\n}\n\nconst cuenta = new Cuenta();\ncuenta.saldo = 1000000;`} />
+
+<PorQue mensaje={"La propiedad `saldo` es privada y solo se puede usar dentro de la clase `Cuenta`."} porque={"El saldo existe y es un número, así que el valor está bien. Lo que falla es **desde dónde** se toca. `private` dice que solo el código escrito entre las llaves de `Cuenta` puede usarlo.\n\nLa razón práctica es que, si solo la clase lo cambia, solo hay un sitio donde buscar cuando el saldo salga mal."} arregla={"Que la clase ofrezca la forma correcta de cambiarlo, con sus reglas dentro:"} codigo={"class Cuenta {\n  private saldo = 100;\n  ingresar(cantidad: number) {\n    if (cantidad <= 0) throw new Error('Cantidad no válida');\n    this.saldo += cantidad;\n  }\n}\n\nconst cuenta = new Cuenta();\ncuenta.ingresar(50);"} />
 
 ## Ahora lo entiendes
 

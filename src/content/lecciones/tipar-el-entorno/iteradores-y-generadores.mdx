@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 11
 cabecera: 'Iteradores y generadores'
 pregunta: '¿Cómo recorres una lista que no cabe en memoria, o que no se acaba nunca?'
 resumen: Qué hace que algo se pueda recorrer, cómo se tipan los generadores y para qué sirven los métodos nuevos de los iteradores.
@@ -81,6 +81,19 @@ Tres palabras que se parecen:
 
 Una lista, un `Map`, un `Set` y un texto son `Iterable`.
 
+### La máquina de números
+
+En la carnicería hay una máquina que da números. No tiene mil papelitos preparados: imprime uno **cuando tiras**. Recuerda por cuál va, y puede seguir para siempre sin ocupar más.
+
+Un iterador es esa máquina. Tirar es llamar a `next()`, y cada vez da un objeto con dos datos:
+
+| | Dice |
+|---|---|
+| `value` | El número que ha salido |
+| `done` | Si ya no quedan |
+
+`for…of` tira por ti hasta que `done` es `true`. Y `yield`, dentro de un generador, es «imprime este y espera».
+
 ### Pide `Iterable`, no una lista
 
 Si tu función solo recorre, acepta cualquier cosa que se recorra:
@@ -101,6 +114,34 @@ suma(new Set([1, 2]));
 Normalmente no hace falta: el tipo sale de los `yield`. Si lo escribes, `Generator<string>` basta.
 
 Tiene tres huecos, `Generator<Da, Devuelve, Recibe>`. Los dos últimos casi nunca se usan: lo que da el `return`, y lo que se le manda con `next(…)`.
+
+### Haz que lo tuyo se pueda recorrer
+
+Una clase tuya puede entrar en un `for…of`. Solo necesita un método llamado `[Symbol.iterator]`, y lo más corto es escribirlo como generador:
+
+```ts
+class Lista {
+  #canciones: string[] = [];
+
+  agregar(cancion: string) {
+    this.#canciones.push(cancion);
+  }
+
+  *[Symbol.iterator](): Generator<string> {
+    yield* this.#canciones;
+  }
+}
+
+const lista = new Lista();
+lista.agregar('Bamboleo');
+for (const cancion of lista) console.log(cancion);
+```
+
+- El asterisco de delante lo convierte en generador.
+- `yield*` entrega, uno a uno, todos los elementos de otra cosa que se recorra.
+- Desde fuera se puede leer la lista, y nadie puede cambiarla: `#canciones` sigue siendo privada.
+
+No hay que escribir `implements Iterable<string>`. Como manda la forma, con tener el método ya lo es. También funciona con `[...lista]` y con `Array.from`.
 
 ### Métodos nuevos
 
@@ -126,9 +167,11 @@ La tercera página no se pide nunca.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2488]} codigo={`const ajustes = { tema: 'oscuro', letra: 16 };\n\nfor (const x of ajustes) {\n  console.log(x);\n}`}>
-  <p>Un objeto corriente no es <code>Iterable</code>. Usa <code>Object.entries(ajustes)</code>, que da una lista de parejas.</p>
-</Codigo>
+Se quieren recorrer los ajustes con un `for…of`:
+
+<Codigo espera={[2488]} codigo={`const ajustes = { tema: 'oscuro', letra: 16 };\n\nfor (const x of ajustes) {\n  console.log(x);\n}`} />
+
+<PorQue mensaje={"El tipo `{ tema: string; letra: number }` tiene que tener un método `[Symbol.iterator]()` que devuelva un iterador."} porque={"`for…of` no sabe recorrer cosas. Se lo pide a la cosa: llama a su método `[Symbol.iterator]` y va cogiendo lo que le dé. Las listas, los textos, los `Map` y los `Set` lo traen. Un objeto corriente, no.\n\nY no es un olvido. ¿Qué tendría que dar, las claves, los valores o las dos cosas? Como hay tres respuestas buenas, hay que decirlo."} arregla={"Di qué quieres recorrer. `Object.entries` da parejas de clave y valor, en una lista:"} codigo={"const ajustes = { tema: 'oscuro', letra: 16 };\n\nfor (const [clave, valor] of Object.entries(ajustes)) {\n  console.log(clave, valor);\n}"} />
 
 ## Ahora lo entiendes
 

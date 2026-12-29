@@ -1,5 +1,5 @@
 ---
-minutos: 11
+minutos: 13
 version: '5.0'
 cabecera: 'Decoradores estándar'
 pregunta: 'Quieres apuntar cada llamada a diez métodos. ¿Copias la misma línea diez veces?'
@@ -126,6 +126,23 @@ Un **decorador** es una función que recibe una pieza de una clase y puede devol
 
 Los **parámetros no** se pueden decorar en el estándar. En el sistema antiguo, sí.
 
+### `accessor`: una propiedad que se puede envolver
+
+Decorar una propiedad normal sirve de poco: el decorador recibe `undefined`, porque el valor aún no existe. No puede enterarse de cuándo se lee o se escribe.
+
+Para eso está la palabra `accessor`:
+
+```ts
+class Radio {
+  accessor volumen = 5;
+}
+
+const radio = new Radio();
+radio.volumen = 8;
+```
+
+Por fuera es una propiedad como las demás. Por dentro se crean un valor privado, un `get` y un `set`. Un decorador sí puede envolver esos dos, y así avisar cada vez que cambia. Lo usan las librerías que redibujan la pantalla cuando un dato cambia.
+
 ### Decoradores con datos
 
 `@limite(3)` es una función que **devuelve** un decorador. Primero se llama con el 3, y lo que sale se aplica al método.
@@ -148,9 +165,11 @@ Los tipos `T`, `A` y `R` son genéricos: el decorador sirve para cualquier méto
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[1241, 1270]} codigo={`function soloTextos(metodo: () => string, contexto: ClassMethodDecoratorContext) {\n  return metodo;\n}\n\nclass Reloj {\n  @soloTextos\n  hora() { return 10; }\n}`}>
-  <p>El decorador pide un método que devuelva texto, y <code>hora</code> devuelve un número. Los decoradores estándar <strong>se comprueban</strong> como cualquier función.</p>
-</Codigo>
+Un decorador pensado para métodos que devuelven texto, puesto sobre uno que devuelve un número:
+
+<Codigo espera={[1241, 1270]} codigo={`function soloTextos(metodo: () => string, contexto: ClassMethodDecoratorContext) {\n  return metodo;\n}\n\nclass Reloj {\n  @soloTextos\n  hora() { return 10; }\n}`} />
+
+<PorQue mensaje={"No se puede usar como decorador de este método: `() => number` no cabe en `() => string`. Y lo que devuelve el decorador tampoco cabe en el sitio del método."} porque={"`@soloTextos hora()` es, por dentro, `soloTextos(hora, contexto)`. El compilador comprueba esa llamada como cualquier otra, y `hora` no da un texto.\n\nEl segundo mensaje mira la vuelta. El decorador devuelve un método que da texto, y lo pondría en lugar de `hora`. Quien llame a `hora()` esperando un número recibiría otra cosa."} arregla={"Hazlo genérico: que acepte cualquier método y devuelva uno igual. Los genéricos se explican en la sección 10:"} codigo={"function igual<M extends () => unknown>(metodo: M, contexto: ClassMethodDecoratorContext): M {\n  return metodo;\n}\n\nclass Reloj {\n  @igual\n  hora() { return 10; }\n}"} />
 
 ## Ahora lo entiendes
 

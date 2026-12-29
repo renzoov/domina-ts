@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Node.js'
 pregunta: 'Lees un archivo y `texto.trim` no existe. ¿Qué has leído?'
 resumen: Cómo trabajar con los tipos de Node, leer archivos y argumentos, y tratar sus errores.
@@ -83,7 +83,11 @@ Un servidor, con lo que trae Node:
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Una costumbre de CommonJS" enlaza={N} oculta={['package.json']} archivos={{ ...B, 'app.ts': "import { join } from 'node:path';\n\nconst ruta = join(document.title, 'datos.json');\nconsole.log(ruta);" }} espera={[2584]} dice="En Node no hay página. Que dé error es la prueba de que `lib` está bien puesto." />
+En Node, se usa algo de la página:
+
+<Proyecto titulo="Una costumbre de CommonJS" enlaza={N} oculta={['package.json']} archivos={{ ...B, 'app.ts': "import { join } from 'node:path';\n\nconst ruta = join(document.title, 'datos.json');\nconsole.log(ruta);" }} espera={[2584]} />
+
+<PorQue mensaje={"No se encuentra el nombre `document`. ¿Hay que cambiar la biblioteca de destino? Prueba a incluir `dom` en la opción `lib`."} porque={"`document` es la página que enseña el navegador. Node no tiene ventana ni página, así que ese nombre no existe. Al ejecutar, el programa se pararía.\n\nCuidado con el consejo del mensaje. Si añades `dom`, el error desaparece y el fallo se queda: solo le habrás dicho al compilador que existe algo que no existe."} arregla={"Usa lo que Node sí tiene. `import.meta.dirname` es la carpeta de este archivo:"} texto={"import { join } from 'node:path';\n\nconst ruta = join(import.meta.dirname, 'datos.json');\nconsole.log(ruta);"} />
 
 ## Ahora lo entiendes
 

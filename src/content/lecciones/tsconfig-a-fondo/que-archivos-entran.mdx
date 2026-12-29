@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Qué archivos entran'
 pregunta: 'Hay un error clarísimo en `pruebas/`, y `tsc` dice que todo está bien. ¿Lo ha mirado?'
 resumen: Cómo decide TypeScript qué archivos revisar con include, exclude y files, y por qué types viene vacío desde la versión 6.
@@ -91,7 +91,11 @@ Lo que entra en este proyecto es un solo archivo, porque `files` lo dice.
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Una lista con un nombre mal escrito" archivos={{ 'tsconfig.json': '{\n  "files": ["src/ap.ts"],\n  "compilerOptions": { "noEmit": true }\n}', 'src/app.ts': 'export const listo = true;' }} espera={[6053]} dice="Con `files`, cada nombre tiene que existir. Con `include`, un patrón que no encuentra nada solo falla si no entra ningún archivo." />
+Una lista exacta de archivos, con una errata:
+
+<Proyecto titulo="Una lista con un nombre mal escrito" archivos={{ 'tsconfig.json': '{\n  "files": ["src/ap.ts"],\n  "compilerOptions": { "noEmit": true }\n}', 'src/app.ts': 'export const listo = true;' }} espera={[6053]} />
+
+<PorQue mensaje={"No se encuentra el archivo `src/ap.ts`. Está en el programa porque lo pide la lista `files`."} porque={"`files` es una lista de invitados con nombre y apellido. Si alguien no aparece, algo va mal, y te lo dice.\n\n`include` es más bien «los que estén en esta sala». Si la sala tiene menos gente de la que creías, no protesta. Solo falla si está vacía. Por eso un error en `include` se nota tarde."} arregla={"Corrige el nombre, o usa `include`, que es lo normal en un proyecto que crece:"} texto={"{\n  \"include\": [\"src\"],\n  \"compilerOptions\": { \"noEmit\": true }\n}"} />
 
 ## Ahora lo entiendes
 

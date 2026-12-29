@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Constructores que guían con tipos'
 pregunta: 'Para enviar una petición hace falta una dirección. ¿Puede el editor no ofrecerte `enviar` hasta que la pongas?'
 resumen: Cómo diseñar una API por pasos en TypeScript para que cada paso ofrezca solo lo que toca y no se pueda usar a medias.
@@ -147,9 +147,11 @@ Borra `.url('/libros')` y mira cómo se queja la línea siguiente.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2339]} codigo={`interface Lista { enviar(): string }\ninterface SinUrl { url(d: string): Lista }\ndeclare function peticion(): SinUrl;\n\npeticion().enviar();`}>
-  <p>«<code>enviar</code> no existe en <code>SinUrl</code>». El nombre del tipo cuenta qué falta. Elígelo pensando en este mensaje.</p>
-</Codigo>
+Se intenta enviar antes de decir a dónde:
+
+<Codigo espera={[2339]} codigo={`interface Lista { enviar(): string }\ninterface SinUrl { url(d: string): Lista }\ndeclare function peticion(): SinUrl;\n\npeticion().enviar();`} />
+
+<PorQue mensaje={"La propiedad `enviar` no existe en el tipo `SinUrl`."} porque={"`peticion()` devuelve el primer paso, y ahí solo hay una cosa que hacer: `url`. `enviar` vive en el paso siguiente, `Lista`, al que se llega después de poner la dirección.\n\nNo hay ninguna regla nueva. Es el error de siempre, «eso no existe aquí». El diseño consiste en **elegir qué existe en cada momento**. Y el nombre del tipo, `SinUrl`, le dice al lector qué le falta."} arregla={"Pasa por el paso que falta:"} codigo={"interface Lista { enviar(): string }\ninterface SinUrl { url(d: string): Lista }\ndeclare function peticion(): SinUrl;\n\npeticion().url('/libros').enviar();"} />
 
 ## Ahora lo entiendes
 

@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 10
 cabecera: '`unknown`: cualquier cosa, con cuidado'
 pregunta: 'Llega un dato y no sabes qué es. ¿Cómo se dice eso sin rendirse?'
 resumen: Qué es unknown, en qué se diferencia de any y cómo pasar de no saber nada a un tipo concreto.
@@ -107,6 +107,12 @@ El mismo dato, tres actitudes:
 - **Lo que solo pasas de largo**: una función que registra cualquier valor.
 - **En lugar de `any`**, siempre que dudes.
 
+### Un paquete sin remitente
+
+Llega un paquete a tu puerta y no sabes de quién es. Con `any` lo abres a oscuras y metes la mano. Con `unknown` lo dejas en la mesa, miras la etiqueta y decides.
+
+El paquete es el mismo. Lo que cambia es que no puedes saltarte el paso de mirar.
+
 ### Cómo salir
 
 Con las preguntas de la sección 5: `typeof`, `instanceof`, `in`, `Array.isArray` o una guarda propia. Cada una lo hace más pequeño.
@@ -130,9 +136,11 @@ Toca `x` en cada línea. Cambia el orden de las comprobaciones y mira cuáles de
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={`const dato: unknown = 'hola';\nconst texto: string = dato;`}>
-  <p>Tú ves el <code>'hola'</code>, pero dijiste que <code>dato</code> era <code>unknown</code>, y el compilador te hace caso. Si sabes el tipo, no lo escondas; si no, pregunta.</p>
-</Codigo>
+Un valor que claramente es un texto, guardado como `unknown`:
+
+<Codigo espera={[2322]} codigo={`const dato: unknown = 'hola';\nconst texto: string = dato;`} />
+
+<PorQue mensaje={"El tipo `unknown` no cabe en `string`."} porque={"Tú ves `'hola'` en la línea de arriba. El compilador ve lo que escribiste después de los dos puntos: `unknown`. Una anotación manda sobre el valor, y al ponerla le dijiste «olvida lo que sabes».\n\nEn `unknown` cabe todo, pero él no cabe en casi nada. Meter es fácil; sacar exige mirar."} arregla={"Si sabes lo que es, no lo escondas. Si no lo sabes, pregunta antes de usarlo:"} codigo={"const dato: unknown = 'hola';\n\nif (typeof dato === 'string') {\n  const texto: string = dato;\n  console.log(texto);\n}"} />
 
 ## Ahora lo entiendes
 

@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Cambiar modificadores y renombrar claves'
 pregunta: 'De `nombre` y `edad` quieres sacar `getNombre` y `getEdad`. ¿Pueden los tipos escribir nombres nuevos?'
 resumen: Cómo quitar ? y readonly en un tipo mapeado y cómo renombrar o eliminar propiedades con as.
@@ -126,9 +126,11 @@ Toca `lectores` y mira su tipo. Añade `ciudad` al usuario y prueba `lectores.ge
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={"type Lectores<T> = {\n  [K in keyof T as `get${K}`]: () => T[K];\n};"}>
-  <p>Una clave puede ser un texto, un número o un símbolo, y un símbolo no cabe en una plantilla. Quédate solo con los textos: <code>keyof T &amp; string</code>.</p>
-</Codigo>
+Por cada propiedad se quiere un `getAlgo`, con el nombre de la clave dentro:
+
+<Codigo espera={[2322]} codigo={"type Lectores<T> = {\n  [K in keyof T as `get${K}`]: () => T[K];\n};"} />
+
+<PorQue mensaje={"El tipo `K` no cabe en `string | number | bigint | boolean | null | undefined`."} porque={"Esa lista tan larga es todo lo que se puede meter en una plantilla de texto. Mira qué falta: los **símbolos**.\n\n`keyof T` incluye las tres clases de clave que admite JavaScript: textos, números y símbolos. Un símbolo es una clave sin nombre escrito, así que no hay nada que poner detrás de `get`. Tu objeto quizá no tenga ninguno, pero este tipo tiene que valer para cualquiera."} arregla={"Quédate solo con las claves que son textos, con `& string`. De paso, `Capitalize` pone la mayúscula:"} codigo={"type Lectores<T> = {\n  [K in keyof T & string as `get${Capitalize<K>}`]: () => T[K];\n};"} />
 
 ## Ahora lo entiendes
 

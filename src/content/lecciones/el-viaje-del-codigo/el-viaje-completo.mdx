@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 pregunta: 'Escribes `tsc` y, un instante después, aparece un `.js`. ¿Qué ha pasado en medio?'
 resumen: Las cinco etapas del compilador de TypeScript, qué produce cada una y por qué un error de tipos no impide crear el JavaScript.
 ejercicios:
@@ -130,9 +130,11 @@ Cambia `number` por `string[]` y fallará: solo sabe quitar **una** pieza detrá
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[1109]} codigo={`const total = ;`}>
-  <p>«Se esperaba una expresión». Este error no es de tipos: es del <strong>parser</strong>, que se ha quedado con un hueco en el árbol. Los códigos que empiezan por 1 y tienen cuatro cifras son suyos; los que empiezan por 2, del checker.</p>
-</Codigo>
+Una línea a medio escribir:
+
+<Codigo espera={[1109]} codigo={`const total = ;`} />
+
+<PorQue mensaje={"Se esperaba una expresión."} porque={"Este error no es de tipos. El **parser** estaba montando el árbol: vio `const`, un nombre y un `=`, y ahora le toca un valor. En su lugar hay un punto y coma, y el árbol se queda con un hueco.\n\nEl número lo confirma. Los códigos de cuatro cifras que empiezan por 1 son del parser. Los que empiezan por 2, del checker, que trabaja después."} arregla={"Pon el valor que falta:"} codigo={"const total = 12;"} />
 
 ## Ahora lo entiendes
 

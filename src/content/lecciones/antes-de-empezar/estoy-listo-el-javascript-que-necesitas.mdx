@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: '¿Estoy listo? El JavaScript que necesitas'
 pregunta: 'TypeScript da por hecho que ya sabes JavaScript. ¿Cuánto hace falta de verdad?'
 resumen: Las siete ideas de JavaScript que conviene tener claras antes de aprender TypeScript, con ejemplos cortos para comprobarlo.
@@ -124,12 +124,13 @@ Lee, toca los nombres y mira sus tipos. Después cambia `filter` para quedarte c
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2339]} codigo={ESPERA}>
-  <p>«La propiedad <code>toUpperCase</code> no existe en <code>Promise&lt;string&gt;</code>». <code>cargar</code> es <code>async</code>: entrega una promesa de texto, no el texto.</p>
-  <p>Falta esperar: <code>const resultado = await cargar();</code></p>
-</Codigo>
+`cargar` devuelve el texto `'listo'`, y después quieres pasarlo a mayúsculas.
+
+<Codigo espera={[2339]} codigo={ESPERA} />
 
 `Promise<string>` se lee «una promesa que, cuando termine, da un `string`». Lo que va entre `< >` completa al tipo de fuera.
+
+<PorQue mensaje={"La propiedad `toUpperCase` no existe en `Promise<string>`."} porque={"Al poner `async` delante, la función ya no entrega el texto: entrega una **promesa** de texto. Es como el número que te dan en la panadería. No es el pan; es el derecho a recogerlo cuando esté.\n\nLos textos tienen `toUpperCase`. Las promesas no: tienen `then` y `catch`. Por eso el mensaje nombra a `Promise<string>` y no a `string`."} arregla={"Espera a que termine, con `await`. Lo que queda ya es el texto:"} codigo={"async function cargar() {\n  return 'listo';\n}\nconst resultado = await cargar();\nresultado.toUpperCase();"} />
 
 ## Ahora lo entiendes
 

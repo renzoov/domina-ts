@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: '`enum` numérico y de texto'
 pregunta: 'Casi todo lo de TypeScript se borra. Un `enum`, no. ¿En qué se convierte?'
 resumen: Qué es un enum, qué JavaScript genera, en qué se diferencian los numéricos de los de texto y qué sorpresas guardan.
@@ -133,9 +133,11 @@ Cambia `Estado.Nuevo` por `'nuevo'` en la última parte y mira el aviso.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={`enum Rol { Admin = 'admin', Lector = 'lector' }\n\nconst mio: Rol = 'admin';`}>
-  <p>El valor es el mismo, pero el <code>enum</code> pide su nombre: <code>Rol.Admin</code>. Molesta sobre todo con datos de fuera, que siempre llegan como textos.</p>
-</Codigo>
+El valor de `Rol.Admin` es `'admin'`. ¿Vale escribirlo directamente?
+
+<Codigo espera={[2322]} codigo={`enum Rol { Admin = 'admin', Lector = 'lector' }\n\nconst mio: Rol = 'admin';`} />
+
+<PorQue mensaje={"`'admin'` no cabe en el tipo `Rol`."} porque={"Al ejecutar serían idénticos. El compilador no lo admite porque en un `enum` manda **el nombre**: quiere que pases por `Rol.Admin`. Así, si mañana el valor cambia a `'administrador'`, solo se toca en un sitio.\n\nEl precio se paga con los datos de fuera. Un servidor manda textos, no miembros de tu `enum`, y hay que comprobarlos y traducirlos."} arregla={"Usa el nombre:"} codigo={"enum Rol { Admin = 'admin', Lector = 'lector' }\n\nconst mio: Rol = Rol.Admin;"} />
 
 ## Ahora lo entiendes
 

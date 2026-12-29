@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'El *checker*: el corazón'
 pregunta: 'Escribes una función que se llama a sí misma y TypeScript dice que no sabe qué devuelve. ¿No era capaz de deducirlo todo?'
 resumen: Las dos preguntas que responde el checker, por qué calcula los tipos solo cuando los necesita y qué pasa cuando una respuesta depende de sí misma.
@@ -165,9 +165,11 @@ Un checker que calcula cuando le preguntan. Fíjate en que `sinUsar` está mal y
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2363]} codigo={`const precio = 8;\nconst cantidad = '2';\nconst total = precio * cantidad;`}>
-  <p>«El lado derecho de una operación aritmética debe ser <code>any</code>, <code>number</code>, <code>bigint</code> o un <code>enum</code>». Al ejecutar daría 16. El checker sabe multiplicar, y prefiere que lo digas tú: <code>Number(cantidad)</code>.</p>
-</Codigo>
+Un texto que parece un número, dentro de una multiplicación:
+
+<Codigo espera={[2363]} codigo={`const precio = 8;\nconst cantidad = '2';\nconst total = precio * cantidad;`} />
+
+<PorQue mensaje={"El lado derecho de una operación aritmética tiene que ser de tipo `any`, `number`, `bigint` o un `enum`."} porque={"El checker se hace la primera pregunta: ¿qué tipo tiene `cantidad`? `'2'`, un texto. Y conoce la regla de `*`: a los dos lados, números.\n\nAl ejecutar daría 16, porque JavaScript convierte el texto sin decir nada. Pero con `+` daría `'82'`. Como el resultado depende del operador, TypeScript no quiere conversiones a escondidas."} arregla={"Conviértelo tú, a la vista de todos:"} codigo={"const precio = 8;\nconst cantidad = '2';\nconst total = precio * Number(cantidad);"} />
 
 ## Ahora lo entiendes
 

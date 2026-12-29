@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 10
 cabecera: 'Exhaustividad con `never`'
 pregunta: 'Añades un caso nuevo. ¿Cómo encuentras todos los `switch` que se han quedado cortos?'
 resumen: Cómo usar never para que el compilador señale cada sitio donde falta tratar un caso de una unión.
@@ -141,6 +141,14 @@ function nunca(x: never): never {
 
 Cumple dos papeles. Al compilar, señala el caso que falta. Al ejecutar, si llega un dato raro de fuera, lo dice alto en vez de seguir como si nada.
 
+### ¿Por qué el error sale justo ahí?
+
+Con `type Pago = 'tarjeta' | 'efectivo'` y los dos casos tratados, en el `default` no queda ninguna opción: `x` es `never`, y `nunca` lo acepta.
+
+Añades `'bizum'` y no tocas el `switch`. Ahora al `default` sí puede llegar algo: `'bizum'`. Y `'bizum'` no cabe en `never`. El mensaje lo dice con todas las letras: `Type '"bizum"' is not assignable to type 'never'`.
+
+El compilador te ha dado el nombre del caso que falta y el archivo donde falta. En un proyecto con veinte `switch`, eso es una lista de tareas.
+
 ### Tres maneras
 
 | Manera | Va bien cuando |
@@ -170,9 +178,11 @@ Añade `'cripto'` a `Pago`. El error sale en el `default`, con su nombre.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2366]} codigo={`type Luz = 'roja' | 'ambar' | 'verde';\n\nfunction segundos(luz: Luz): number {\n  switch (luz) {\n    case 'roja': return 30;\n    case 'verde': return 25;\n  }\n}`}>
-  <p>«Puede terminar sin <code>return</code>, y el tipo no incluye <code>undefined</code>». Falta <code>'ambar'</code>. Este mensaje avisa, pero no te dice cuál es; <code>nunca</code>, sí.</p>
-</Codigo>
+Un semáforo con tres luces y un `switch` con dos:
+
+<Codigo espera={[2366]} codigo={`type Luz = 'roja' | 'ambar' | 'verde';\n\nfunction segundos(luz: Luz): number {\n  switch (luz) {\n    case 'roja': return 30;\n    case 'verde': return 25;\n  }\n}`} />
+
+<PorQue mensaje={"La función puede terminar sin `return`, y su tipo de retorno no incluye `undefined`."} porque={"Prometiste devolver un `number` siempre. El compilador siguió cada camino: `'roja'` devuelve 30, `'verde'` devuelve 25, y `'ambar'` no entra en ningún `case`. Sale por abajo del `switch` y la función acaba sin devolver nada.\n\nEl aviso existe gracias al `: number`. Sin él, el compilador habría deducido `30 | 25 | undefined` y se habría quedado tan tranquilo."} arregla={"Trata el caso que falta. Con `nunca` al final, la próxima vez el mensaje te dirá además **cuál** es:"} codigo={"type Luz = 'roja' | 'ambar' | 'verde';\nfunction nunca(x: never): never { throw new Error('Caso sin tratar: ' + x); }\n\nfunction segundos(luz: Luz): number {\n  switch (luz) {\n    case 'roja': return 30;\n    case 'verde': return 25;\n    case 'ambar': return 3;\n    default: return nunca(luz);\n  }\n}"} />
 
 ## Ahora lo entiendes
 

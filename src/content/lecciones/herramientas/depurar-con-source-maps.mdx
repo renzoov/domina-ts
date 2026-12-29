@@ -1,5 +1,5 @@
 ---
-minutos: 7
+minutos: 8
 cabecera: 'Depurar con *source maps*'
 pregunta: 'El error dice `app.js:2:18`, y tu archivo es `app.ts`. ¿Dónde está el fallo?'
 resumen: Qué es un source map, cómo activarlo y cómo hacer que los errores y el depurador señalen tu TypeScript.
@@ -100,9 +100,11 @@ Un mapa de juguete: saber de qué línea viene cada una, después de quitar algu
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[18048]} codigo={`interface Libro {\n  titulo: string;\n}\n\nfunction abrir(libro?: Libro) {\n  return libro.titulo;\n}`}>
-  <p>El fallo del principio, sin el <code>!</code>. El mejor depurador es el que te ahorra depurar.</p>
-</Codigo>
+El fallo del principio, sin el `!` que lo tapaba:
+
+<Codigo espera={[18048]} codigo={`interface Libro {\n  titulo: string;\n}\n\nfunction abrir(libro?: Libro) {\n  return libro.titulo;\n}`} />
+
+<PorQue mensaje={"`libro` puede ser `undefined`."} porque={"El `?` de `libro?` dice que se puede llamar a `abrir()` sin nada. En ese caso, `libro.titulo` es leer de `undefined`, y el programa se para.\n\nCon el `!`, el compilador callaba y tú acababas con el depurador abierto, siguiendo el error hasta aquí. Sin él, lo sabes antes de ejecutar. El mejor depurador es el que te ahorra depurar."} arregla={"Decide qué pasa cuando no hay libro:"} codigo={"interface Libro {\n  titulo: string;\n}\n\nfunction abrir(libro?: Libro) {\n  return libro?.titulo ?? 'Sin título';\n}"} />
 
 ## Ahora lo entiendes
 

@@ -1,5 +1,5 @@
 ---
-minutos: 10
+minutos: 11
 cabecera: 'Que los estados imposibles no se puedan escribir'
 pregunta: 'La pantalla enseña «Cargando…» y un error a la vez. ¿Quién lo permitió?'
 resumen: Cómo modelar los estados de una pantalla con una unión para que las combinaciones sin sentido no compilen.
@@ -141,9 +141,11 @@ Intenta poner `libros` en la fase `'cargando'`.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2353]} codigo={`type Pantalla =\n  | { fase: 'cargando' }\n  | { fase: 'listo'; libros: string[] };\n\nconst p: Pantalla = { fase: 'cargando', libros: [] };`}>
-  <p>«<code>libros</code> no existe en <code>{"{ fase: 'cargando' }"}</code>». La combinación que antes era un fallo en pantalla ahora es una línea en rojo.</p>
-</Codigo>
+Una pantalla que está cargando y a la vez ya tiene libros:
+
+<Codigo espera={[2353]} codigo={`type Pantalla =\n  | { fase: 'cargando' }\n  | { fase: 'listo'; libros: string[] };\n\nconst p: Pantalla = { fase: 'cargando', libros: [] };`} />
+
+<PorQue mensaje={"Un objeto literal solo puede llevar propiedades conocidas, y `libros` no existe en `{ fase: 'cargando' }`."} porque={"La etiqueta dice `'cargando'`, y en esa fase no hay libros. El compilador compara solo con esa opción y encuentra algo que no le corresponde.\n\nCon interruptores sueltos, `{ cargando: true, libros: [] }` habría compilado. Después alguien se preguntaría si pintar la lista o el «Cargando…». Aquí la pregunta no llega a existir."} arregla={"Escribe la fase con lo suyo. Al llegar los libros, se cambia el estado entero:"} codigo={"type Pantalla =\n  | { fase: 'cargando' }\n  | { fase: 'listo'; libros: string[] };\n\nlet p: Pantalla = { fase: 'cargando' };\np = { fase: 'listo', libros: ['Momo'] };"} />
 
 ## Ahora lo entiendes
 

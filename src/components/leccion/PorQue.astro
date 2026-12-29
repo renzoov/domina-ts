@@ -1,0 +1,17 @@
+---
+// Explica un error: el mensaje en español, por qué pasa y cómo se arregla. El arreglo pasa por el compilador al construir la web.
+import type { Opciones } from '../../motor/nucleo';
+import { enLinea, pinta } from '../../util/pinta';
+import { revisa } from '../../util/revisa';
+interface Props { /** El mensaje, traducido a palabras sencillas */ mensaje: string; /** Párrafos separados por una línea en blanco */ porque: string; arregla: string; /** El mismo código, arreglado */ codigo?: string; opciones?: Opciones; /** Arreglo que no es TypeScript, o que son varios archivos: se enseña sin comprobar */ texto?: string }
+const { mensaje, porque, arregla, codigo, opciones, texto } = Astro.props;
+if (codigo) await revisa(codigo, { opciones, donde: 'Arreglo' });
+---
+<div class="pq-e">
+  <div class="m"><h3>El mensaje, en español</h3><p set:html={enLinea(mensaje)} /></div>
+  <div><h3>Por qué pasa</h3>{porque.split('\n\n').map((p) => <p set:html={enLinea(p)} />)}</div>
+  <div class="a"><h3>Cómo se arregla</h3><p set:html={enLinea(arregla)} />{(codigo ?? texto) && <pre class="cod" tabindex="0"><code set:html={pinta(codigo ?? texto!)} /></pre>}</div>
+</div>
+<style>
+  .pq-e{display:grid;gap:18px;margin-top:16px;padding-left:18px;border-left:4px solid var(--a3)}h3{margin:0 0 5px!important;font-size:1.1rem!important;color:var(--a3)}.m h3{color:var(--no)}.a h3{color:var(--ok)}p{max-width:68ch;color:var(--texto2)}p+p{margin-top:8px}.cod{margin-top:12px;border:1px solid color-mix(in srgb,var(--ok) 55%,var(--fondo));border-radius:var(--r)}
+</style>

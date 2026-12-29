@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 10
 version: '5.5'
 cabecera: 'Heredar: `extends` y `${configDir}`'
 pregunta: 'Seis proyectos con las mismas opciones copiadas. Cambias una. ¿En cuántos sitios?'
@@ -58,6 +58,22 @@ Una base en otra carpeta. El problema son las rutas:
 | Una lista, como `lib` o `types` | Se reemplaza entera |
 | `references` | No se hereda |
 
+### Las rutas son del archivo que las escribe
+
+Es lo que más confunde. Si la base está en `config/base.json` y pone `"outDir": "dist"`, esa carpeta es `config/dist`, **no** la de tu proyecto. Una ruta se cuenta desde donde está escrita, no desde donde se hereda.
+
+Para eso existe `${configDir}`. Quiere decir «la carpeta del `tsconfig` que me está usando»:
+
+```json
+{
+  "compilerOptions": {
+    "outDir": "${configDir}/dist"
+  }
+}
+```
+
+Con ella, una sola base sirve para seis proyectos, y cada uno deja lo suyo en su sitio.
+
 ### Bases ya hechas
 
 `extends` también acepta un paquete. La comunidad mantiene unos para cada entorno, en `@tsconfig`:
@@ -98,7 +114,11 @@ En la práctica se ve así: una base con lo que exige el equipo, y encima lo de 
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Un nombre mal escrito" archivos={{ 'tsconfig.json': '{\n  "extends": "./bse.json"\n}', 'base.json': '{}', 'app.ts': 'export {};' }} espera={[5083]} dice="Si la base no aparece, se queja. Que no lo haga con una carpeta que no existe es otra historia: esa solo la notas porque faltan archivos." />
+Se hereda de una base, con una letra de menos:
+
+<Proyecto titulo="Un nombre mal escrito" archivos={{ 'tsconfig.json': '{\n  "extends": "./bse.json"\n}', 'base.json': '{}', 'app.ts': 'export {};' }} espera={[5083]} />
+
+<PorQue mensaje={"No se puede leer el archivo `bse.json`."} porque={"`extends` busca exactamente ese archivo. Sin la base, el compilador no sabe con qué reglas revisar, y por eso para en vez de seguir.\n\nNo siempre avisa así. Si te equivocas en una carpeta de `include`, no hay error: simplemente entran menos archivos. Un nombre de archivo se comprueba; un patrón, no."} arregla={"Corrige el nombre. La ruta se cuenta desde el archivo que la escribe:"} texto={"{\n  \"extends\": \"./base.json\"\n}"} />
 
 ## Ahora lo entiendes
 

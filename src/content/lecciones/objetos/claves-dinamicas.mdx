@@ -1,5 +1,5 @@
 ---
-minutos: 11
+minutos: 12
 cabecera: 'Claves dinámicas'
 pregunta: 'Cuentas cuántas veces sale cada palabra. No sabes qué palabras habrá. ¿Cómo describes ese objeto?'
 resumen: Índices, Record y noUncheckedIndexedAccess. Cómo tipar un objeto cuyas claves no conoces y no llevarte sorpresas al leerlo.
@@ -138,10 +138,11 @@ Comprobar antes de usar funciona con la opción y sin ella. Es la costumbre que 
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[7053]} codigo={`const precios = { taza: 8, libro: 15 };\n\nfunction precio(nombre: string) {\n  return precios[nombre];\n}`}>
-  <p>«Un <code>string</code> no sirve para entrar en este objeto». Solo tiene <code>taza</code> y <code>libro</code>, y <code>nombre</code> podría ser cualquier cosa.</p>
-  <p>O limitas el parámetro, <code>nombre: keyof typeof precios</code>, o declaras <code>precios</code> como <code>Record&lt;string, number&gt;</code> y compruebas.</p>
-</Codigo>
+`precio` recibe el nombre de un producto y lo busca en el objeto:
+
+<Codigo espera={[7053]} codigo={`const precios = { taza: 8, libro: 15 };\n\nfunction precio(nombre: string) {\n  return precios[nombre];\n}`} />
+
+<PorQue mensaje={"`string` no sirve para entrar en este objeto: no tiene una firma de índice para textos."} porque={"`precios` tiene dos claves conocidas, `taza` y `libro`. `nombre` es un `string`, que puede ser `'taza'` y también `'camion'`. En ese caso no hay ningún precio, y el resultado sería `undefined`.\n\nComo no puede saber qué tipo sale, el compilador tendría que poner `any`. Con `strict` prefiere avisarte."} arregla={"Si las claves son esas y no más, pide una de ellas. `keyof typeof precios` es `'taza' | 'libro'`:"} codigo={"const precios = { taza: 8, libro: 15 };\n\nfunction precio(nombre: keyof typeof precios) {\n  return precios[nombre];\n}\nprecio('taza');"} />
 
 ## Ahora lo entiendes
 

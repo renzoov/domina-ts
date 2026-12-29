@@ -1,5 +1,5 @@
 ---
-minutos: 10
+minutos: 11
 version: '7.0'
 cabecera: 'De TypeScript 6 a 7'
 pregunta: 'El mismo proyecto se revisa diez veces más rápido, con el mismo lenguaje. ¿Qué has cambiado?'
@@ -111,7 +111,11 @@ VS Code tiene una extensión de TypeScript 7. Si algo va raro, se apaga desde la
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Un archivo suelto" args={['app.ts']} archivos={{ 'app.ts': 'export const listo = true;', 'tsconfig.json': '{\n  "compilerOptions": { "noEmit": true }\n}' }} espera={[5112]} dice="Antes se ignoraba tu `tsconfig` sin decir nada. Ahora se niega. Escribe `npx tsc`, o añade `--ignoreConfig` si de verdad quieres eso." />
+Se quiere revisar un solo archivo, y se escribe su nombre:
+
+<Proyecto titulo="Un archivo suelto" args={['app.ts']} archivos={{ 'app.ts': 'export const listo = true;', 'tsconfig.json': '{\n  "compilerOptions": { "noEmit": true }\n}' }} espera={[5112]} />
+
+<PorQue mensaje={"Hay un `tsconfig.json`, pero no se cargará si das archivos en la orden. Usa `--ignoreConfig` para saltarte este aviso."} porque={"Son dos formas distintas de decir qué se revisa: la lista del `tsconfig` o la que escribes a mano. Antes ganaba la tuya, y tu configuración entera se ignoraba **sin decirlo**. Salían errores que en el editor no estaban, o dejaban de salir los que sí.\n\nAhora se para y te pregunta cuál quieres."} arregla={"Casi siempre quieres la primera, el proyecto entero con sus opciones:"} texto={"npx tsc"} />
 
 ## Ahora lo entiendes
 

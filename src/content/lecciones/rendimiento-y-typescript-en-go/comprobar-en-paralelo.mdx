@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: 'Comprobar en paralelo'
 pregunta: 'Con cuatro trabajadores va más rápido que con uno. ¿Y con dieciséis, cuatro veces más todavía?'
 resumen: Qué partes del compilador se reparten entre hilos, por qué repetir trabajo compensa y cuándo tocar --checkers y --builders.
@@ -125,9 +125,11 @@ Lo que se reparte baja; lo que no, se queda; y lo repetido sube. Busca el mejor 
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={`const pesos = [900, 100, 600];\n\nconst trabajos: number[] = pesos.map(async (p) => p * 2);`}>
-  <p>Repartir trabajo en tu propio código también tiene su error típico. Al lanzar varias cosas a la vez no tienes números, sino <strong>promesas</strong> de números. Falta <code>await Promise.all(…)</code>.</p>
-</Codigo>
+Repartir trabajo en tu propio código también tiene su error típico:
+
+<Codigo espera={[2322]} codigo={`const pesos = [900, 100, 600];\n\nconst trabajos: number[] = pesos.map(async (p) => p * 2);`} />
+
+<PorQue mensaje={"`Promise<number>[]` no cabe en `number[]`. `Promise<number>` no cabe en `number`."} porque={"`map` llama a la función una vez por cada peso, y una función `async` contesta al momento con una promesa. Al terminar el `map`, los tres trabajos están **en marcha**, no terminados. Tienes tres resguardos, no tres resultados."} arregla={"`Promise.all` espera a los tres y da la lista de resultados, en el mismo orden:"} codigo={"const pesos = [900, 100, 600];\n\nconst trabajos: number[] = await Promise.all(pesos.map(async (p) => p * 2));\nexport {};"} />
 
 ## Ahora lo entiendes
 

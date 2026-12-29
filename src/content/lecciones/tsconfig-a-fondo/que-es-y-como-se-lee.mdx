@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 pregunta: 'Clonas un proyecto y su `tsconfig.json` tiene cuarenta líneas. ¿Por cuál empiezas?'
 resumen: Qué es tsconfig.json, qué partes tiene, cómo crear uno y cómo saber qué opciones están activas de verdad.
 ejercicios:
@@ -132,7 +132,11 @@ El compilador revisa las opciones y los archivos. Cambia `strict` por `false` y 
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Opciones de otra época" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "target": "es5",\n    "moduleResolution": "node",\n    "baseUrl": "."\n  }\n}', 'app.ts': 'export {};' }} espera={[5108, 5108, 5102]} dice="Es un `tsconfig` copiado de una guía antigua. TypeScript 7 retiró las tres opciones, y dice cuál es el problema en cada línea." />
+Un `tsconfig` copiado de una guía antigua:
+
+<Proyecto titulo="Opciones de otra época" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "target": "es5",\n    "moduleResolution": "node",\n    "baseUrl": "."\n  }\n}', 'app.ts': 'export {};' }} espera={[5108, 5108, 5102]} />
+
+<PorQue mensaje={"Tres avisos. `target=ES5` se ha eliminado. `moduleResolution=node10` se ha eliminado. La opción `baseUrl` se ha eliminado: quítala de la configuración."} porque={"Ninguna de las tres está mal escrita. Eran lo normal hace unos años, y hay miles de guías que las repiten.\n\n- `es5` era para navegadores que ya no existen.\n- `node` imitaba a una versión muy vieja de Node.\n- `baseUrl` daba por buenos imports que luego fallaban.\n\nTypeScript 7 las quitó, y prefiere avisar a ignorarlas en silencio."} arregla={"Borra las tres y di dónde se ejecuta tu código. Con un empaquetador, por ejemplo:"} texto={"{\n  \"compilerOptions\": {\n    \"module\": \"esnext\",\n    \"target\": \"esnext\",\n    \"strict\": true,\n    \"noEmit\": true\n  }\n}"} />
 
 ## Ahora lo entiendes
 

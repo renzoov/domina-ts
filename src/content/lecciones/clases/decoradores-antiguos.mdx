@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: 'Decoradores antiguos: los de Angular y NestJS'
 pregunta: 'Abres un proyecto de NestJS y está lleno de `@`. ¿Son los de la lección anterior?'
 resumen: Cómo reconocer los decoradores antiguos de TypeScript, qué cambia respecto a los estándar y qué opciones necesitan.
@@ -122,9 +122,9 @@ Un decorador antiguo de método: cambia la descripción por dentro, en vez de de
 
 Un decorador de los antiguos, en un proyecto con las reglas nuevas:
 
-<Codigo espera={[1241]} codigo={`function gritar(objeto: object, nombre: string, descripcion: PropertyDescriptor) {}\n\nclass Saludo {\n  @gritar\n  hola() { return 'Hola'; }\n}`}>
-  <p>El estándar manda dos datos y este espera tres. Si copiaste el ejemplo de un tutorial de Angular o Nest, o enciendes la opción, o buscas la versión estándar.</p>
-</Codigo>
+<Codigo espera={[1241]} codigo={`function gritar(objeto: object, nombre: string, descripcion: PropertyDescriptor) {}\n\nclass Saludo {\n  @gritar\n  hola() { return 'Hola'; }\n}`} />
+
+<PorQue mensaje={"No se puede usar como decorador de método. Al ejecutar se le mandarán 2 datos, y el decorador espera 3."} porque={"Un decorador es una función, y alguien la llama. El sistema antiguo la llamaba con tres datos: el objeto, el nombre y la descripción. El estándar la llama con dos: el método y un contexto.\n\nLa función está escrita para el sistema antiguo, y el proyecto usa el nuevo. Es un enchufe de otro país: el aparato funciona, pero no entra."} arregla={"Si tu framework usa los antiguos, enciende `experimentalDecorators`. Si no, escríbelo para el sistema nuevo:"} codigo={"function gritar(metodo: () => string, contexto: ClassMethodDecoratorContext) {\n  return () => metodo().toUpperCase();\n}\n\nclass Saludo {\n  @gritar\n  hola() { return 'Hola'; }\n}"} />
 
 ## Ahora lo entiendes
 

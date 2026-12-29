@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: '`import type` y `verbatimModuleSyntax`'
 pregunta: 'Importas una interfaz, compila, y Node dice que ese nombre no existe. ¿Quién borró qué?'
 resumen: Por qué conviene marcar los imports de tipos con type y qué garantiza verbatimModuleSyntax.
@@ -90,7 +90,11 @@ Con la opción encendida, los dos archivos quedan claros a simple vista.
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Solo el tipo" archivos={{ 'tsconfig.json': T('verbatimModuleSyntax'), 'package.json': PKG, 'fecha.ts': "export class Fecha {\n  hoy = 'lunes';\n}", 'app.ts': "import type { Fecha } from './fecha.ts';\n\nconst f = new Fecha();\nconsole.log(f.hoy);" }} espera={[1361]} dice="Una clase es un tipo **y** un valor. Con `import type` solo trajiste el tipo, y `new` necesita el valor." />
+Se importa la clase con `import type`, y luego se crea un objeto:
+
+<Proyecto titulo="Solo el tipo" archivos={{ 'tsconfig.json': T('verbatimModuleSyntax'), 'package.json': PKG, 'fecha.ts': "export class Fecha {\n  hoy = 'lunes';\n}", 'app.ts': "import type { Fecha } from './fecha.ts';\n\nconst f = new Fecha();\nconsole.log(f.hoy);" }} espera={[1361]} />
+
+<PorQue mensaje={"`Fecha` no se puede usar como valor, porque se importó con `import type`."} porque={"Una clase es dos cosas: un **tipo**, para anotar, y un **valor**, para hacer `new`. Con `import type` dijiste «solo quiero el tipo», y esa línea se borra al compilar.\n\nEn el JavaScript no quedaría ningún import, y `new Fecha()` llamaría a algo que no está."} arregla={"Quita `type`. Un import normal trae las dos cosas:"} texto={"import { Fecha } from './fecha.ts';\n\nconst f = new Fecha();\nconsole.log(f.hoy);"} />
 
 ## Ahora lo entiendes
 

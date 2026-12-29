@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: 'Vite, esbuild y los que solo borran tipos'
 pregunta: 'Vite arranca en medio segundo un proyecto que `tsc` tarda diez en revisar. ¿Qué se está saltando?'
 resumen: Cómo tratan TypeScript los empaquetadores, qué opciones los protegen y dónde se pone la comprobación.
@@ -100,7 +100,11 @@ Un borrador de tipos de juguete. Con expresiones regulares no llega muy lejos, y
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="¿Un tipo o un valor?" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "isolatedModules": true,\n    "noEmit": true\n  }\n}', 'libro.ts': 'export interface Libro {\n  titulo: string;\n}', 'index.ts': "export { Libro } from './libro';" }} espera={[1205]} dice="Quien solo ve `index.ts` dejaría la línea, y al ejecutar fallaría: `Libro` no existe. Con `export type`, sabe que hay que tacharla." />
+Un `index.ts` que vuelve a exportar una interfaz:
+
+<Proyecto titulo="¿Un tipo o un valor?" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "isolatedModules": true,\n    "noEmit": true\n  }\n}', 'libro.ts': 'export interface Libro {\n  titulo: string;\n}', 'index.ts': "export { Libro } from './libro';" }} espera={[1205]} />
+
+<PorQue mensaje={"Con `isolatedModules` activada, para volver a exportar un tipo hay que usar `export type`."} porque={"Ponte en el lugar de Vite. Solo tienes delante `index.ts`, y pone `export { Libro }`. ¿Es una clase, que hay que dejar? ¿O una interfaz, que hay que borrar? Para saberlo tendrías que abrir `libro.ts`, y no lo haces.\n\nAnte la duda, dejaría la línea, y al ejecutar no habría ningún `Libro` que exportar."} arregla={"Con una palabra, la respuesta está en el propio archivo:"} texto={"export type { Libro } from './libro';"} />
 
 ## Ahora lo entiendes
 

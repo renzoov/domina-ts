@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: 'Extensiones en los imports'
 pregunta: 'El archivo se llama `cuentas.ts` y tienes que escribir `./cuentas.js`. ¿En serio?'
 resumen: Por qué se importa .js desde un archivo .ts, cuándo se puede escribir .ts y cuándo no hace falta extensión.
@@ -83,7 +83,11 @@ Mira el import del `.ts` y el del `.js` creado:
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Sin pedir permiso" archivos={{ 'package.json': PKG, 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "nodenext",\n    "outDir": "dist"\n  }\n}', 'app.ts': app('./cuentas.ts'), 'cuentas.ts': CUENTAS }} espera={[5097]} dice="Si lo dejara pasar, `dist/app.js` buscaría un `cuentas.ts` que no está en `dist`. Hay que elegir una de las dos opciones." />
+Se importa con `.ts` en un proyecto que crea archivos en `dist`:
+
+<Proyecto titulo="Sin pedir permiso" archivos={{ 'package.json': PKG, 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "nodenext",\n    "outDir": "dist"\n  }\n}', 'app.ts': app('./cuentas.ts'), 'cuentas.ts': CUENTAS }} espera={[5097]} />
+
+<PorQue mensaje={"Una ruta solo puede acabar en `.ts` si está activada la opción `allowImportingTsExtensions`."} porque={"TypeScript no toca las rutas de los imports. `dist/app.js` saldría con la misma línea, `from './cuentas.ts'`, y en `dist` solo hay un `cuentas.js`. El programa fallaría al arrancar.\n\nEl aviso llega pronto para que no lo descubras en el servidor."} arregla={"Si creas archivos, usa `rewriteRelativeImportExtensions`: escribes `.ts` y él pone `.js` en lo que sale. Si no creas nada, con `allowImportingTsExtensions` y `noEmit` basta:"} texto={"{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"outDir\": \"dist\",\n    \"rewriteRelativeImportExtensions\": true\n  }\n}"} />
 
 ## Ahora lo entiendes
 

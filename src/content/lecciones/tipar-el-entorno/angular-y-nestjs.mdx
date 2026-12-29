@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Angular y NestJS'
 pregunta: '`constructor(private libros: Libros) {}` y ya funciona. ¿Quién crea ese `Libros`?'
 resumen: Cómo usan los tipos los marcos con decoradores e inyección de dependencias, y qué opciones necesitan en TypeScript 7.
@@ -127,7 +127,7 @@ De ahí salen sus reglas:
 
 ### Decoradores nuevos y viejos
 
-Los estándar son los de la sección 7. Estos marcos nacieron antes. Angular ya casi no depende de los viejos en tu código; NestJS, sí. No se pueden mezclar en un mismo proyecto.
+Los estándar son los de la sección 8. Estos marcos nacieron antes. Angular ya casi no depende de los viejos en tu código; NestJS, sí. No se pueden mezclar en un mismo proyecto.
 
 ## El código
 
@@ -137,9 +137,11 @@ Cambiar una pieza por otra, que es para lo que sirve todo esto:
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2693]} codigo={`interface Libros {\n  todos(): string[];\n}\ndeclare function inyectar<T>(clase: new () => T): T;\n\nconst libros = inyectar(Libros);`}>
-  <p>Una interfaz no es un valor: no se puede pasar a una función. Usa una clase, aunque sea abstracta, o una llave aparte: en Angular se llama <code>InjectionToken</code>.</p>
-</Codigo>
+Se pide el servicio con una interfaz, en lugar de una clase:
+
+<Codigo espera={[2693]} codigo={`interface Libros {\n  todos(): string[];\n}\ndeclare function inyectar<T>(clase: new () => T): T;\n\nconst libros = inyectar(Libros);`} />
+
+<PorQue mensaje={"`Libros` es solo un tipo, pero aquí lo usas como un valor."} porque={"`inyectar` recibe un **valor**: necesita algo que exista al ejecutar para saber qué crear. Una interfaz se borra, así que la llamada quedaría como `inyectar()`, sin nada dentro.\n\nUna clase vive en los dos mundos: es un tipo para anotar y un valor que se puede pasar. Por eso Angular y NestJS trabajan con clases."} arregla={"Conviértela en una clase. Si de verdad necesitas una interfaz, se usa una llave aparte, que en Angular se llama `InjectionToken`:"} codigo={"class Libros {\n  todos(): string[] { return ['Aura']; }\n}\ndeclare function inyectar<T>(clase: new () => T): T;\n\nconst libros = inyectar(Libros);\nconsole.log(libros.todos());"} />
 
 ## Ahora lo entiendes
 

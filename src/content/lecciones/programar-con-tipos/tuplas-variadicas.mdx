@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 10
 cabecera: 'Tuplas variádicas'
 pregunta: 'Unes dos tuplas y TypeScript te da una lista de «lo que sea». ¿Cómo se conserva cada sitio?'
 resumen: Cómo usar los tres puntos dentro de una tupla para unir, partir y escribir funciones que conservan la posición de cada elemento.
@@ -123,6 +123,20 @@ function envolver<A extends unknown[], R>(fn: (...datos: A) => R) {
 
 La función que sale pide exactamente lo mismo que la que entró. Registrar, repetir, esperar, guardar en caché: todas se escriben así.
 
+### Qué se pierde sin ellas
+
+Quieres una función que apunte en la consola cada llamada a otra. El primer intento suele ser este:
+
+```txt
+function registrar(fn: (...datos: any[]) => any) {
+  return (...datos: any[]) => { console.log(datos); return fn(...datos); };
+}
+```
+
+Funciona al ejecutar. Pero envuelves `reservar(nombre: string, personas: number)`, y lo que sale acepta cualquier cosa. Le has quitado los tipos a una función que los tenía.
+
+Con `<A extends unknown[], R>`, los parámetros entran como una tupla, `[nombre: string, personas: number]`, y salen iguales. Es una funda transparente: protege, y se sigue viendo lo de dentro.
+
 ### El detalle de `[...A]`
 
 En el parámetro se escribe `a: [...A]`, y no `a: A`. Es una pista para el compilador: «entiéndelo como una tupla, no como una lista».
@@ -139,9 +153,11 @@ Toca `fila`, `activa` y `area`. El editor recuerda hasta los nombres `ancho` y `
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[1265]} codigo={`type Mezcla = [...string[], ...number[]];`}>
-  <p>«No puede haber dos restos de largo abierto». No se sabría dónde acaban los textos y empiezan los números. Uno, sí, y en cualquier sitio.</p>
-</Codigo>
+Unos cuantos textos y, después, unos cuantos números:
+
+<Codigo espera={[1265]} codigo={`type Mezcla = [...string[], ...number[]];`} />
+
+<PorQue mensaje={"Un elemento `...` no puede ir después de otro."} porque={"Un resto quiere decir «los que haya, cero o cien». Con dos seguidos no hay forma de saber dónde acaba uno y empieza el otro. En una lista vacía, ¿faltan los textos o los números?\n\nCon uno solo no hay duda: lo que está antes se cuenta desde el principio, lo que está después se cuenta desde el final, y el resto se queda con lo de en medio."} arregla={"Deja un solo resto. Los elementos fijos pueden ir delante, detrás o en los dos lados:"} codigo={"type Mezcla = [titulo: string, ...notas: number[], final: string];\n\nconst m: Mezcla = ['Ana', 7, 9, 8, 'aprobada'];"} />
 
 ## Ahora lo entiendes
 

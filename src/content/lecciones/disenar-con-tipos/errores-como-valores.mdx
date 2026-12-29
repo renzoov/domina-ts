@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Errores como valores: `Result`'
 pregunta: 'La función puede fallar, y su tipo dice que devuelve un `number`. ¿Dónde lo avisa?'
 resumen: Cómo devolver los fallos en lugar de lanzarlos, con un tipo Result, y cuándo sigue siendo mejor throw.
@@ -153,9 +153,11 @@ Añade el fallo `'demasiado'` para edades de más de 130. La tabla te pedirá su
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={`type Result<T> = { ok: true; valor: T } | { ok: false; error: string };\n\nfunction buscar(id: number): Result<string> {\n  const r = { ok: id > 0, valor: 'Ana' };\n  return r;\n}`}>
-  <p><code>ok</code> es un <code>boolean</code>, y ninguna opción lo admite: cada una quiere <code>true</code> o <code>false</code>. Separa los dos casos con un <code>if</code> y devuelve el objeto directamente.</p>
-</Codigo>
+Se intenta hacer el resultado de una vez, con `ok` calculado:
+
+<Codigo espera={[2322]} codigo={`type Result<T> = { ok: true; valor: T } | { ok: false; error: string };\n\nfunction buscar(id: number): Result<string> {\n  const r = { ok: id > 0, valor: 'Ana' };\n  return r;\n}`} />
+
+<PorQue mensaje={"`{ ok: boolean; valor: string }` no cabe en `Result<string>`. Los tipos de `ok` no son compatibles: `boolean` no cabe en `true`."} porque={"`id > 0` es un `boolean`: puede ser `true` o `false`. Si es `false`, el objeto tendría que llevar un `error`, y lleva un `valor`. Sería un fallo que dice «aquí tienes a Ana».\n\nLa unión obliga a que las dos cosas vayan juntas: `true` con `valor`, `false` con `error`. No se puede rellenar a medias y decidir después."} arregla={"Separa los dos casos y escribe cada objeto entero:"} codigo={"type Result<T> = { ok: true; valor: T } | { ok: false; error: string };\n\nfunction buscar(id: number): Result<string> {\n  if (id > 0) return { ok: true, valor: 'Ana' };\n  return { ok: false, error: 'No existe' };\n}"} />
 
 ## Ahora lo entiendes
 

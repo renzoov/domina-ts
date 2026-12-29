@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 11
 version: '5.4'
 cabecera: 'Parámetros `const` y `NoInfer`'
 pregunta: 'El compilador deduce de menos, o deduce de más. ¿Se le puede corregir desde la función?'
@@ -105,6 +105,21 @@ Si pones una condición con listas, que sea `readonly`. Si no, lo exacto no cabe
 
 Solo funciona con lo que se escribe **en la propia llamada**. Si mandas una variable, ya se ensanchó antes.
 
+### Por qué hace falta frenar al compilador
+
+Mira esta función sin `NoInfer`:
+
+```ts
+function elegir<T extends string>(opciones: T[], inicial: T) {
+  return { opciones, inicial };
+}
+elegir(['cafe', 'agua'], 'aqua'); // compila
+```
+
+`'aqua'` es una errata, y pasa. El compilador reúne pistas para `T` en **los dos** argumentos: ha visto `'cafe'`, `'agua'` y `'aqua'`, y decide que `T` es la unión de las tres. Con esa unión, todo encaja.
+
+Ha dejado que la errata ayudara a escribir la regla. `NoInfer` le quita la voz: la lista decide, y lo otro se compara con ella.
+
 ### `NoInfer<T>`: comprueba, pero no opines
 
 Desde la 5.4, `NoInfer` envuelve un parámetro para que **no participe** al deducir. Se resuelve `T` con los demás, y ese se compara con el resultado.
@@ -129,9 +144,11 @@ Toca `ayuda`: no es `string`, es `"/ayuda"`. Cambia `'agua'` por `'te'`.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2345]} codigo={`function elegir<T extends string>(opciones: readonly T[], una: NoInfer<T>) {\n  return una;\n}\n\nlet mia = 'agua';\nelegir(['cafe', 'agua'], mia);`}>
-  <p><code>mia</code> vale <code>'agua'</code>, pero es <code>let</code>: su tipo es <code>string</code>. <code>NoInfer</code> no tiene la culpa. Declárala con <code>const</code>.</p>
-</Codigo>
+`mia` vale `'agua'`, que está en la lista. Y no pasa:
+
+<Codigo espera={[2345]} codigo={`function elegir<T extends string>(opciones: readonly T[], una: NoInfer<T>) {\n  return una;\n}\n\nlet mia = 'agua';\nelegir(['cafe', 'agua'], mia);`} />
+
+<PorQue mensaje={"Un argumento de tipo `string` no cabe en un parámetro de tipo `'cafe' | 'agua'`."} porque={"`mia` se declaró con `let`. Hoy vale `'agua'`, pero mañana podría valer cualquier cosa, y su tipo es `string`. La función pide uno de los dos textos exactos.\n\nSin `NoInfer`, el compilador habría ensanchado `T` a `string` para que todo encajara, y no habría avisado. `NoInfer` no causa el problema: lo destapa."} arregla={"Decláralo con `const`, y su tipo será justo `'agua'`:"} codigo={"function elegir<T extends string>(opciones: readonly T[], una: NoInfer<T>) {\n  return una;\n}\n\nconst mia = 'agua';\nelegir(['cafe', 'agua'], mia);"} />
 
 ## Ahora lo entiendes
 

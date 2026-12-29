@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: '`declare` y los globales'
 pregunta: 'Un script de analítica crea `window.analitica`. Existe, lo ves en la consola, y TypeScript lo niega. ¿Cómo se lo cuentas?'
 resumen: Cómo describir variables globales con declare y declare global, y por qué un import lo cambia todo.
@@ -98,9 +98,11 @@ Aquí el script de fuera se imita con `globalThis`. Cambia `'compra'` por otro t
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2339]} codigo={`declare global {\n  const tema: string;\n}\n\nconsole.log(globalThis.tema);\n\nexport {};`}>
-  <p><code>tema</code> a secas funcionaría. Pero una <code>const</code> no es una propiedad de <code>globalThis</code>. Con <code>var</code>, sí.</p>
-</Codigo>
+Se declara un global y se lee desde `globalThis`:
+
+<Codigo espera={[2339]} codigo={`declare global {\n  const tema: string;\n}\n\nconsole.log(globalThis.tema);\n\nexport {};`} />
+
+<PorQue mensaje={"La propiedad `tema` no existe en `typeof globalThis`."} porque={"En JavaScript hay dos clases de global. Lo que se crea con `var` se cuelga de `globalThis` y se puede leer de las dos maneras. Lo que se crea con `const` o `let` es visible en todas partes, pero **no** es una propiedad de nadie.\n\n`declare` describe la realidad, así que la palabra que elijas importa. Con `const` dijiste que `tema` a secas existe, y nada más."} arregla={"Descríbelo con `var` si se lee desde `globalThis`:"} codigo={"declare global {\n  var tema: string;\n}\n\nconsole.log(globalThis.tema);\n\nexport {};"} />
 
 ## Ahora lo entiendes
 

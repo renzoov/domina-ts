@@ -1,4 +1,4 @@
-// Usa las páginas de apoyo en la web compilada: errores, ¿cuál uso?, glosario y progreso.
+// Usa las páginas de apoyo en la web compilada: proyectos, errores, ¿cuál uso?, glosario y progreso.
 // node pruebas/apoyo.mjs [ancho]
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
@@ -8,6 +8,12 @@ let fallos = 0; const ok = (si, t) => { if (!si) fallos++; console.log(si ? '  b
 const abre = async (u) => { const p = await ctx.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', (e) => ok(false, `${u}: ${e.message}`)); await p.goto(new URL(u, base).href); return p; };
 const vistas = (p) => p.locator('[data-ficha]:visible').evaluateAll((f) => f.map((x) => x.id));
 const partes = {
+  async proyectos() {
+    const p = await abre('proyectos'), c = await p.locator('.mis > li').evaluateAll((l) => l.map((x) => { const { left, top, right, bottom } = x.getBoundingClientRect(); return { left, top, right, bottom }; }));
+    ok(c.length === 9, `${c.length} proyectos`);
+    ok(!c.some((x, i) => c.some((y, k) => k > i && Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1)), 'ninguna tarjeta tapa a otra');
+    ok(!await p.locator('.lat, .top nav').count(), 'sin la barra de lecciones'); await p.click('.vuelve'); await p.waitForURL(new URL('/', base).href); ok(await p.locator('.lat').count() === 1, 'vuelve a las lecciones'); await p.click('.pro'); await p.waitForURL('**/proyectos'); ok(true, 'el botón de arriba lleva a Proyectos');
+  },
   async errores() {
     const p = await abre('errores'), busca = async (t) => { await p.fill('[data-busca]', t); return vistas(p); }, n = (await vistas(p)).length;
     ok(n > 60, `${n} errores a la vista`);

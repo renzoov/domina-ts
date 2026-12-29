@@ -1,5 +1,5 @@
 ---
-minutos: 10
+minutos: 12
 cabecera: 'Opcional no es lo mismo que `undefined`'
 pregunta: 'Una casilla vacía y una casilla que no existe. ¿Son iguales?'
 resumen: Diferencia entre una propiedad opcional y una que vale undefined, y qué hace exactOptionalPropertyTypes.
@@ -106,6 +106,20 @@ interface Contacto {
 
 Al leer `contacto.telefono`, su tipo es `string | undefined`. Hay que contar con que no esté.
 
+### ¿Y en qué se diferencian?
+
+Piensa en un formulario en papel. Una casilla **vacía** está ahí, y alguien la dejó en blanco. Una casilla **que no existe** no aparece en la hoja. En JavaScript son dos objetos distintos:
+
+```ts
+const vacia = { telefono: undefined };
+const sinElla = {};
+
+console.log('telefono' in vacia);   // true
+console.log('telefono' in sinElla); // false
+```
+
+Al leer dan lo mismo, `undefined`. Pero al copiar con `...`, sí se nota: `{ ...contacto, ...vacia }` **borra** el teléfono que hubiera, y `{ ...contacto, ...sinElla }` lo respeta. Muchos datos se pierden así al actualizar una ficha.
+
 ### Dos formas de decir «quizá no»
 
 <Cabe titulo="¿Qué acepta cada uno?" opciones={{ exactOptionalPropertyTypes: true }} tipos={[
@@ -134,9 +148,11 @@ Esta revisión no lleva la opción encendida, como la mayoría de proyectos. Añ
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[18048]} codigo={`interface Contacto { telefono?: string }\n\nfunction largo(c: Contacto) {\n  return c.telefono.length;\n}`}>
-  <p>«<code>c.telefono</code> puede ser <code>undefined</code>». Tú mismo dijiste que podía faltar. Usa <code>c.telefono?.length</code>, o compruébalo antes.</p>
-</Codigo>
+Se quiere saber cuántas cifras tiene el teléfono de un contacto:
+
+<Codigo espera={[18048]} codigo={`interface Contacto { telefono?: string }\n\nfunction largo(c: Contacto) {\n  return c.telefono.length;\n}`} />
+
+<PorQue mensaje={"`c.telefono` puede ser `undefined`."} porque={"El `?` de `telefono?` dice que puede faltar. Si falta, `c.telefono` da `undefined`, y pedirle `.length` a `undefined` rompe el programa.\n\nEl compilador solo te recuerda lo que tú escribiste. Si de verdad nunca falta, lo que sobra es el `?`."} arregla={"Decide qué pasa cuando no hay teléfono. Aquí, cero cifras. `?.` se para si no hay nada, y `??` pone el repuesto:"} codigo={"interface Contacto { telefono?: string }\n\nfunction largo(c: Contacto) {\n  return c.telefono?.length ?? 0;\n}"} />
 
 ## Ahora lo entiendes
 

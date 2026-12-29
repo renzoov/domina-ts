@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: 'Emisión: el último paso'
 pregunta: 'Escribes tres líneas con `async` y el `.js` tiene veinte. ¿De dónde han salido?'
 resumen: Cómo se escribe el JavaScript a partir del árbol, qué cambia el `target`, y por qué los `.d.ts` pueden necesitar al checker.
@@ -140,7 +140,11 @@ Una emisión pequeña, con una transformación por cada novedad:
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Un tipo que nadie escribió" archivos={{ 'dado.ts': 'export function dado() {\n  return Math.ceil(Math.random() * 6);\n}', 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "declaration": true,\n    "isolatedDeclarations": true\n  }\n}' }} espera={[9013]} dice="«No se puede deducir el tipo de la expresión». Con esa opción, el `.d.ts` se escribe sin llamar al checker, así que tienes que poner tú `: number`." />
+Una función sin retorno escrito, con `isolatedDeclarations`:
+
+<Proyecto titulo="Un tipo que nadie escribió" archivos={{ 'dado.ts': 'export function dado() {\n  return Math.ceil(Math.random() * 6);\n}', 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "declaration": true,\n    "isolatedDeclarations": true\n  }\n}' }} espera={[9013]} />
+
+<PorQue mensaje={"Con `isolatedDeclarations`, el tipo de esta expresión no se puede deducir."} porque={"El `.d.ts` tiene que decir qué devuelve `dado`. Con esa opción se escribe **sin llamar al checker**, copiando lo que pone en el archivo. Y ahí no pone nada.\n\nAveriguar que `Math.ceil(…)` da un número exige ir a mirar qué es `Math`. Es un paso pequeño, pero es del checker, y la opción promete no necesitarlo."} arregla={"Escríbelo tú, y ya se puede copiar:"} codigo={"export function dado(): number {\n  return Math.ceil(Math.random() * 6);\n}"} />
 
 ## Ahora lo entiendes
 

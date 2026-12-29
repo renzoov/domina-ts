@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 10
 cabecera: 'Propiedades e inicialización estricta'
 pregunta: 'Dices que un usuario tiene nombre. ¿Quién se lo pone?'
 resumen: Cómo declarar propiedades en una clase de TypeScript y por qué strictPropertyInitialization exige un valor inicial.
@@ -140,6 +140,29 @@ class Punto {
 
 Solo mira **el constructor**. Si lo rellenas en otro método, `iniciar()`, no lo da por bueno: alguien podría no llamarlo.
 
+### ¿Por qué tanta insistencia?
+
+Mira lo que pasaría sin esa revisión:
+
+```txt
+class Usuario { nombre: string; }
+
+const ana = new Usuario();
+ana.nombre.toUpperCase();   // se rompe: nombre es undefined
+```
+
+El tipo decía `string` y no había ningún texto. El tipo **mentía**, y todos los que se fiaron de él fallan después, lejos de aquí.
+
+Tienes tres salidas honradas, y cada una dice algo distinto:
+
+| Escribes | Quiere decir |
+|---|---|
+| `nombre = ''` | Empieza con un valor que tiene sentido |
+| `constructor(nombre: string)` | No se puede crear sin él |
+| `nombre?: string` | Puede faltar, y habrá que preguntar |
+
+Si dudas, elige la segunda. Un usuario sin nombre no debería poder existir.
+
 ### El `!`
 
 `nombre!: string` calla el aviso. Tiene sentido cuando otra herramienta rellena la propiedad, como pasa en Angular o en algunas librerías de bases de datos. En tu código, casi siempre hay algo mejor.
@@ -162,9 +185,11 @@ Borra la línea `this.nombre = nombre` y mira dónde sale el error.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2339]} codigo={`class Caja {\n  constructor(alto: number) {\n    this.alto = alto;\n  }\n}`}>
-  <p>«<code>alto</code> no existe en <code>Caja</code>». En JavaScript esto crea la propiedad. En TypeScript hay que declararla antes: <code>alto: number;</code>.</p>
-</Codigo>
+En JavaScript, esta clase funciona. En TypeScript, no:
+
+<Codigo espera={[2339]} codigo={`class Caja {\n  constructor(alto: number) {\n    this.alto = alto;\n  }\n}`} />
+
+<PorQue mensaje={"La propiedad `alto` no existe en el tipo `Caja`."} porque={"En JavaScript, `this.alto = alto` crea la propiedad en ese momento. TypeScript quiere la lista de propiedades **antes**, para saber qué tiene una `Caja` sin leer todo el código que la toca.\n\nGracias a eso avisa de las erratas. Si escribieras `this.atlo = alto`, JavaScript crearía una propiedad nueva sin decir nada. Con la lista delante, se ve que `atlo` no está."} arregla={"Declárala arriba, con su tipo:"} codigo={"class Caja {\n  alto: number;\n  constructor(alto: number) {\n    this.alto = alto;\n  }\n}"} />
 
 ## Ahora lo entiendes
 

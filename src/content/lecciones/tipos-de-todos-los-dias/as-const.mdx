@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: '`as const`: tal como está'
 pregunta: '¿Cómo se le dice al compilador «esto no va a cambiar, recuérdalo todo»?'
 resumen: Qué hace as const en objetos y listas, en qué se diferencia de Object.freeze y cómo sacar un tipo de una lista.
@@ -128,9 +128,11 @@ Añade `'XL'` a la lista. `Talla` cambia solo y `esTalla('XL')` pasa a dar `true
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2540]} codigo={CAMBIA}>
-  <p>«<code>tema</code> es de solo lectura». Dijiste que no iba a cambiar. Si tiene que poder cambiar entre dos opciones, no uses <code>as const</code>: anota el tipo, <code>{'{ tema: Tema }'}</code>.</p>
-</Codigo>
+Los ajustes se crean con `as const`, y más tarde se cambia el tema:
+
+<Codigo espera={[2540]} codigo={CAMBIA} />
+
+<PorQue mensaje={"No se puede asignar a `tema` porque es una propiedad de solo lectura."} porque={"`as const` hizo dos cosas con `tema`: la marcó como `readonly` y le dio el tipo `'oscuro'`, ese texto y ningún otro. Así que `'claro'` está prohibido dos veces, por ser un cambio y por ser otro valor.\n\nNo es un fallo de `as const`. Es que promete «esto no cambia», y aquí sí tiene que cambiar."} arregla={"Si el valor puede variar entre unas opciones, no uses `as const`. Describe las opciones con un tipo:"} codigo={"type Tema = 'oscuro' | 'claro';\n\nconst ajustes: { tema: Tema } = { tema: 'oscuro' };\najustes.tema = 'claro';"} />
 
 ## Ahora lo entiendes
 

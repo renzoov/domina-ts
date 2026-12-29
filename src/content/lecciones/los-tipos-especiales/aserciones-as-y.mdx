@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Aserciones `as` y `!`: prometer sin pruebas'
 pregunta: '`dato as Usuario` hace desaparecer el error. ¿Qué ha cambiado en el dato?'
 resumen: Qué hacen as y el signo de exclamación, por qué no convierten nada, cuándo tienen sentido y qué usar antes.
@@ -128,9 +128,11 @@ Comparte la palabra, pero no promete nada: pide el tipo más exacto. Úsalo sin 
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2352]} codigo={`const precio = '20' as number;`}>
-  <p>«Puede ser un error: ninguno de los dos tipos se parece bastante al otro». Quieres <strong>convertir</strong>, no prometer: <code>Number('20')</code>.</p>
-</Codigo>
+El precio llega como texto y se quiere tratar como número:
+
+<Codigo espera={[2352]} codigo={`const precio = '20' as number;`} />
+
+<PorQue mensaje={"Pasar de `string` a `number` puede ser un error, porque ninguno de los dos tipos se parece bastante al otro. Si es a propósito, pasa antes por `unknown`."} porque={"`as` sirve para afinar entre tipos **parecidos**: de «un elemento» a «un campo de texto», por ejemplo. Un texto nunca es un número, así que esta promesa no puede ser verdad.\n\nY aunque colara, `as` no cambia nada al ejecutar. Seguirías teniendo `'20'`, y `precio + 1` daría `'201'`.\n\nEl mensaje te enseña la forma de saltártelo. No es un consejo: es una salida de emergencia."} arregla={"No quieres prometer, quieres **convertir**. Eso lo hace una función de JavaScript:"} codigo={"const precio = Number('20');"} />
 
 ## Ahora lo entiendes
 

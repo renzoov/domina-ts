@@ -1,5 +1,5 @@
 ---
-minutos: 6
+minutos: 7
 cabecera: '`@ts-expect-error` y `@ts-ignore`'
 pregunta: 'Sabes que una línea falla y quieres seguir. ¿Cómo lo callas sin que se quede callado para siempre?'
 resumen: Cómo silenciar un error de TypeScript en una línea, por qué @ts-expect-error es mejor y cuándo está justificado.
@@ -123,9 +123,11 @@ Cambia `n: number` por `n: number | string` y arregla el cuerpo. El comentario e
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2578, 2322]} codigo={`// @ts-expect-error: probando\nconst persona: { edad: number } = {\n  edad: 'treinta',\n};`}>
-  <p>El error está en la línea de <code>edad</code>, y el comentario solo mira la de <code>const</code>. Así que no calla nada, y encima sobra. Ponlo justo encima de <code>edad</code>.</p>
-</Codigo>
+Hay un comentario para callar el error, y salen dos:
+
+<Codigo espera={[2578, 2322]} codigo={`// @ts-expect-error: probando\nconst persona: { edad: number } = {\n  edad: 'treinta',\n};`} />
+
+<PorQue mensaje={"Este `@ts-expect-error` no se usa. Y, aparte, `string` no cabe en `number`."} porque={"El comentario solo mira **la línea siguiente**, que es la de `const persona`. Ahí no hay ningún error, así que avisa de que sobra.\n\nEl error de verdad está dos líneas más abajo, en `edad`. El compilador marca siempre la propiedad concreta que falla, no el principio del objeto."} arregla={"Ponlo justo encima de la línea que falla:"} codigo={"const persona: { edad: number } = {\n  // @ts-expect-error: probando\n  edad: 'treinta',\n};"} />
 
 ## Ahora lo entiendes
 

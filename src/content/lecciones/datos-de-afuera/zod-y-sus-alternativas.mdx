@@ -1,5 +1,5 @@
 ---
-minutos: 11
+minutos: 12
 cabecera: 'Zod, y sus alternativas'
 pregunta: 'Todo el mundo usa Zod. ¿Qué te da que no tengas ya, y qué te cuesta?'
 resumen: Cómo describir datos con Zod 4, leer sus errores, convertir por el camino y cuándo elegir otra librería.
@@ -113,7 +113,11 @@ Una respuesta con dos formas:
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="El valor no es el tipo" oculta={['package.json', 'tsconfig.json']} enlaza={['zod']} archivos={{ ...BASE, 'app.ts': "import * as z from 'zod';\n\nconst usuario = z.object({ nombre: z.string() });\n\nfunction saludar(u: typeof usuario) {\n  return 'Hola, ' + u.nombre;\n}" }} espera={[2339]} dice="`typeof usuario` es el tipo **del esquema**, con su `parse` y todo lo demás. El de los datos es `z.infer<typeof usuario>`." />
+Se usa `typeof` con un esquema de Zod, esperando los datos:
+
+<Proyecto titulo="El valor no es el tipo" oculta={['package.json', 'tsconfig.json']} enlaza={['zod']} archivos={{ ...BASE, 'app.ts': "import * as z from 'zod';\n\nconst usuario = z.object({ nombre: z.string() });\n\nfunction saludar(u: typeof usuario) {\n  return 'Hola, ' + u.nombre;\n}" }} espera={[2339]} />
+
+<PorQue mensaje={"La propiedad `nombre` no existe en `ZodObject<{ nombre: ZodString }>`."} porque={"`usuario` es una **herramienta** para comprobar usuarios, no un usuario. Tiene `parse`, `safeParse` y otros métodos. `typeof usuario` describe esa herramienta.\n\nEs la diferencia entre el molde y el bizcocho. Del molde se puede saber la forma del bizcocho, pero no te comes el molde."} arregla={"`z.infer` saca del esquema el tipo de los datos:"} texto={"import * as z from 'zod';\n\nconst Usuario = z.object({ nombre: z.string() });\ntype Usuario = z.infer<typeof Usuario>;\n\nfunction saludar(u: Usuario) {\n  return 'Hola, ' + u.nombre;\n}"} />
 
 ## Ahora lo entiendes
 

@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Qué pasa con los tipos al ejecutar'
 pregunta: 'Le dijiste que `edad` es un número. Entonces, ¿cómo ha llegado un texto hasta ahí?'
 resumen: Los tipos de TypeScript se borran al compilar. Qué queda, qué no y por qué un tipo puede mentir al ejecutar.
@@ -119,10 +119,11 @@ Aquí el dato se comprueba de verdad, con una pregunta de JavaScript. Mira la pe
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2693]} codigo={INST}>
-  <p>«<code>Gato</code> es solo un tipo, pero aquí lo usas como un valor». <code>instanceof</code> se ejecuta, y para entonces <code>Gato</code> ya se borró.</p>
-  <p>Pregunta por algo que exista: <code>'nombre' in animal</code>.</p>
-</Codigo>
+Quieres saber si un animal es un gato, y preguntas con `instanceof`:
+
+<Codigo espera={[2693]} codigo={INST} />
+
+<PorQue mensaje={"`Gato` es solo un tipo, pero aquí lo usas como un valor."} porque={"`instanceof` es JavaScript: se ejecuta, y necesita algo real con lo que comparar, una clase. `Gato` es una `interface`. Es una nota para el compilador, y se borra antes de ejecutar.\n\nSi esto compilara, el JavaScript diría `animal instanceof Gato` y no habría ningún `Gato` en el programa. El compilador te evita ese fallo."} arregla={"Pregunta por algo que siga existiendo al ejecutar, como una propiedad. Con `'nombre' in animal` basta:"} codigo={"interface Gato { nombre: string }\n\nfunction esGato(animal: object) {\n  return 'nombre' in animal;\n}"} />
 
 ## Ahora lo entiendes
 

@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Tu primer archivo `.ts`'
 pregunta: '¿Qué hay que instalar, qué se escribe y qué sale?'
 resumen: Instala TypeScript, crea tu primer archivo .ts, compílalo con tsc y ejecútalo con Node. Con la convención de nombres del curso.
@@ -114,12 +114,13 @@ Este es el archivo entero. En la pestaña «JavaScript» está lo que saldría e
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2345]} codigo={NUM}>
-  <p>«Un argumento de tipo <code>number</code> no se puede asignar a un parámetro de tipo <code>string</code>». Lo que mandas no es lo que la función pide.</p>
-  <p>O cambias lo que mandas, <code>'42'</code>, o cambias lo que la función acepta.</p>
-</Codigo>
+La función saluda por el nombre, y alguien le pasa un número:
+
+<Codigo espera={[2345]} codigo={NUM} />
 
 **Aunque haya errores, `tsc` escribe el `.js`.** Te avisa, pero no te frena. Si quieres que se detenga, `tsconfig.json` tiene la opción `noEmitOnError`.
+
+<PorQue mensaje={"Un argumento de tipo `number` no cabe en un parámetro de tipo `string`."} porque={"Al escribir `nombre: string` pusiste una condición: aquí solo entran textos. El compilador la comprueba en **cada sitio** donde se llama a la función. `42` es un número, así que no la cumple.\n\nEl argumento es lo que mandas; el parámetro, el hueco donde entra. El mensaje siempre los nombra en ese orden."} arregla={"Hay dos arreglos, y depende de lo que quieras. Si fue un despiste, manda un texto. Si un número también vale, dilo en la función:"} codigo={"function saludar(nombre: string | number) {\n  return `Hola, ${nombre}`;\n}\n\nsaludar('Ana');\nsaludar(42);"} />
 
 ## Ahora lo entiendes
 

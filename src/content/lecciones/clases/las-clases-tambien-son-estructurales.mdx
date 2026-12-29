@@ -1,5 +1,5 @@
 ---
-minutos: 7
+minutos: 8
 cabecera: 'Las clases también son estructurales'
 pregunta: 'Un objeto escrito a mano entra donde se pide una clase. ¿No hacía falta `new`?'
 resumen: Por qué dos clases iguales son intercambiables en TypeScript, cómo lo cambian las propiedades privadas y qué pasa con instanceof.
@@ -136,9 +136,11 @@ Para probar una función que pide una clase no hace falta crearla: escribes un o
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2741]} codigo={`class Coche {\n  ruedas = 4;\n  arrancar() { return 'brum'; }\n}\n\nconst mio: Coche = { ruedas: 4 };`}>
-  <p>Falta <code>arrancar</code>. Los métodos también son parte de la forma.</p>
-</Codigo>
+Un objeto con cuatro ruedas, presentado como `Coche`:
+
+<Codigo espera={[2741]} codigo={`class Coche {\n  ruedas = 4;\n  arrancar() { return 'brum'; }\n}\n\nconst mio: Coche = { ruedas: 4 };`} />
+
+<PorQue mensaje={"Falta la propiedad `arrancar` en `{ ruedas: number }`, y es obligatoria en `Coche`."} porque={"Que `Coche` sea una clase no exige pasar por `new`. Exige tener su **forma**, y la forma incluye los métodos. Este objeto tiene las ruedas, pero no sabe arrancar.\n\nFíjate en lo que el mensaje no dice: no se queja de que no lo creara `Coche`. Solo le falta una pieza."} arregla={"Añade la pieza, o créalo con `new Coche()`:"} codigo={"class Coche {\n  ruedas = 4;\n  arrancar() { return 'brum'; }\n}\n\nconst mio: Coche = { ruedas: 4, arrancar: () => 'brum brum' };\nconst otro = new Coche();"} />
 
 ## Ahora lo entiendes
 

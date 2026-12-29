@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 version: '5.5'
 cabecera: 'Generar los tuyos: `isolatedDeclarations`'
 pregunta: 'Tu librería tiene tipos, y crear sus `.d.ts` tarda más que todo lo demás. ¿Por qué?'
@@ -117,7 +117,11 @@ En una **librería**, sí, aunque sea pequeña: que lo público esté escrito ev
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Lo privado que se escapa" archivos={{ 'src/index.ts': 'export const Caja = class {\n  private total = 0;\n  sumar(n: number) {\n    this.total += n;\n  }\n};', 'tsconfig.json': TC() }} espera={[4094]} dice="Una clase sin nombre tiene que escribirse en el plano como un objeto, y un objeto no puede tener partes privadas. Ponle nombre: `export class Caja`." />
+Se exporta una clase sin nombre, guardada en una constante:
+
+<Proyecto titulo="Lo privado que se escapa" archivos={{ 'src/index.ts': 'export const Caja = class {\n  private total = 0;\n  sumar(n: number) {\n    this.total += n;\n  }\n};', 'tsconfig.json': TC() }} espera={[4094]} />
+
+<PorQue mensaje={"La propiedad `total` de una clase anónima exportada no puede ser privada ni protegida."} porque={"Al crear el `.d.ts`, hay que escribir el tipo de `Caja`. Como la clase no tiene nombre, solo se puede describir como un objeto: «algo con `sumar`…». Y en la descripción de un objeto no existe la palabra `private`.\n\nCallarse la propiedad tampoco vale. Lo privado cuenta al comparar clases, y el plano no sería fiel."} arregla={"Ponle nombre a la clase. En un `.d.ts`, una clase con nombre sí puede tener partes privadas:"} codigo={"export class Caja {\n  private total = 0;\n  sumar(n: number) {\n    this.total += n;\n  }\n}"} />
 
 ## Ahora lo entiendes
 

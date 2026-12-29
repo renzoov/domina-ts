@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 10
 cabecera: 'El tipo de `this`'
 pregunta: 'Guardas un método en una variable, lo llamas y `this` ya no está. ¿Puede avisar TypeScript?'
 resumen: Cómo declarar el tipo de this en una función de TypeScript, por qué se pierde y qué hacer para conservarlo.
@@ -123,6 +123,18 @@ function presentar(this: Persona) {
 
 Quien llama no lo manda, y desaparece al compilar. Sirve para que `suelta()` dé error.
 
+### ¿Por qué se pierde?
+
+Piensa en `this` como la palabra «aquí». Si alguien te llama y dice «ven aquí», depende de dónde esté al decirlo, no de dónde aprendió la palabra.
+
+```txt
+ana.presentar()     hay un punto: «aquí» es ana
+const f = ana.presentar
+f()                 no hay punto: «aquí» no es ningún sitio
+```
+
+`f` es la misma función. Lo que se ha perdido es quién la llama. Pasa sin querer al dársela a otro: `setTimeout(ana.presentar)` entrega la función suelta, y el reloj la llamará sin punto.
+
 ### Las flechas no tienen `this`
 
 Una función flecha usa el de su alrededor. Por eso, en callbacks, casi siempre es lo que quieres.
@@ -147,9 +159,11 @@ Añade `const suelto = enviar.pulsar; suelto();` al final. Después borra `this:
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2532]} codigo={`const ana = {\n  nombre: 'Ana',\n  presentar: () => 'Soy ' + this.nombre,\n};`}>
-  <p>«El objeto puede ser <code>undefined</code>». Una flecha usa el <code>this</code> de fuera, no el del objeto, y fuera no hay ninguno. Para un método, escribe <code>{'presentar() { … }'}</code>.</p>
-</Codigo>
+El objeto tiene un nombre y un método escrito como flecha:
+
+<Codigo espera={[2532]} codigo={`const ana = {\n  nombre: 'Ana',\n  presentar: () => 'Soy ' + this.nombre,\n};`} />
+
+<PorQue mensaje={"El objeto puede ser `undefined`."} porque={"Las flechas no tienen `this` propio: usan el del sitio **donde se escribieron**. Esta no está dentro de otra función, sino en el primer nivel del archivo, y en un módulo ahí `this` es `undefined`.\n\nLas llaves de un objeto no cuentan como «dentro de». Solo una función normal crea un `this`."} arregla={"Escríbelo como método, con la forma corta. Entonces `this` es lo que haya delante del punto al llamar:"} codigo={"const ana = {\n  nombre: 'Ana',\n  presentar() {\n    return 'Soy ' + this.nombre;\n  },\n};\nana.presentar();"} />
 
 ## Ahora lo entiendes
 

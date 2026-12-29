@@ -1,5 +1,5 @@
 ---
-minutos: 7
+minutos: 8
 cabecera: '`namespace`: leerlo en código antiguo'
 pregunta: 'Encuentras `Utiles.Fechas.formatear()` en un proyecto de 2014. ¿De dónde sale `Utiles`?'
 resumen: Qué es un namespace, qué código genera, por qué lo sustituyeron los módulos y dónde sigue apareciendo.
@@ -102,9 +102,11 @@ Los hay dentro de otros, y pueden llevar tipos. Quita un `export` y mira quién 
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2339]} codigo={`namespace Tienda {\n  const iva = 21;\n  export const moneda = '€';\n}\n\nconsole.log(Tienda.moneda, Tienda.iva);`}>
-  <p><code>iva</code> existe, pero no se exportó. Desde fuera, es como si no estuviera.</p>
-</Codigo>
+Una tienda con su moneda y su IVA, leídos desde fuera:
+
+<Codigo espera={[2339]} codigo={`namespace Tienda {\n  const iva = 21;\n  export const moneda = '€';\n}\n\nconsole.log(Tienda.moneda, Tienda.iva);`} />
+
+<PorQue mensaje={"La propiedad `iva` no existe en `typeof Tienda`."} porque={"Un `namespace` se convierte en una función que se ejecuta una vez y devuelve un objeto. Solo lo que lleva `export` se cuelga de ese objeto. `iva` es una variable de dentro de la función, y desaparece de la vista al salir.\n\nEs igual que en un módulo: sin `export`, es privado del archivo."} arregla={"Expórtalo, si de verdad lo necesitan fuera:"} codigo={"namespace Tienda {\n  export const iva = 21;\n  export const moneda = '€';\n}\n\nconsole.log(Tienda.moneda, Tienda.iva);"} />
 
 ## Ahora lo entiendes
 

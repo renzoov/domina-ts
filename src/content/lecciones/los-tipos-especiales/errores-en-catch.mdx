@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 10
 cabecera: 'Errores en `catch`'
 pregunta: 'En `catch (error)`, ¿por qué `error.message` no compila? ¡Si es un error!'
 resumen: Por qué error es unknown en un catch, cómo leerlo sin riesgo y cómo crear errores propios que se puedan distinguir.
@@ -115,6 +115,14 @@ De lo más concreto a lo más general:
 2. `error instanceof Error`: uno normal.
 3. Si no es nada conocido, **vuelve a lanzarlo**: `throw error`.
 
+### ¿Por qué volver a lanzarlo?
+
+Un `catch` que lo atrapa todo y no dice nada es como quitar la pila a la alarma de incendios. Se acaba el ruido, no el fuego.
+
+Si esperabas «no hay conexión» y llega «no se puede leer `undefined`», eso es un fallo de tu código. Al lanzarlo otra vez, sigue subiendo hasta alguien que sepa tratarlo, o hasta la consola, donde lo verás.
+
+La regla: atrapa **lo que sabes resolver**. Lo demás, déjalo pasar.
+
 ### Un error propio
 
 Extiende `Error` y añade lo que haga falta. Es de las pocas veces que en este curso verás una clase sin que la pida nadie, y tiene su motivo: `instanceof` necesita algo que exista al ejecutar.
@@ -131,9 +139,11 @@ Tres direcciones, tres finales. Cambia el orden de los dos primeros `if`: ¿qué
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[1196]} codigo={`try {\n  JSON.parse('{');\n} catch (error: Error) {\n  console.log(error.message);\n}`}>
-  <p>«Si lo anotas, solo puede ser <code>any</code> o <code>unknown</code>». Escribir <code>Error</code> sería una promesa que nadie puede cumplir.</p>
-</Codigo>
+Se sabe que `JSON.parse` lanza un `Error`, y se anota:
+
+<Codigo espera={[1196]} codigo={`try {\n  JSON.parse('{');\n} catch (error: Error) {\n  console.log(error.message);\n}`} />
+
+<PorQue mensaje={"Si anotas la variable de `catch`, solo puede ser `any` o `unknown`."} porque={"`catch` no elige lo que atrapa. Recoge lo que haya fallado dentro del `try`, sea lo que sea, y JavaScript permite lanzar hasta un número.\n\nEn Java puedes escribir varios `catch`, y se ejecuta el que coincide con el tipo. Aquí solo hay uno, y el tipo se borra. `error: Error` sería una etiqueta que nadie comprueba."} arregla={"Déjalo sin anotar y pregunta dentro:"} codigo={"try {\n  JSON.parse('{');\n} catch (error) {\n  if (error instanceof Error) {\n    console.log(error.message);\n  } else {\n    throw error;\n  }\n}"} />
 
 ## Ahora lo entiendes
 

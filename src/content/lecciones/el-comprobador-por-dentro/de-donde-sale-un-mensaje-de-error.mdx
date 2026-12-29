@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: 'De dónde sale un mensaje de error'
 pregunta: 'Escribes `titluo` y te contesta: «¿querías decir `titulo`?». ¿Cómo lo ha adivinado?'
 resumen: Cómo se construye un mensaje de TypeScript, por qué viene en escalera, qué significan los números y cómo elige sus sugerencias.
@@ -158,9 +158,11 @@ Una comparación que explica por qué falla:
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2741]} codigo={`interface Libro { titulo: string; paginas: number }\n\nconst aura: Libro = { titulo: 'Aura' };`}>
-  <p>No es el 2322, aunque tampoco cabe. Cuando falta <strong>una</strong> propiedad hay una frase propia, que va directa al grano. Los mensajes más claros son casos especiales que alguien añadió a mano.</p>
-</Codigo>
+A este libro le falta una propiedad:
+
+<Codigo espera={[2741]} codigo={`interface Libro { titulo: string; paginas: number }\n\nconst aura: Libro = { titulo: 'Aura' };`} />
+
+<PorQue mensaje={"Falta la propiedad `paginas` en `{ titulo: string }`, y es obligatoria en `Libro`."} porque={"Por dentro es una comparación que ha dicho que no, y podría ser un 2322: «este tipo no cabe en aquel». Pero cuando la causa es **una** propiedad que falta, hay una frase propia, el 2741, que va directa al grano.\n\nLos mensajes más claros suelen ser casos especiales que alguien añadió a mano, porque mucha gente tropezaba con ellos."} arregla={"Añade lo que falta:"} codigo={"interface Libro { titulo: string; paginas: number }\n\nconst aura: Libro = { titulo: 'Aura', paginas: 62 };"} />
 
 ## Ahora lo entiendes
 

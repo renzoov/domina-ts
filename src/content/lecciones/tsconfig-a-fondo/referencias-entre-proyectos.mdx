@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Referencias entre proyectos'
 pregunta: 'Cambias una línea y se revisa todo el repositorio. ¿Puede acordarse de lo que ya estaba bien?'
 resumen: Cómo partir un repositorio en proyectos que dependen unos de otros con references, composite y tsc --build.
@@ -90,7 +90,11 @@ El `.d.ts` creado es todo lo que `app` necesita saber de `nucleo`. Ábrelo.
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Falta una promesa" args={['-p', 'app']} archivos={{ 'app/tsconfig.json': '{\n  "include": ["src"],\n  "compilerOptions": { "noEmit": true },\n  "references": [{ "path": "../nucleo" }]\n}', 'nucleo/tsconfig.json': '{\n  "include": ["src"],\n  "compilerOptions": {\n    "rootDir": "src",\n    "outDir": "dist"\n  }\n}', 'nucleo/src/suma.ts': 'export const suma = (a: number, b: number) => a + b;', 'app/src/main.ts': 'export {};' }} espera={[6306]} dice="`nucleo` no tiene `composite`. Sin esa promesa, nadie puede apoyarse en él." />
+`app` se apoya en `nucleo`, y a `nucleo` le falta una línea:
+
+<Proyecto titulo="Falta una promesa" args={['-p', 'app']} archivos={{ 'app/tsconfig.json': '{\n  "include": ["src"],\n  "compilerOptions": { "noEmit": true },\n  "references": [{ "path": "../nucleo" }]\n}', 'nucleo/tsconfig.json': '{\n  "include": ["src"],\n  "compilerOptions": {\n    "rootDir": "src",\n    "outDir": "dist"\n  }\n}', 'nucleo/src/suma.ts': 'export const suma = (a: number, b: number) => a + b;', 'app/src/main.ts': 'export {};' }} espera={[6306]} />
+
+<PorQue mensaje={"El proyecto referenciado, `nucleo`, tiene que llevar `composite: true`."} porque={"Cuando `app` usa `nucleo`, no lee sus `.ts`: lee los `.d.ts` que ya están creados. Para fiarse necesita saber que esos archivos existen, que están todos y que no se han quedado viejos.\n\n`composite` es esa garantía. Obliga a `nucleo` a crear sus `.d.ts` y a guardar un registro de lo que revisó. Sin ella, `app` estaría leyendo un plano que quizá nadie ha actualizado."} arregla={"Añade la promesa en `nucleo/tsconfig.json`, y construye con `tsc -b`:"} texto={"{\n  \"include\": [\"src\"],\n  \"compilerOptions\": {\n    \"composite\": true,\n    \"rootDir\": \"src\",\n    \"outDir\": \"dist\"\n  }\n}"} />
 
 ## Ahora lo entiendes
 

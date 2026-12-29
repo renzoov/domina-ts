@@ -1,5 +1,5 @@
 ---
-minutos: 7
+minutos: 8
 cabecera: 'Cuándo un genérico sobra'
 pregunta: '`function imprimir<T>(x: T): void`. ¿Qué gana esa `T`?'
 resumen: Una regla sencilla para saber si un parámetro de tipo hace algo o solo estorba, y qué escribir en su lugar.
@@ -118,9 +118,11 @@ Las dos primeras hacen lo mismo. Cambia `sinRepetir` por una versión con `unkno
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={`function crear<T extends object>(): T {\n  return {};\n}`}>
-  <p>Quien llame elegirá <code>T</code>, y tú prometes dárselo. <code>{'{}'}</code> no puede cumplir con todos. Si te dan ganas de poner un <code>as T</code>, el hueco sobra.</p>
-</Codigo>
+Una función que promete crear cualquier objeto:
+
+<Codigo espera={[2322]} codigo={`function crear<T extends object>(): T {\n  return {};\n}`} />
+
+<PorQue mensaje={"`{}` no cabe en `T`. `T` podría ser un tipo distinto, más concreto que `object`."} porque={"`T` lo elige **quien llama**. Puede escribir `crear<Usuario>()` y esperar un usuario con su nombre. Tu función devuelve siempre `{}`, que está vacío.\n\nLa función no recibe nada de lo que sacar un `T`. Promete algo que no puede saber. Por eso el `T` que solo aparece en la salida es mala señal."} arregla={"Recibe algo de tipo `T`. Entonces sí tienes de dónde sacarlo:"} codigo={"function copiar<T extends object>(base: T): T {\n  return { ...base };\n}\nconst copia = copiar({ nombre: 'Ana' });"} />
 
 ## Ahora lo entiendes
 

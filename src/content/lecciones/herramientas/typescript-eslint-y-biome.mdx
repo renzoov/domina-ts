@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'typescript-eslint y Biome'
 pregunta: 'Compila con `strict`, y hay una promesa que nadie espera. ¿Quién te lo dice?'
 resumen: Qué detecta un linter que el compilador no, qué reglas valen la pena y cómo elegir entre typescript-eslint y Biome.
@@ -132,9 +132,9 @@ Arreglado. Ahora el error llega a alguien:
 
 A veces el compilador sí llega:
 
-<Codigo espera={[2801]} codigo={`async function estaAbierto() {\n  return false;\n}\n\nif (estaAbierto()) {\n  console.log('Pasa');\n}`}>
-  <p>Una promesa en un <code>if</code> es de lo poco que <code>strict</code> detecta. Fuera de ahí, depende del linter.</p>
-</Codigo>
+<Codigo espera={[2801]} codigo={`async function estaAbierto() {\n  return false;\n}\n\nif (estaAbierto()) {\n  console.log('Pasa');\n}`} />
+
+<PorQue mensaje={"Esta condición siempre es verdadera, porque `Promise<boolean>` siempre está definida."} porque={"`estaAbierto()` da una promesa, y una promesa es un objeto. Los objetos cuentan como verdaderos, también si dentro acabará habiendo un `false`. «Pasa» sale siempre.\n\nEl compilador lo ve porque está en un `if`, y ahí una promesa no tiene ningún sentido. Si escribieras `estaAbierto();` a secas, también sería un descuido, pero podría ser a propósito. De eso se encarga el linter."} arregla={"Espera la respuesta antes de preguntar:"} codigo={"async function estaAbierto() {\n  return false;\n}\n\nif (await estaAbierto()) {\n  console.log('Pasa');\n}\nexport {};"} />
 
 ## Ahora lo entiendes
 

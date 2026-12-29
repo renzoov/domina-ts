@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: '`interface` y `type`: cuál usar'
 pregunta: 'Las dos describen un objeto. ¿Por qué hay dos?'
 resumen: Diferencias reales entre interface y type en TypeScript y una regla corta para elegir.
@@ -139,9 +139,11 @@ Las dos juntas: la forma con `interface`, las opciones y la mezcla con `type`.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2312]} codigo={`type Forma = { lado: number } | { radio: number };\n\ninterface Pintada extends Forma {\n  color: string;\n}`}>
-  <p>«Una interfaz solo puede ampliar un objeto con propiedades conocidas». <code>Forma</code> es una cosa <strong>o</strong> la otra: no hay una sola lista que ampliar. Usa <code>type Pintada = Forma &amp; {'{ color: string }'}</code>.</p>
-</Codigo>
+Se quiere una forma con color, sea cuadrada o redonda:
+
+<Codigo espera={[2312]} codigo={`type Forma = { lado: number } | { radio: number };\n\ninterface Pintada extends Forma {\n  color: string;\n}`} />
+
+<PorQue mensaje={"Una interfaz solo puede ampliar un tipo de objeto, o una intersección de ellos, con miembros conocidos."} porque={"`extends` toma una lista de propiedades y le añade otras. Para eso hace falta **una** lista. `Forma` tiene dos posibles: con `lado` o con `radio`. ¿Cuál se amplía? La interfaz tendría que ser dos cosas a la vez, y no sabe."} arregla={"`type` con `&` sí puede, porque reparte el color entre las dos opciones:"} codigo={"type Forma = { lado: number } | { radio: number };\ntype Pintada = Forma & { color: string };\n\nconst a: Pintada = { lado: 2, color: 'rojo' };\nconst b: Pintada = { radio: 1, color: 'azul' };"} />
 
 ## Ahora lo entiendes
 

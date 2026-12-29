@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 pregunta: 'Escribes `lista.` y el editor te enseña cuarenta funciones con su explicación. ¿De dónde las saca?'
 resumen: Qué es un archivo .d.ts, en qué se diferencia de un .ts y cómo leer los tipos de una librería.
 ejercicios:
@@ -107,7 +107,11 @@ Lee estas declaraciones y úsalas. Las formas de llamar a `partir` están en el 
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Código en un plano" archivos={{ 'tienda.d.ts': 'export function doble(n: number) {\n  return n * 2;\n}', 'tsconfig.json': '{\n  "compilerOptions": { "noEmit": true }\n}' }} espera={[1183]} dice="Un `.d.ts` no lleva cuerpo. Escribe `export declare function doble(n: number): number;` y deja el código en el `.js`." />
+Una función entera, con su cuerpo, dentro de un `.d.ts`:
+
+<Proyecto titulo="Código en un plano" archivos={{ 'tienda.d.ts': 'export function doble(n: number) {\n  return n * 2;\n}', 'tsconfig.json': '{\n  "compilerOptions": { "noEmit": true }\n}' }} espera={[1183]} />
+
+<PorQue mensaje={"En un archivo de declaraciones no puede haber una implementación."} porque={"Un `.d.ts` es un plano: dice qué hay y cómo se usa, no cómo funciona. Ese archivo **no se ejecuta nunca**. Si pudieras escribir código en él, quedaría ahí sin hacer nada, y buscarías durante horas por qué no pasa lo que has escrito."} arregla={"Deja la firma en el plano, acabada en punto y coma, y el código en el `.js`:"} texto={"// tienda.d.ts\nexport declare function doble(n: number): number;\n\n// tienda.js\nexport function doble(n) {\n  return n * 2;\n}"} />
 
 ## Ahora lo entiendes
 

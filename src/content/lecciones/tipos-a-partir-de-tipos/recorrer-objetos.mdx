@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Recorrer objetos: por qué `Object.keys` da `string[]`'
 pregunta: 'El objeto tiene dos claves y tú las ves. ¿Por qué el compilador dice que son «textos cualquiera»?'
 resumen: Por qué Object.keys devuelve string[], cuándo tiene razón y cuatro formas correctas de recorrer un objeto en TypeScript.
@@ -133,9 +133,11 @@ Tres de las cuatro formas. Ninguna necesita `as`.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={`interface Punto { x: number; y: number }\n\nfunction claves(p: Punto): (keyof Punto)[] {\n  return Object.keys(p);\n}`}>
-  <p>«<code>string[]</code> no cabe en <code>(keyof Punto)[]</code>». Prometes que solo hay <code>x</code> e <code>y</code>, y <code>p</code> puede traer más. Devuelve <code>['x', 'y']</code>: es verdad siempre, y no hay que mirar el objeto.</p>
-</Codigo>
+La función promete devolver las claves de un punto:
+
+<Codigo espera={[2322]} codigo={`interface Punto { x: number; y: number }\n\nfunction claves(p: Punto): (keyof Punto)[] {\n  return Object.keys(p);\n}`} />
+
+<PorQue mensaje={"`string[]` no cabe en `(keyof Punto)[]`. `string` no cabe en `keyof Punto`."} porque={"`p` es «algo que tiene **al menos** `x` e `y`». Un objeto `{ x: 1, y: 2, color: 'rojo' }`, guardado antes en una variable, entra sin problema. `Object.keys` daría también `'color'`, y tu promesa sería falsa.\n\nEl compilador no puede descartarlo, así que `Object.keys` responde con lo único seguro: textos."} arregla={"Si las claves son siempre esas dos, escríbelas. No hace falta mirar el objeto:"} codigo={"interface Punto { x: number; y: number }\n\nfunction claves(): (keyof Punto)[] {\n  return ['x', 'y'];\n}"} />
 
 ## Ahora lo entiendes
 

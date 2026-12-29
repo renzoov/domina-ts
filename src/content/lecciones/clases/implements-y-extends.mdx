@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: '`implements` y `extends`'
 pregunta: 'Una clase puede cumplir un contrato o heredar de otra. ¿En qué se nota?'
 resumen: Qué comprueba implements, qué hereda extends y por qué implements no da tipos a tus parámetros.
@@ -137,9 +137,11 @@ Quita `sonar` de `Directo`: sigue compilando, porque lo hereda. Quítalo de `Aud
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2416]} codigo={`class Figura {\n  area(): number { return 0; }\n}\n\nclass Cuadro extends Figura {\n  area() { return '9 m²'; }\n}`}>
-  <p>Un <code>Cuadro</code> tiene que valer donde se pida una <code>Figura</code>, y quien pida el área espera un número. Un hijo puede ser más preciso que su padre, no distinto.</p>
-</Codigo>
+El área de una figura es un número, y `Cuadro` la devuelve con sus unidades:
+
+<Codigo espera={[2416]} codigo={`class Figura {\n  area(): number { return 0; }\n}\n\nclass Cuadro extends Figura {\n  area() { return '9 m²'; }\n}`} />
+
+<PorQue mensaje={"`area` en `Cuadro` no se puede asignar a la misma propiedad de `Figura`. `string` no cabe en `number`."} porque={"Heredar es una promesa: «un `Cuadro` vale donde se pida una `Figura`». Alguien tendrá una lista de figuras y sumará sus áreas. Con `'9 m²'` por medio, la suma acabaría en un texto pegado.\n\nUn hijo puede **concretar** lo que hace el padre, no cambiarlo. Devolver `9` cabe en `number`; devolver un texto, no."} arregla={"Deja `area` como número y crea otro método para enseñarla:"} codigo={"class Figura {\n  area(): number { return 0; }\n}\n\nclass Cuadro extends Figura {\n  area() { return 9; }\n  texto() { return `${this.area()} m²`; }\n}"} />
 
 ## Ahora lo entiendes
 

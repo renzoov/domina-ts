@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: '¿Vienes de C# o Java? No funcionan igual'
 pregunta: 'En Java, dos clases distintas son tipos distintos aunque sean idénticas por dentro. ¿Y aquí?'
 resumen: Diferencias entre los tipos de TypeScript y los de C# o Java. Tipado estructural, borrado de tipos, clases y sobrecargas.
@@ -123,13 +123,11 @@ Cambia el primer `dibujar` y añade `z: 3` al objeto. Verás que ahí sí protes
 
 Dos costumbres de C# y Java que aquí no valen:
 
-<Codigo espera={[2393, 2393]} codigo={SOBRE}>
-  <p>«Función implementada dos veces». Al borrar los tipos quedarían dos funciones con el mismo nombre. Aquí se usa una sola, con <code>string | number</code>, o varias firmas y un cuerpo.</p>
-</Codigo>
+<Codigo espera={[2393, 2393]} codigo={SOBRE} />
 
-<Codigo espera={[2693]} codigo={GENERICO}>
-  <p>«<code>T</code> es solo un tipo». Al ejecutar no hay <code>T</code> que construir. Si necesitas crear algo, pide la clase como parámetro.</p>
-</Codigo>
+<Codigo espera={[2693]} codigo={GENERICO} />
+
+<PorQue mensaje={"En el primero, «función implementada dos veces». En el segundo, «`T` es solo un tipo, pero aquí lo usas como un valor»."} porque={"Los dos fallos tienen la misma causa: **los tipos se borran**.\n\nEn C#, `sumar(int, int)` y `sumar(string, string)` son dos funciones distintas, y se elige una por el tipo. Aquí, al borrar los tipos, quedan dos funciones `sumar(a, b)` idénticas. JavaScript se quedaría con la última.\n\nEn `new T()` pasa lo mismo. En C#, `T` existe al ejecutar y se puede construir. Aquí ya no queda nada: no hay a quién hacerle `new`."} arregla={"Para el primero, un solo cuerpo que pregunta qué llegó. Para el segundo, recibe la clase como un parámetro más, porque las clases sí existen al ejecutar:"} codigo={"function sumar(a: number | string, b: number | string) {\n  return typeof a === 'number' && typeof b === 'number' ? a + b : `${a}${b}`;\n}\n\nfunction crear<T>(Clase: new () => T): T {\n  return new Clase();\n}\nconst hoy = crear(Date);"} />
 
 ## Ahora lo entiendes
 

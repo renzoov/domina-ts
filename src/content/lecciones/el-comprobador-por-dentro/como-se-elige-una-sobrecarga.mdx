@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: 'Cómo se elige una sobrecarga'
 pregunta: 'La función acepta textos. La función acepta números. Le das «texto o número», y dice que no. ¿Por qué?'
 resumen: En qué orden prueba TypeScript las sobrecargas, por qué se queda con la primera que vale y por qué el error habla de la última.
@@ -147,9 +147,11 @@ El algoritmo entero cabe en tres pasos:
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2394]} codigo={`function dobla(x: string): string;\nfunction dobla(x: number): number;\nfunction dobla(x: string) {\n  return x + x;\n}`}>
-  <p>«Esta sobrecarga no es compatible con la implementación». La función de verdad tiene que poder con <strong>todas</strong> las firmas que prometes. Aquí prometes números y solo aceptas textos.</p>
-</Codigo>
+Dos firmas prometidas, y un cuerpo que solo cumple una:
+
+<Codigo espera={[2394]} codigo={`function dobla(x: string): string;\nfunction dobla(x: number): number;\nfunction dobla(x: string) {\n  return x + x;\n}`} />
+
+<PorQue mensaje={"Esta firma no es compatible con la implementación."} porque={"Quien llama solo ve las dos firmas de arriba. Si pide `dobla(4)`, el checker elige la segunda y da el visto bueno. Pero el código que se ejecuta es el de abajo, y ese solo admite textos.\n\nLa implementación no es una firma más. Es **quien recibe todas las llamadas**, y tiene que poder con cualquiera de ellas."} arregla={"Que el cuerpo acepte lo que prometen todas:"} codigo={"function dobla(x: string): string;\nfunction dobla(x: number): number;\nfunction dobla(x: string | number) {\n  return typeof x === 'string' ? x + x : x * 2;\n}"} />
 
 ## Ahora lo entiendes
 

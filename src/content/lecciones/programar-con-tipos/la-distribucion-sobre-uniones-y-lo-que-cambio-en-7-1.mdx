@@ -1,5 +1,5 @@
 ---
-minutos: 11
+minutos: 12
 version: '7.1'
 cabecera: 'La distribución sobre uniones'
 pregunta: 'Le das `string | number` a un tipo condicional y te devuelve dos respuestas. ¿Por qué?'
@@ -120,6 +120,14 @@ Cambia `OmitCada` por `Omit` y mira qué ocurre con las dos llamadas.
 <Predice pregunta="¿Qué tipo es `R`?" opciones={["`'sí' | 'no'`", "`'no'`", "`'sí'`"]} correcta={1} codigo={`type TodoTexto<T> = [T] extends [string] ? 'sí' : 'no';\n\ntype R = TodoTexto<string | number>;`}>
   <p>Con corchetes hay una sola pregunta: ¿cabe <code>string | number</code>, entero, en <code>string</code>? No. Sin ellos, saldrían las dos respuestas.</p>
 </Predice>
+
+## ¿Por qué no compila?
+
+`Lista` parece una forma larga de escribir `T[]`. Con una unión, se nota que no:
+
+<Codigo espera={[2322]} codigo={"type Lista<T> = T extends unknown ? T[] : never;\n\ndeclare const mezcla: (string | number)[];\nconst copia: Lista<string | number> = mezcla;"} />
+
+<PorQue mensaje={"`(string | number)[]` no cabe en `string[] | number[]`."} porque={"`T` está suelta delante de `extends`, así que la pregunta se reparte. Primero con `string`, y sale `string[]`. Después con `number`, y sale `number[]`. El resultado es «una lista de textos **o** una lista de números».\n\n`mezcla` tiene las dos cosas revueltas en la misma lista. No es ninguna de las dos.\n\nLa condición, `extends unknown`, siempre se cumple. No filtra nada, pero basta con escribirla para que se reparta."} arregla={"Pon corchetes a los dos lados, y la unión entra entera:"} codigo={"type Lista<T> = [T] extends [unknown] ? T[] : never;\n\ndeclare const mezcla: (string | number)[];\nconst copia: Lista<string | number> = mezcla;"} />
 
 ## Ahora lo entiendes
 

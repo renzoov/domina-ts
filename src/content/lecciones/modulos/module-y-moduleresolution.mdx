@@ -1,5 +1,5 @@
 ---
-minutos: 10
+minutos: 11
 cabecera: '`module` y `moduleResolution`'
 pregunta: '`"module": "esnext"` o `"nodenext"`. ¿Qué cambia, y cuál es el tuyo?'
 resumen: Qué hacen module y moduleResolution en TypeScript 7, cómo encuentra un import su archivo y qué valor elegir en cada proyecto.
@@ -97,7 +97,11 @@ Es largo, pero lo cuenta todo. Busca el nombre de tu import y lee desde ahí. El
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Reglas de 2018" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "moduleResolution": "node",\n    "noEmit": true\n  }\n}', 'app.ts': 'export {};' }} espera={[5108]} dice="`node` imitaba a Node 10, que no conocía `exports`. Quita la línea: con `esnext` ya se busca como un empaquetador." />
+Una línea que casi todas las guías llevaban:
+
+<Proyecto titulo="Reglas de 2018" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "moduleResolution": "node",\n    "noEmit": true\n  }\n}', 'app.ts': 'export {};' }} espera={[5108]} />
+
+<PorQue mensaje={"La opción `moduleResolution=node10` se ha eliminado. Quítala de la configuración."} porque={"`\"node\"` suena a «las reglas de Node», y por eso se copió tanto. En realidad eran las de Node 10, de 2018, antes de que los paquetes tuvieran `exports`. Con ellas, TypeScript daba por buenos imports que el Node de hoy rechaza.\n\nEl mensaje dice `node10` porque ese pasó a ser su nombre verdadero."} arregla={"Quita la línea. La forma de buscar se elige sola según `module`:"} texto={"{\n  \"compilerOptions\": {\n    \"module\": \"esnext\",\n    \"noEmit\": true\n  }\n}"} />
 
 ## Ahora lo entiendes
 

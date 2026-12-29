@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 11
 cabecera: 'Cómo leer un error del compilador'
 pregunta: 'Tres líneas en inglés, llenas de comillas y llaves. ¿Por dónde se empieza?'
 resumen: Cómo se lee un mensaje de error de TypeScript. El lugar, el código, la primera línea y la última, que suele tener la causa.
@@ -119,6 +119,14 @@ Es la frase más repetida. Quiere decir **«no cabe en»**. El orden importa:
 
 `Type 'string' is not assignable to type 'number'`: tienes un texto donde se pide un número.
 
+### Dónde choca y dónde nace
+
+El subrayado señala el sitio del choque. Muchas veces el fallo está antes, en la línea donde nació el valor.
+
+Es como una factura mal calculada. Quien la descubre es la persona que la suma, pero el número equivocado lo escribió otra. Si solo corriges la suma, volverá a pasar.
+
+Así que hazte dos preguntas: **qué** no cabe, y **de dónde viene**. En el editor, Ctrl y clic sobre el nombre te lleva a donde se creó.
+
 ### Los mensajes en escalera
 
 Cuando el problema está dentro de un objeto, el compilador baja escalón por escalón:
@@ -145,11 +153,11 @@ Arréglalo de dos maneras: quita las comillas de `'170'`, o cambia `codigo: numb
 
 Aquí el error no está donde lo subraya:
 
-<Codigo espera={[2345]} codigo={`function pagar(precio: number) {\n  return precio * 1.21;\n}\n\nconst precio = '100';\npagar(precio);`}>
-  <p>El compilador señala la última línea, donde se rompe la regla. La causa está una línea antes: alguien puso comillas a <code>100</code>.</p>
-</Codigo>
+<Codigo espera={[2345]} codigo={`function pagar(precio: number) {\n  return precio * 1.21;\n}\n\nconst precio = '100';\npagar(precio);`} />
 
 El subrayado dice **dónde choca**. Pregúntate de dónde viene ese valor.
+
+<PorQue mensaje={"Un argumento de tipo `string` no cabe en un parámetro de tipo `number`."} porque={"`pagar` pide un número. `precio` está escrito entre comillas, así que es un texto, aunque por dentro parezca un número. Para el compilador, `'100'` y `100` son cosas tan distintas como una foto de una manzana y una manzana.\n\nSeñala la última línea porque **ahí** es donde el texto intenta entrar. Pero esa línea está bien escrita. La causa está una línea antes, donde alguien puso las comillas."} arregla={"Se corrige donde nace el valor, no donde lo subraya. Sin comillas, `precio` ya es un número:"} codigo={"function pagar(precio: number) {\n  return precio * 1.21;\n}\n\nconst precio = 100;\npagar(precio);"} />
 
 ## Ahora lo entiendes
 

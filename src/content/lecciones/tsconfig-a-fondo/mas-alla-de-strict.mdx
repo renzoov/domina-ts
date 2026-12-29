@@ -1,5 +1,5 @@
 ---
-minutos: 11
+minutos: 12
 cabecera: 'Más allá de `strict`'
 pregunta: '`strict` está encendido y `lista[0]` sigue rompiendo el programa. ¿Qué más se puede pedir?'
 resumen: Las opciones que strict no enciende, qué fallo evita cada una y cuáles merece la pena activar.
@@ -118,9 +118,11 @@ Esta función ya trata el caso que falta. Es lo que `noUncheckedIndexedAccess` t
 
 ## ¿Por qué no compila?
 
-<Codigo opciones={{ noUncheckedIndexedAccess: true }} espera={[18048]} codigo={`const nombres = ['Ana', 'Luis'];\n\nfor (let i = 0; i < nombres.length; i++) {\n  const nombre = nombres[i];\n  console.log(nombre.toUpperCase());\n}`}>
-  <p>Tú sabes que <code>i</code> nunca se sale. El compilador no hace esa cuenta. Escribe <code>for (const nombre of nombres)</code>: más corto, y sin dudas.</p>
-</Codigo>
+Un bucle de toda la vida, con `noUncheckedIndexedAccess` encendida:
+
+<Codigo opciones={{ noUncheckedIndexedAccess: true }} espera={[18048]} codigo={`const nombres = ['Ana', 'Luis'];\n\nfor (let i = 0; i < nombres.length; i++) {\n  const nombre = nombres[i];\n  console.log(nombre.toUpperCase());\n}`} />
+
+<PorQue mensaje={"`nombre` puede ser `undefined`."} porque={"Con esta opción, todo `lista[i]` es «el elemento, o nada». Tú ves que `i < nombres.length` lo protege. El compilador no relaciona el número con el largo de la lista: para él, `i` es un número cualquiera.\n\nNo es que tu bucle esté mal. Es que no puede distinguirlo de uno que sí lo está, como el que usa `<=`."} arregla={"Recorre los elementos y no los números. Ahí no hay posición que pueda fallar:"} codigo={"const nombres = ['Ana', 'Luis'];\n\nfor (const nombre of nombres) {\n  console.log(nombre.toUpperCase());\n}"} opciones={{ noUncheckedIndexedAccess: true }} />
 
 ## Ahora lo entiendes
 

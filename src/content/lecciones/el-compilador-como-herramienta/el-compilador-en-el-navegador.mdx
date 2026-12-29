@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: 'El compilador en el navegador'
 pregunta: 'Los ejemplos de esta web se comprueban en tu navegador, sin servidor. ¿Cómo ha llegado hasta ahí un programa escrito en Go?'
 resumen: Qué es WebAssembly, cómo se pone en marcha TypeScript 7.1 sin instalar nada y qué cuesta llevarlo a una página.
@@ -143,9 +143,11 @@ WebAssembly sin misterio. Este programa mide 42 bytes; el compilador, un millón
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2349]} codigo={`declare const bytes: BufferSource;\n\nconst { instance } = await WebAssembly.instantiate(bytes);\ninstance.exports.suma(20, 22);`}>
-  <p>«No se puede llamar». El checker no puede mirar dentro de esos bytes: para él, lo exportado puede ser una función, una memoria o un número. Por eso arriba hay un <code>as</code>. Es de los pocos casos justos: tú sabes algo que él no tiene forma de comprobar.</p>
-</Codigo>
+Se llama a una función que está dentro del programa de WebAssembly:
+
+<Codigo espera={[2349]} codigo={`declare const bytes: BufferSource;\n\nconst { instance } = await WebAssembly.instantiate(bytes);\ninstance.exports.suma(20, 22);`} />
+
+<PorQue mensaje={"Esta expresión no se puede llamar. No todas las opciones de `ExportValue` son funciones."} porque={"El checker no puede mirar dentro de esos bytes. Sabe que un programa de WebAssembly puede exportar cuatro cosas: una función, una memoria, una tabla o un valor global. Solo la primera se llama.\n\nEs lo mismo que pasa con los datos de fuera: tú conoces ese archivo, y él no."} arregla={"Es de los pocos casos justos para un `as`: sabes algo que el compilador no tiene forma de comprobar. Ponlo una vez, y con un nombre:"} codigo={"declare const bytes: BufferSource;\n\nconst { instance } = await WebAssembly.instantiate(bytes);\nconst suma = instance.exports.suma as (a: number, b: number) => number;\nsuma(20, 22);\nexport {};"} />
 
 ## Ahora lo entiendes
 

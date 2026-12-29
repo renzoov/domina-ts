@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Tipos compartidos en un *monorepo*'
 pregunta: 'La web y el servidor tienen cada uno su `interface Pedido`. Ayer dejaron de coincidir. ¿Cómo se comparte de verdad?'
 resumen: Cómo compartir tipos y esquemas entre paquetes de un mismo repositorio, y tres maneras de conectarlos.
@@ -109,9 +109,11 @@ El servidor y la web nunca se actualizan en el mismo segundo.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={`namespace Web {\n  export class Pedido {\n    private total = 0;\n  }\n}\nnamespace Contrato {\n  export class Pedido {\n    private total = 0;\n  }\n}\n\nconst p: Web.Pedido = new Contrato.Pedido();`}>
-  <p>Dos clases idénticas con algo privado no son compatibles. Es lo que ocurre cuando un paquete está instalado dos veces, en dos versiones: el mismo nombre, y no encajan.</p>
-</Codigo>
+El mismo paquete, instalado dos veces. Los dos `Pedido` son idénticos:
+
+<Codigo espera={[2322]} codigo={`namespace Web {\n  export class Pedido {\n    private total = 0;\n  }\n}\nnamespace Contrato {\n  export class Pedido {\n    private total = 0;\n  }\n}\n\nconst p: Web.Pedido = new Contrato.Pedido();`} />
+
+<PorQue mensaje={"`Contrato.Pedido` no cabe en `Web.Pedido`. Cada tipo tiene su propia declaración de la propiedad privada `total`."} porque={"Por la forma, encajarían. Pero hay algo `private`, y entonces TypeScript exige que las dos vengan de **la misma declaración**, no de dos iguales. Aquí hay dos copias del código.\n\nEn la vida real no lo ves escrito así. Lo ves cuando `node_modules` lleva dos versiones del mismo paquete, y el mensaje parece absurdo: «`Pedido` no se puede asignar a `Pedido`»."} arregla={"Que haya una sola copia. `npm ls nombre-del-paquete` enseña cuántas tienes y quién trae cada una. Con una sola, todo encaja:"} codigo={"namespace Contrato {\n  export class Pedido {\n    private total = 0;\n  }\n}\ntype PedidoDeLaWeb = Contrato.Pedido;\n\nconst p: PedidoDeLaWeb = new Contrato.Pedido();"} />
 
 ## Ahora lo entiendes
 

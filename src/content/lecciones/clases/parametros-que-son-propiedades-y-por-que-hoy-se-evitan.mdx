@@ -1,5 +1,5 @@
 ---
-minutos: 7
+minutos: 8
 cabecera: 'Parámetros que son propiedades'
 pregunta: '`constructor(private nombre: string) {}`. El cuerpo está vacío. ¿Dónde se guarda el nombre?'
 resumen: Qué son las propiedades de parámetro de TypeScript, qué código generan y por qué hoy se prefiere escribirlas a mano.
@@ -118,9 +118,11 @@ Las dos clases hacen lo mismo. Mira la pestaña «JavaScript» y compáralas.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2369]} codigo={`class Tarea {\n  hacer(private que: string) {\n    return que;\n  }\n}`}>
-  <p>«Una propiedad de parámetro solo se admite en un constructor». En un método no hay nada que crear.</p>
-</Codigo>
+El atajo del constructor, usado en un método:
+
+<Codigo espera={[2369]} codigo={`class Tarea {\n  hacer(private que: string) {\n    return que;\n  }\n}`} />
+
+<PorQue mensaje={"Una propiedad de parámetro solo se admite en el constructor de una clase."} porque={"Ese `private` no describe el parámetro: **crea una propiedad** en el objeto. Las propiedades se crean una vez, cuando nace el objeto, y eso solo ocurre en el constructor.\n\n`hacer` se puede llamar diez veces o ninguna. ¿La propiedad existiría antes de la primera llamada? Como no hay buena respuesta, no se permite."} arregla={"Quita `private`. Si quieres guardar el dato, declara la propiedad y asígnala:"} codigo={"class Tarea {\n  #ultima = '';\n  hacer(que: string) {\n    this.#ultima = que;\n    return this.#ultima;\n  }\n}"} />
 
 ## Ahora lo entiendes
 

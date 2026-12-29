@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 version: '6.0'
 cabecera: 'De TypeScript 5 a 6'
 pregunta: 'Actualizas, no tocas nada más y salen errores en el `tsconfig`. ¿Qué ha pasado?'
@@ -107,7 +107,11 @@ El detalle que más duele es el de los módulos de CommonJS. Con `esModuleIntero
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="module, donde iba namespace" seis oculta={['tsconfig.json']} archivos={{ 'app.ts': "module Precios {\n  export const IVA = 0.21;\n}\n\nexport const iva = Precios.IVA;", 'tsconfig.json': '{ "compilerOptions": { "noEmit": true } }' }} espera={[1540]} dice="`module` va a ser otra cosa en JavaScript. Es un cambio de una palabra: `namespace`. `declare module 'algo'`, con comillas, sigue igual." />
+Un archivo de hace años, revisado con TypeScript 6:
+
+<Proyecto titulo="module, donde iba namespace" seis oculta={['tsconfig.json']} archivos={{ 'app.ts': "module Precios {\n  export const IVA = 0.21;\n}\n\nexport const iva = Precios.IVA;", 'tsconfig.json': '{ "compilerOptions": { "noEmit": true } }' }} espera={[1540]} />
+
+<PorQue mensaje={"Un `namespace` no se declara con la palabra `module`. Usa `namespace`."} porque={"En 2012, TypeScript usó `module` para agrupar código. Después JavaScript llamó «módulo» a otra cosa: un archivo con sus imports. TypeScript cambió el nombre a `namespace` y dejó el antiguo por cortesía.\n\nAhora hay una propuesta para que `module` signifique algo en JavaScript. Para no chocar, la palabra se retira."} arregla={"Cambia una palabra. `declare module 'algo'`, con comillas, es otra cosa y sigue igual:"} codigo={"namespace Precios {\n  export const IVA = 0.21;\n}\n\nexport const iva = Precios.IVA;"} />
 
 ## Ahora lo entiendes
 

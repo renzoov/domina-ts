@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: 'El *binder*: de quién es cada nombre'
 pregunta: 'Hay dos variables `nombre` en el archivo. Renombras una y la otra ni se mueve. ¿Cómo sabe cuál es cuál?'
 resumen: Qué es un símbolo, cómo se buscan los nombres de dentro hacia fuera y por qué dos interfaces iguales se juntan y dos alias no.
@@ -145,9 +145,11 @@ Un *binder* con dos reglas: las interfaces se juntan y las constantes no.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2451, 2451]} codigo={`const total = 8;\nconst total = 12;`}>
-  <p>«No se puede volver a declarar». Señala <strong>las dos</strong> líneas: para el compilador, ninguna es más culpable que la otra.</p>
-</Codigo>
+El mismo nombre, dos veces en el mismo archivo:
+
+<Codigo espera={[2451, 2451]} codigo={`const total = 8;\nconst total = 12;`} />
+
+<PorQue mensaje={"No se puede volver a declarar la variable de bloque `total`."} porque={"El *binder* apunta cada nombre en la lista de su ámbito. Al llegar a la segunda línea, `total` ya está apuntado como `const`, y una `const` solo admite **una** declaración.\n\nSeñala las dos líneas porque no sabe cuál sobra. Para él no hay una buena y otra repetida: hay dos que quieren el mismo sitio.\n\nFíjate en que no ha mirado los valores ni los tipos. Aunque las dos dijeran `8`, sería el mismo error."} arregla={"Si es otro dato, dale otro nombre. Si es el mismo que cambia, declara una vez y asigna después:"} codigo={"let total = 8;\ntotal = 12;"} />
 
 ## Ahora lo entiendes
 

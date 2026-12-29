@@ -1,5 +1,5 @@
 ---
-minutos: 7
+minutos: 8
 cabecera: 'El editor como compañero'
 pregunta: '¿Y si pudieras cambiar un nombre en cincuenta archivos sin miedo a olvidar uno?'
 resumen: Ver tipos, renombrar, ir a la definición, autocompletar y arreglos rápidos. Lo que el editor hace por ti gracias a TypeScript.
@@ -110,9 +110,11 @@ Toca `caro`, `p` y `nombres`. Después edita: escribe `caro.precio` en una líne
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[18048]} codigo={`const precios = [8, 15];\nconst caro = precios.find((p) => p > 100);\ncaro.toFixed(2);`}>
-  <p>«<code>caro</code> puede ser <code>undefined</code>». <code>find</code> no promete encontrar algo. Antes de verlo aquí, ya estaba en el globo que sale con el ratón encima: <code>number | undefined</code>.</p>
-</Codigo>
+Buscas un precio mayor que 100 y lo enseñas con dos decimales. En la lista no hay ninguno.
+
+<Codigo espera={[18048]} codigo={`const precios = [8, 15];\nconst caro = precios.find((p) => p > 100);\ncaro.toFixed(2);`} />
+
+<PorQue mensaje={"`caro` puede ser `undefined`."} porque={"`find` recorre la lista y devuelve lo primero que cumpla. Si nada cumple, devuelve `undefined`. Al escribir el código no se sabe cuál de las dos cosas pasará, así que su tipo incluye las dos: `number | undefined`.\n\nLlamar a `toFixed` sobre `undefined` rompería el programa. El compilador no te deja llegar ahí sin haber contado con ese caso. El editor ya te lo decía antes: pasa el ratón por `caro` y verás el `| undefined`."} arregla={"Pregunta antes de usarlo. Dentro del `if`, `caro` ya es un número:"} codigo={"const precios = [8, 15];\nconst caro = precios.find((p) => p > 100);\n\nif (caro !== undefined) {\n  console.log(caro.toFixed(2));\n} else {\n  console.log('No hay ninguno tan caro');\n}"} />
 
 ## Ahora lo entiendes
 

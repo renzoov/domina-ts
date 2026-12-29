@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 version: '7.1'
 cabecera: '`import defer` e `import source`'
 pregunta: 'La página carga un módulo enorme que casi nadie usa. ¿Se puede importar sin ejecutarlo?'
@@ -104,7 +104,11 @@ La idea de `defer`, para ejecutarla hoy:
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Con nombre" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "noEmit": true\n  }\n}', 'graficos.ts': "export const pintar = () => '#';", 'app.ts': "import defer { pintar } from './graficos.js';\n\nexport const ver = () => pintar();" }} espera={[18059]} dice="Si `pintar` llegara suelto, no habría manera de saber cuándo lo tocas por primera vez. Con `* as graficos`, sí: al leer `graficos.pintar`." />
+Se quiere retrasar un módulo y traer de él un solo nombre:
+
+<Proyecto titulo="Con nombre" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "noEmit": true\n  }\n}', 'graficos.ts': "export const pintar = () => '#';", 'app.ts': "import defer { pintar } from './graficos.js';\n\nexport const ver = () => pintar();" }} espera={[18059]} />
+
+<PorQue mensaje={"Los imports con nombre no se admiten en un `import defer`."} porque={"`defer` ejecuta el módulo la **primera vez que lees algo de él**. Con `* as graficos`, ese momento se ve en el código: es el punto de `graficos.pintar`.\n\nCon `{ pintar }`, el nombre tendría que tener valor desde el principio, y para dárselo habría que ejecutar el módulo ya. Se perdería la espera, que es lo único que buscabas."} arregla={"Trae el módulo entero con un nombre, y entra en él cuando lo necesites:"} texto={"import defer * as graficos from './graficos.js';\n\nexport const ver = () => graficos.pintar();"} />
 
 ## Ahora lo entiendes
 

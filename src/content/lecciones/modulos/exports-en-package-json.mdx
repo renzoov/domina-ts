@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: '`exports` en `package.json`'
 pregunta: 'El archivo está en `node_modules`, lo ves, y TypeScript dice que no existe. ¿Quién lo esconde?'
 resumen: Cómo decide un paquete qué se puede importar de él, qué son las condiciones y por qué types va primero.
@@ -109,7 +109,11 @@ Abre el `package.json` del paquete y añade mentalmente `"./interno"`. Eso es lo
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Los tipos están, pero no los encuentra" archivos={{ ...BASE, 'node_modules/fechas/package.json': '{\n  "name": "fechas",\n  "version": "1.0.0",\n  "type": "module",\n  "types": "./tipos/index.d.ts",\n  "exports": {\n    ".": "./dist/index.js"\n  }\n}', 'node_modules/fechas/dist/index.js': "export const hoy = () => 'lunes';", 'node_modules/fechas/tipos/index.d.ts': 'export declare const hoy: () => string;', 'app.ts': "import { hoy } from 'fechas';\n\nconsole.log(hoy());" }} oculta={OC} espera={[7016]} abre="node_modules/fechas/package.json" dice="Hay un `types` suelto, pero también `exports`, y entonces solo cuenta este. El fallo es del paquete. El mensaje, más abajo, dice que encontró los tipos y no los puede usar." />
+Los tipos están en el paquete, y el compilador no los usa:
+
+<Proyecto titulo="Los tipos están, pero no los encuentra" archivos={{ ...BASE, 'node_modules/fechas/package.json': '{\n  "name": "fechas",\n  "version": "1.0.0",\n  "type": "module",\n  "types": "./tipos/index.d.ts",\n  "exports": {\n    ".": "./dist/index.js"\n  }\n}', 'node_modules/fechas/dist/index.js': "export const hoy = () => 'lunes';", 'node_modules/fechas/tipos/index.d.ts': 'export declare const hoy: () => string;', 'app.ts': "import { hoy } from 'fechas';\n\nconsole.log(hoy());" }} oculta={OC} espera={[7016]} abre="node_modules/fechas/package.json" />
+
+<PorQue mensaje={"No se encuentran las declaraciones del módulo `fechas`, así que tiene implícitamente el tipo `any`. Hay unos tipos en `tipos/index.d.ts`, pero no se puede llegar a ellos respetando `exports`."} porque={"El paquete dice dos cosas. Arriba, `\"types\": \"./tipos/index.d.ts\"`. En `exports`, solo la puerta `\".\"`, que lleva a un `.js`. Cuando hay `exports`, **manda él**, y el `types` suelto no se mira.\n\nEl compilador va a la puerta, encuentra `dist/index.js` y busca un `.d.ts` a su lado. No está ahí, sino en otra carpeta."} arregla={"El fallo es del paquete. Si es tuyo, pon `types` dentro de la entrada, y en primer lugar. Si no, avisa a su autor:"} texto={"{\n  \"name\": \"fechas\",\n  \"type\": \"module\",\n  \"exports\": {\n    \".\": {\n      \"types\": \"./tipos/index.d.ts\",\n      \"default\": \"./dist/index.js\"\n    }\n  }\n}"} />
 
 ## Ahora lo entiendes
 

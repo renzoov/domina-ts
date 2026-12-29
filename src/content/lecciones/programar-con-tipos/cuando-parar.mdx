@@ -1,5 +1,5 @@
 ---
-minutos: 7
+minutos: 8
 cabecera: 'Cuándo parar: tipos que nadie entiende'
 pregunta: 'El tipo funciona, es perfecto y ocupa veinte líneas. ¿Lo dejas?'
 resumen: Cómo decidir si un tipo avanzado merece la pena, señales de que te has pasado y alternativas más sencillas.
@@ -140,9 +140,11 @@ Dos eventos escritos a mano. Cuando sean veinte, vuelve a pensarlo.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={"type Prefijo<T, P extends string> = {\n  [K in keyof T as K extends string ? `${P}${Capitalize<K>}` : never]: T[K];\n};\n\nconst d: Prefijo<{ calle: string; numero: number }, 'envio'> = {\n  envioCalle: 'Sol',\n  envioNumero: '4',\n};"}>
-  <p>El error es muy simple, un número entre comillas, pero hay que atravesar un mapeado, un <code>as</code> y una plantilla para entenderlo. Con <code>{'{ envio: { calle, numero } }'}</code> no haría falta ningún tipo.</p>
-</Codigo>
+Una dirección de envío, con un tipo que fabrica los nombres:
+
+<Codigo espera={[2322]} codigo={"type Prefijo<T, P extends string> = {\n  [K in keyof T as K extends string ? `${P}${Capitalize<K>}` : never]: T[K];\n};\n\nconst d: Prefijo<{ calle: string; numero: number }, 'envio'> = {\n  envioCalle: 'Sol',\n  envioNumero: '4',\n};"} />
+
+<PorQue mensaje={"El tipo `string` no cabe en `number`."} porque={"Es el error más sencillo que hay: `'4'` lleva comillas. Pero busca en el código dónde pone que `envioNumero` es un número. No está escrito. Hay que recorrer el mapeado, pasar por el `as` y montar la plantilla en la cabeza.\n\nQuien use este tipo se hará una pregunta de dos segundos y tardará cinco minutos en responderla. Ese es el coste, y lo paga otra persona."} arregla={"Mete los datos en un objeto dentro de otro. Se lee de un vistazo, y no hace falta calcular ningún tipo:"} codigo={"interface Direccion { calle: string; numero: number }\n\nconst d: { envio: Direccion } = {\n  envio: { calle: 'Sol', numero: 4 },\n};"} />
 
 ## Ahora lo entiendes
 

@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: '`.ts` directo en Node, Deno y Bun'
 pregunta: '`node app.ts` y funciona, sin compilar nada. ¿Dónde está el truco?'
 resumen: Cómo ejecutan TypeScript directamente Node, Deno y Bun, qué no admiten y cómo configurar un proyecto así.
@@ -118,9 +118,11 @@ Dos archivos y una prueba, sin nada instalado:
 
 ## ¿Por qué no compila?
 
-<Codigo opciones={{ erasableSyntaxOnly: true }} espera={[1294]} codigo={`namespace Precios {\n  export const IVA = 0.21;\n}\n\nconsole.log(Precios.IVA);`}>
-  <p>Un <code>namespace</code> con código crea un objeto. Usa un módulo: un archivo con <code>export const IVA</code>.</p>
-</Codigo>
+Un `namespace` con una constante dentro, y la opción encendida:
+
+<Codigo opciones={{ erasableSyntaxOnly: true }} espera={[1294]} codigo={`namespace Precios {\n  export const IVA = 0.21;\n}\n\nconsole.log(Precios.IVA);`} />
+
+<PorQue mensaje={"Esta sintaxis no se admite cuando `erasableSyntaxOnly` está activada."} porque={"Prueba a borrar lo que no es JavaScript. Si quitas `namespace Precios { … }` entero, `Precios.IVA` no existe. Si quitas solo la palabra, queda algo que no es código válido.\n\nNo se puede borrar porque **crea un objeto**. Node solo sabe tachar, así que se pararía al llegar a esa línea."} arregla={"Un archivo ya es un espacio aparte. Exporta la constante, y quien la quiera que la importe:"} codigo={"export const IVA = 0.21;\n\nconsole.log(IVA);"} opciones={{ erasableSyntaxOnly: true }} />
 
 ## Ahora lo entiendes
 

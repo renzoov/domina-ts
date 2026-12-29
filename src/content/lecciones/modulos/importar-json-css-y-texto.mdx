@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Importar JSON, CSS y texto'
 pregunta: '`import datos from ''./datos.json''` funciona en Vite y falla en Node. ¿Qué le falta?'
 resumen: Cómo importar archivos que no son código en TypeScript, qué hace with y cómo declarar el tipo de cada clase de archivo.
@@ -96,7 +96,11 @@ Ojo: declarar es prometer. TypeScript no comprueba que el archivo exista.
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Un nombre suelto" archivos={{ 'package.json': PKG, 'tsconfig.json': NX, 'src/libro.json': JSONN, 'src/app.ts': "import { titulo } from './libro.json' with { type: 'json' };\n\nconsole.log(titulo);" }} espera={[1544]} dice="Un JSON se entrega entero, como `default`. Impórtalo y desestructura en otra línea." />
+Se quiere sacar el título del JSON en la misma línea:
+
+<Proyecto titulo="Un nombre suelto" archivos={{ 'package.json': PKG, 'tsconfig.json': NX, 'src/libro.json': JSONN, 'src/app.ts': "import { titulo } from './libro.json' with { type: 'json' };\n\nconsole.log(titulo);" }} espera={[1544]} />
+
+<PorQue mensaje={"Los imports con nombre de un archivo JSON no se admiten cuando `module` es `NodeNext`."} porque={"`import { titulo }` pide algo que el archivo **exportó con ese nombre**. Un JSON no exporta nada: es un dato. Node lo entrega entero en una sola pieza, `default`.\n\nLas llaves de un import se parecen a desestructurar, pero no lo son. Eliges entre lo que se exporta, no entre las propiedades de un objeto."} arregla={"Tráelo entero y desestructura en otra línea. Ahí las llaves sí hacen lo que quieres:"} texto={"import libro from './libro.json' with { type: 'json' };\n\nconst { titulo } = libro;\nconsole.log(titulo);"} />
 
 ## Ahora lo entiendes
 

@@ -1,0 +1,55 @@
+---
+import Base from '../layouts/Base.astro';
+import { PROYECTOS } from '../datos/proyectos';
+import { liso, rutas } from '../datos/temario';
+import { enLinea, escapar, pinta } from '../util/pinta';
+import { revisa } from '../util/revisa';
+const prepara = (n: number) => { for (const [k, r] of rutas.entries()) { const s = r.secciones.find((x) => x.n === n); if (s) return { ruta: k, url: s.lecciones[0].url, titulo: liso(s.titulo) }; } throw new Error(`Proyectos: no hay sección ${n}`); };
+const lista = await Promise.all(PROYECTOS.map(async (p, i) => {
+  const m = p.muestra, pre = m?.antes ?? '';
+  // El preámbulo compila con la muestra, pero no se enseña
+  const errores = m && !m.texto ? (await revisa(pre + m.codigo, { espera: m.espera, donde: `Proyecto ${p.titulo}` })).errores.map((e) => ({ ...e, ini: e.ini - pre.length, fin: e.fin - pre.length })) : [];
+  return { ...p, n: i + 1, a: prepara(p.antes), html: m && (m.texto ? escapar(m.codigo) : pinta(m.codigo, { errores })), mensaje: errores[0]?.texto };
+}));
+const web = lista.filter((p) => p.web).length;
+---
+<Base proyectos titulo="Proyectos de TypeScript · domina.ts" descripcion={`${lista.length} proyectos para practicar TypeScript, de una unión de estados a un programa que lee otros programas. ${web} se hacen en el navegador.`} migas={[['Proyectos', '/proyectos']]}>
+  <main id="contenido" class="apo">
+    <h1>Ahora, <em>constrúyelo</em></h1>
+    <p class="ba">{lista.length} programas completos, tres por cada ruta. {web} se harán aquí mismo y {lista.length - web}, en tu computadora. Todos están en camino: mientras tanto, prepárate con sus lecciones.</p>
+    {rutas.map((r, k) => (
+      <section style={`--c:var(--a${k + 1})`} aria-labelledby={`ruta-${k + 1}`}>
+        <h2 id={`ruta-${k + 1}`}>{r.titulo}</h2>
+        <ul class:list={['mis', { alreves: k === 1 }]}>{lista.filter((p) => p.a.ruta === k).map((p) => (
+          <li class:list={{ gran: p.muestra }}>
+            <p class="cima"><b><span class="oculto">Proyecto </span>{p.n}</b><span>{p.web ? 'En el navegador' : 'En tu computadora'}</span><small>En camino</small></p>
+            <svg class="dibu" viewBox="0 0 240 130" aria-hidden="true" set:html={p.dibujo} />
+            <h3 set:html={enLinea(p.titulo)} />
+            <p class="re" set:html={enLinea(p.resumen)} />
+            {p.html && <div class="mues"><pre class="cod" tabindex="0"><code set:html={p.html} /></pre>{p.mensaje && <p class="men" lang="en">{p.mensaje}</p>}<p class="di-m" set:html={enLinea(p.muestra!.dice)} /></div>}
+            <ul class="tem" aria-label="Qué practicas">{p.temas.map((x) => <li set:html={enLinea(x)} />)}</ul>
+            <p class="pre"><a href={p.a.url}>Prepárate: sección {p.antes}<span class="oculto">, {p.a.titulo}</span></a></p>
+          </li>
+        ))}</ul>
+      </section>
+    ))}
+  </main>
+</Base>
+<style>
+  .apo{max-width:1560px;margin:0 auto}h1 em{font-style:normal;color:var(--a1)}section{margin-top:40px}h2{color:var(--c);font-size:clamp(1.6rem,2.4vw,2.2rem);margin-bottom:16px}
+  .mis{list-style:none;display:grid;gap:16px;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);grid-template-areas:"x g" "y g"}.alreves{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);grid-template-areas:"g x" "g y"}
+  .mis>li{grid-area:x;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,200px);grid-template-rows:auto auto 1fr auto auto;gap:8px 18px;padding:20px 22px;border:2px solid color-mix(in srgb,var(--c) 60%,var(--fondo));border-radius:22px 22px 54px 22px;background:var(--pan);transition:border-color .2s}.mis>li:hover{border-color:var(--c)}.mis>li>*{grid-column:1/-1}
+  .mis:not(.alreves)>li:nth-child(2),.alreves>li:nth-child(3){grid-area:y}
+  .cima{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-weight:600;font-size:15px;color:var(--texto2)}.cima b{display:grid;place-items:center;width:42px;height:42px;border-radius:12px 21px 21px 12px;background:var(--c);color:var(--sobre);font-weight:900;font-size:1.3rem}.cima small{margin-left:auto;padding:3px 14px 3px 11px;border:1.5px dashed var(--c);border-radius:9px 18px 18px 9px;color:var(--c);font-size:14px}
+  h3{font-weight:900;font-size:1.42rem;line-height:1.15}.mis>li:not(.gran)>:is(h3,.re){grid-column:1}.mis>li:not(.gran)>.dibu{grid-column:2;grid-row:2/4;align-self:center}.re{color:var(--texto2);line-height:1.5}
+  .gran{grid-area:g!important;display:flex!important;flex-direction:column;gap:12px!important;padding:24px 26px!important}.gran .dibu{height:clamp(150px,15vw,210px);padding:10px;border-radius:var(--r);background:var(--codf)}.gran h3{font-size:clamp(1.7rem,2.4vw,2.3rem)}.gran .re{font-size:1.1rem}.gran .pre{margin-top:auto}
+  .mues{display:grid;border:1px solid var(--borde);border-radius:var(--r);overflow:hidden}.mues>*{padding:12px 16px}.mues .cod{font-size:14px}.men{font:600 14px/1.5 var(--fm);color:var(--no);border-top:1px solid var(--borde);background:var(--codf)}.di-m{border-top:1px solid var(--borde);color:var(--texto2)}
+  .tem{list-style:none;display:flex;flex-wrap:wrap;gap:7px}.tem li{padding:2px 12px;border:1.5px solid color-mix(in srgb,var(--c) 50%,var(--fondo));border-radius:99px;font-size:14.5px;font-weight:600}.tem :global(code){color:inherit}
+  .apo .pre a{display:inline-flex;align-items:center;min-height:44px;color:var(--c);font-weight:700}
+  .dibu{width:100%;height:auto;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .dibu :global(:is(.l,.c,.b,.ok,.no)){stroke-width:3}.dibu :global(.l){stroke:#7f8acb}.dibu :global(.c){stroke:var(--c);fill:var(--fondo)}.dibu :global(path.c){fill:none}.dibu :global(.r){fill:var(--c)}.dibu :global(.b){stroke:#fff}.dibu :global(.ok){stroke:var(--ok)}.dibu :global(.no){stroke:var(--no)}.dibu :global(.r~.b){stroke:var(--sobre)}.dibu :global(.an){stroke-width:10}
+  .dibu :global(text){fill:#fff;font:600 14px var(--fm)}.dibu :global(text.k){fill:var(--c)}.dibu :global(text.s){fill:var(--sobre);font-weight:700}.dibu :global(text.g){fill:var(--no);font-size:27px;font-weight:700}
+  .dibu :global(.mv){transition:transform .35s}.mis>li:hover .dibu :global(.mv){transform:translateY(-4px)}
+  @media(max-width:1100px){.mis,.alreves{grid-template-columns:minmax(0,1fr);grid-template-areas:none}.mis>li,.gran{grid-area:auto!important}}
+  @media(max-width:560px){.mis>li{padding:16px;grid-template-columns:minmax(0,1fr)}.mis>li:not(.gran)>.dibu{grid-column:1;grid-row:auto;max-height:150px}.gran{padding:16px!important}}
+</style>

@@ -1,5 +1,5 @@
 ---
-minutos: 7
+minutos: 9
 cabecera: 'Clases abstractas'
 pregunta: 'Todas las figuras se describen igual, pero cada una calcula su área. ¿Cómo dejas un hueco a propósito?'
 resumen: Qué es una clase abstracta en TypeScript, en qué se diferencia de una interfaz y qué queda al ejecutar.
@@ -103,6 +103,12 @@ abstract class Figura {
 
 El compilador vigila dos cosas: que nadie haga `new Figura()`, y que cada hija rellene todos los huecos.
 
+### ¿Por qué no poner un `return 0`?
+
+Podrías escribir `area() { return 0; }` en el padre y dejar que cada hija lo cambie. Compila, y ahí está el problema: si una hija se olvida, su área será 0 y nadie avisará.
+
+Es como un formulario con una casilla obligatoria. Si la dejas en blanco, no te dejan entregarlo. Si viene rellena con un cero, se entrega mal.
+
 ### ¿Clase abstracta o interfaz?
 
 | | Interfaz | Clase abstracta |
@@ -112,6 +118,23 @@ El compilador vigila dos cosas: que nadie haga `new Figura()`, y que cada hija r
 | ¿Cuántas a la vez? | Varias | Una |
 
 Si solo describes qué debe tener algo, interfaz. Si además hay **código que compartir**, abstracta.
+
+### Pedir una clase como parámetro
+
+A veces una función recibe **la clase**, no un objeto. Su tipo se escribe con `new`. Si también quieres admitir abstractas, se pone `abstract` delante:
+
+```ts
+abstract class Figura { abstract area(): number }
+class Cuadro extends Figura { area() { return 9; } }
+
+type SePuedeCrear = new () => Figura;
+type TambienAbstracta = abstract new () => Figura;
+
+const a: SePuedeCrear = Cuadro;       // con Figura no compilaría
+const b: TambienAbstracta = Figura;   // vale, pero no podrás hacer new b()
+```
+
+La segunda sirve para funciones que solo miran la clase: buscar por `instanceof` o heredar de ella.
 
 ### Una alternativa sin clases
 
@@ -130,9 +153,11 @@ console.log(describir(() => 3 ** 2));
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2515]} codigo={`abstract class Figura {\n  abstract area(): number;\n}\n\nclass Cuadro extends Figura {\n  lado = 3;\n}`}>
-  <p>«<code>Cuadro</code> no rellena <code>area</code>». O lo escribes, o marcas también <code>Cuadro</code> como <code>abstract</code> y dejas el hueco para otra.</p>
-</Codigo>
+`Cuadro` hereda de `Figura` y tiene su lado, pero algo se ha olvidado:
+
+<Codigo espera={[2515]} codigo={`abstract class Figura {\n  abstract area(): number;\n}\n\nclass Cuadro extends Figura {\n  lado = 3;\n}`} />
+
+<PorQue mensaje={"La clase `Cuadro` no es abstracta y no rellena el miembro abstracto `area` que hereda de `Figura`."} porque={"`Figura` dejó un hueco y prometió que alguien lo rellenaría. `Cuadro` es una clase normal, así que se puede hacer `new Cuadro()`. Si se permitiera, `cuadro.area()` llamaría a algo que no existe.\n\nEl error sale en el nombre de la clase, no en `area`, porque el problema es algo que **falta**. No hay línea que subrayar."} arregla={"Rellena el hueco. Si `Cuadro` tampoco sabe hacerlo, márcala también como `abstract`:"} codigo={"abstract class Figura {\n  abstract area(): number;\n}\n\nclass Cuadro extends Figura {\n  lado = 3;\n  area() { return this.lado ** 2; }\n}"} />
 
 ## Ahora lo entiendes
 

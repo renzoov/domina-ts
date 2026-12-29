@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Qué es TypeScript y qué no es'
 pregunta: 'JavaScript te deja escribir un error y no dice nada. ¿Quién podría avisarte antes de que lo vea otra persona?'
 resumen: Qué es TypeScript, en qué se diferencia de JavaScript, qué hace el compilador y qué cosas no hace.
@@ -125,11 +125,13 @@ Toca cualquier nombre para ver su tipo. No escribiste ninguno: los dedujo el com
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2339]} codigo={LLAMA}>
-  <p>«La propiedad <code>toUpperCase</code> no existe en el tipo <code>number</code>». Los números no se ponen en mayúsculas. En JavaScript, esta línea detiene el programa con un error.</p>
-</Codigo>
+Aquí se intenta poner en mayúsculas un número:
+
+<Codigo espera={[2339]} codigo={LLAMA} />
 
 Fíjate en la forma del mensaje: dice **qué** falta y **en qué tipo**. Casi todos los errores se leen así.
+
+<PorQue mensaje={"La propiedad `toUpperCase` no existe en el tipo `60`."} porque={"`total` es una `const` y vale `60`, así que su tipo es ese número exacto: `60`. Y todo `60` es un `number`. Cada tipo tiene su lista de cosas que se pueden hacer con él. En la de los números están `toFixed` y las cuentas; `toUpperCase` está en la de los textos.\n\nEn JavaScript nadie mira esa lista antes. El programa arranca, llega a esa línea y se para."} arregla={"Si lo que quieres es enseñar el número dentro de un texto, conviértelo primero:"} codigo={"const total = 60;\nconst texto = `total: ${total}`;\ntexto.toUpperCase();"} />
 
 ## Ahora lo entiendes
 

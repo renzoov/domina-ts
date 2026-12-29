@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: 'Tipado estructural'
 pregunta: 'Un `Barco` entra donde se pide un `Avion`. ¿Cómo es posible?'
 resumen: Por qué en TypeScript manda la forma y no el nombre, qué ventajas tiene y en qué casos sorprende.
@@ -127,9 +127,11 @@ Con una propiedad que las distinga: `tipo: 'avion'`. Es la misma etiqueta de las
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2345]} codigo={`interface ConLargo { length: number }\nfunction medir(x: ConLargo) { return x.length; }\n\nmedir(42);`}>
-  <p>«<code>number</code> no cabe en <code>ConLargo</code>». Un número no tiene <code>length</code>. No es cuestión de permisos: le falta la pieza.</p>
-</Codigo>
+`medir` acepta cualquier cosa que tenga un largo, y alguien le manda un número:
+
+<Codigo espera={[2345]} codigo={`interface ConLargo { length: number }\nfunction medir(x: ConLargo) { return x.length; }\n\nmedir(42);`} />
+
+<PorQue mensaje={"Un argumento de tipo `number` no cabe en un parámetro de tipo `ConLargo`."} porque={"Para entrar no hace falta llamarse `ConLargo` ni declararlo. Basta con tener una propiedad `length` que sea un número. Un texto la tiene, una lista también. Un número, no.\n\nEl nombre que sale en el mensaje es solo el de la forma. Léelo como «le falta algo de lo que pide `ConLargo`», y ve a ver qué es."} arregla={"Manda algo que tenga `length`. Da igual de qué clase sea:"} codigo={"interface ConLargo { length: number }\nfunction medir(x: ConLargo) { return x.length; }\n\nmedir('cuarenta y dos');\nmedir([4, 2]);\nmedir({ length: 42 });"} />
 
 ## Ahora lo entiendes
 

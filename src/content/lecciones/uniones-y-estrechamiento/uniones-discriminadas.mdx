@@ -1,5 +1,5 @@
 ---
-minutos: 11
+minutos: 12
 cabecera: 'Uniones discriminadas'
 pregunta: 'Una pantalla está cargando, tiene datos o falló. ¿Cómo impides que tenga datos y error a la vez?'
 resumen: Cómo modelar estados con una propiedad común de tipo literal y dejar que TypeScript elija la forma correcta en cada rama.
@@ -169,9 +169,11 @@ Añade un caso `{ estado: 'vacia' }` a la unión. `pintar` pasará a devolver ta
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={`type Pantalla = { estado: 'cargando' } | { estado: 'fallo'; error: string };\n\nconst inicio = { estado: 'cargando' };\nconst p: Pantalla = inicio;`}>
-  <p><code>inicio.estado</code> se ensanchó a <code>string</code>: es la trampa de los literales dentro de objetos. Anota <code>inicio</code> al crearlo.</p>
-</Codigo>
+Una pantalla que empieza cargando, creada en una variable aparte:
+
+<Codigo espera={[2322]} codigo={`type Pantalla = { estado: 'cargando' } | { estado: 'fallo'; error: string };\n\nconst inicio = { estado: 'cargando' };\nconst p: Pantalla = inicio;`} />
+
+<PorQue mensaje={"`{ estado: string }` no cabe en `Pantalla`. Le falta la propiedad `error`, que es obligatoria en el caso `'fallo'`."} porque={"Al crear `inicio` no dijiste que fuera una `Pantalla`. El compilador vio una propiedad que podría cambiar y apuntó `estado: string`, cualquier texto.\n\nLa unión necesita uno de sus dos textos exactos. «Cualquier texto» no lo garantiza, aunque tú veas `'cargando'` escrito justo encima. El mensaje habla de `error` y despista: al no reconocer la etiqueta, el compilador probó con el caso `'fallo'` y te cuenta qué le faltaba. No añadas `error`; arregla la etiqueta."} arregla={"Di qué es en el momento de crearlo, y la etiqueta conserva su valor exacto:"} codigo={"type Pantalla = { estado: 'cargando' } | { estado: 'fallo'; error: string };\n\nconst inicio: Pantalla = { estado: 'cargando' };"} />
 
 ## Ahora lo entiendes
 

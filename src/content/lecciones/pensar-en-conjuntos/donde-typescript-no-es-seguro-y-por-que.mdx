@@ -1,5 +1,5 @@
 ---
-minutos: 10
+minutos: 11
 cabecera: 'Dónde TypeScript no es seguro, y por qué'
 pregunta: 'Sin `any`, sin `as`, con todo estricto. ¿Puede romperse igual?'
 resumen: Los huecos conocidos del sistema de tipos de TypeScript, por qué existen y cómo protegerte de cada uno.
@@ -136,9 +136,9 @@ Con `readonly` y `at`, los dos huecos quedan cerrados. Quita el `readonly` y vue
 
 El segundo hueco, ya tapado:
 
-<Codigo espera={[2339]} codigo={`interface Animal { nombre: string }\ninterface Perro extends Animal { ladrar(): string }\n\nconst perros: Perro[] = [];\nconst animales: readonly Animal[] = perros;\nanimales.push({ nombre: 'Michi' });`}>
-  <p>Una lista de solo lectura no tiene <code>push</code>. No puede entrar ningún gato.</p>
-</Codigo>
+<Codigo espera={[2339]} codigo={`interface Animal { nombre: string }\ninterface Perro extends Animal { ladrar(): string }\n\nconst perros: Perro[] = [];\nconst animales: readonly Animal[] = perros;\nanimales.push({ nombre: 'Michi' });`} />
+
+<PorQue mensaje={"La propiedad `push` no existe en `readonly Animal[]`."} porque={"`perros` y `animales` son la misma lista con dos nombres. Si se pudiera meter a `Michi` por el nombre `animales`, aparecería un gato en la lista de perros, y `ladrar()` fallaría al ejecutar.\n\nEl peligro no está en **mirar** una lista de perros como animales, porque todos lo son. Está en **escribir** en ella. Al pedirla `readonly`, se queda lo seguro y desaparece `push`."} arregla={"Si de verdad necesitas una lista de animales que crezca, haz una nueva. Los perros siguen en la suya:"} codigo={"interface Animal { nombre: string }\ninterface Perro extends Animal { ladrar(): string }\n\nconst perros: Perro[] = [];\nconst animales: Animal[] = [...perros];\nanimales.push({ nombre: 'Michi' });"} />
 
 ## Ahora lo entiendes
 

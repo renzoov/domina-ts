@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 11
 cabecera: 'Extender e intersecar'
 pregunta: 'Un cliente es un usuario con algo más. ¿Copias las propiedades o las reutilizas?'
 resumen: Cómo ampliar tipos con extends y con &, y por qué uno avisa de las contradicciones y el otro no.
@@ -118,6 +118,17 @@ type Registro = Cliente & { creado: string };
 
 `&` combina dos tipos cualesquiera, sin crear una interfaz.
 
+### ¿Por qué no copiar las propiedades?
+
+Con dos propiedades, copiarlas parece más rápido. El problema llega después. El día que `correo` pase a ser opcional en `Usuario`, `Cliente` seguirá diciendo que es obligatorio, y nadie avisará: para el compilador son dos tipos sin relación.
+
+Con `extends` la relación está escrita. Cambias `Usuario` y `Cliente` cambia con él. Y además **dice algo** a quien lo lee: un cliente es un usuario con algo más.
+
+| Quieres | Usa |
+|---|---|
+| «Es un caso de aquello», entre interfaces | `extends` |
+| Juntar piezas sueltas, o una unión | `&` |
+
 ### Cuando se contradicen
 
 Si las dos piezas tienen la misma propiedad con tipos distintos:
@@ -145,9 +156,11 @@ Por eso, para ampliar objetos, `extends` es más seguro.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={`type Imposible = { tipo: 'gato' } & { tipo: 'perro' };\n\nconst raro: Imposible = { tipo: 'gato' };`}>
-  <p>Nada puede ser <code>'gato'</code> y <code>'perro'</code> a la vez, así que el tipo entero es <code>never</code>. Seguramente querías <code>|</code>.</p>
-</Codigo>
+Se quería un tipo que aceptara gatos y perros, y se unieron con `&`:
+
+<Codigo espera={[2322]} codigo={`type Imposible = { tipo: 'gato' } & { tipo: 'perro' };\n\nconst raro: Imposible = { tipo: 'gato' };`} />
+
+<PorQue mensaje={"`string` no cabe en `never`."} porque={"`&` significa «cumple las dos cosas **a la vez**». Aquí, `tipo` tendría que ser `'gato'` y `'perro'` al mismo tiempo. Ningún texto lo consigue, así que no existe ningún valor de ese tipo. A eso TypeScript lo llama `never`.\n\nLee el símbolo en voz alta: `&` es «y además», `|` es «o». Un animal es un gato **o** un perro."} arregla={"Cambia `&` por `|`:"} codigo={"type Mascota = { tipo: 'gato' } | { tipo: 'perro' };\n\nconst michi: Mascota = { tipo: 'gato' };"} />
 
 ## Ahora lo entiendes
 

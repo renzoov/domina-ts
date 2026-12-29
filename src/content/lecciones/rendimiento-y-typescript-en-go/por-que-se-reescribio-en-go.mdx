@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: 'Por qué se reescribió en Go'
 pregunta: 'Rust estaba de moda y C# lo creó la misma persona que TypeScript. ¿Por qué Go?'
 resumen: Qué frenaba al compilador escrito en TypeScript, qué se buscaba en el lenguaje nuevo y qué se ganó y se perdió con el cambio.
@@ -138,7 +138,11 @@ La segunda pared, a escala. Los mismos datos, sueltos o juntos:
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="El `typescript` de antes" oculta={['package.json']} archivos={{ 'package.json': '{ "type": "module" }', 'mira.ts': "import ts from 'typescript';\n\nconst archivo = ts.createSourceFile('app.ts', 'const a = 1;', ts.ScriptTarget.Latest);", 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "nodenext",\n    "noEmit": true\n  }\n}' }} enlaza={['typescript=ts7']} espera={[2339, 2339]} dice="Así empezaban casi todos los programas que usaban el compilador. En la 7, `typescript` a secas solo te dice su versión. Lo demás se ha mudado." />
+Así empezaban casi todos los programas que usaban el compilador:
+
+<Proyecto titulo="El `typescript` de antes" oculta={['package.json']} archivos={{ 'package.json': '{ "type": "module" }', 'mira.ts': "import ts from 'typescript';\n\nconst archivo = ts.createSourceFile('app.ts', 'const a = 1;', ts.ScriptTarget.Latest);", 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "nodenext",\n    "noEmit": true\n  }\n}' }} enlaza={['typescript=ts7']} espera={[2339, 2339]} />
+
+<PorQue mensaje={"La propiedad `createSourceFile` no existe en lo que exporta `typescript`. Y `ScriptTarget` tampoco."} porque={"Hasta la 6, `typescript` era una biblioteca de JavaScript con el compilador dentro. En la 7 el compilador es un programa en Go, y ese paquete casi solo sabe decir su versión. No hay funciones a las que llamar.\n\nNo es un cambio de nombres. Es que lo que buscas ya **no está en JavaScript**."} arregla={"Usa la API nueva, que pone en marcha el programa y le pregunta. Está en la sección 24:"} texto={"import { API } from 'typescript/sync';\n\nconst api = new API();\nconst programa = api.createProgram(['app.ts'], { strict: true });\nconst archivo = programa.getSourceFile('app.ts');\napi.close();"} />
 
 ## Ahora lo entiendes
 

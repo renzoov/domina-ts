@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 pregunta: 'Una sola línea obliga al compilador a crear cuatrocientos mil tipos. ¿Cuál?'
 resumen: Qué tipos cuestan de verdad en TypeScript, medidos con el compilador, y cómo escribir lo mismo sin pagar tanto.
 ejercicios:
@@ -127,9 +127,11 @@ La cuenta de por qué los `if` pierden:
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2590]} codigo={`${DIGITO}type Par = \`\${Digito}\${Digito}\`;\ntype Fecha = \`\${Par}\${Par}-\${Par}-\${Par}\`;`}>
-  <p>«Produce una unión demasiado compleja para representarla». Son cien millones de textos. Una fecha no se comprueba con una lista de todas las fechas.</p>
-</Codigo>
+Una fecha, dígito a dígito:
+
+<Codigo espera={[2590]} codigo={`${DIGITO}type Par = \`\${Digito}\${Digito}\`;\ntype Fecha = \`\${Par}\${Par}-\${Par}-\${Par}\`;`} />
+
+<PorQue mensaje={"Esta expresión produce una unión demasiado compleja para representarla."} porque={"Haz la cuenta. `Par` son dos dígitos: 10 × 10, cien textos. `Fecha` junta cuatro pares: 100 × 100 × 100 × 100, **cien millones**. El compilador tendría que crearlos uno a uno, así que se niega.\n\nY no serviría de mucho: entre esos textos está `'9999-99-99'`, que no es ninguna fecha."} arregla={"Usa un molde en lugar de una lista. Es una sola pieza. Que la fecha exista se comprueba al ejecutar:"} codigo={"type Fecha = `${number}-${number}-${number}`;\n\nconst hoy: Fecha = '2026-05-01';"} />
 
 ## Ahora lo entiendes
 

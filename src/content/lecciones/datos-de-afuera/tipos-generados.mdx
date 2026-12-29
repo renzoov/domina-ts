@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Tipos generados: OpenAPI y bases de datos'
 pregunta: 'El servidor tiene cuarenta rutas y una descripción exacta de cada una. ¿Vas a copiarla a mano?'
 resumen: Cómo sacar los tipos de una descripción que ya existe, de una API o de una base de datos, y qué no garantizan.
@@ -40,7 +40,7 @@ ejercicios:
       - 'Entra con corchetes, un paso cada vez.'
       - 'Primero la ruta: `Rutas[R]`. Después `[''get'']`.'
     bien: 'Corchetes y nada más. Así funcionan los clientes generados.'
-    mal: 'Es acceso por clave, de la sección 9.'
+    mal: 'Es acceso por clave, de la sección 11.'
 ---
 
 export const RUTAS = `// Creado por una herramienta. No lo toques a mano.
@@ -117,9 +117,11 @@ De lo generado a lo tuyo, en un solo sitio:
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2345]} codigo={`${RUTAS}\n\ndeclare function pedir<R extends keyof Rutas>(ruta: R): Promise<Rutas[R]['get']['responde']>;\n\nawait pedir('/libro');`}>
-  <p>Falta una <code>s</code>. Con <code>fetch</code> a secas sería un 404 al ejecutar. Aquí ni siquiera compila.</p>
-</Codigo>
+Se piden los libros, con una letra de menos en la ruta:
+
+<Codigo espera={[2345]} codigo={`${RUTAS}\n\ndeclare function pedir<R extends keyof Rutas>(ruta: R): Promise<Rutas[R]['get']['responde']>;\n\nawait pedir('/libro');`} />
+
+<PorQue mensaje={"Un argumento de tipo `'/libro'` no cabe en un parámetro de tipo `keyof Rutas`."} porque={"`pedir` no acepta cualquier texto, sino una de las rutas del archivo generado: `'/libros'` o `'/libros/{id}'`. La lista salió de la descripción del propio servidor.\n\nCon `fetch('/libro')` no habría aviso. Compilaría, se publicaría y daría un 404 a la primera persona que entrara."} arregla={"Escribe la ruta que existe. El editor te las enseña al abrir las comillas:"} codigo={"interface Rutas {\n  '/libros': { get: { responde: { id: number; titulo: string }[] } };\n}\n\ndeclare function pedir<R extends keyof Rutas>(ruta: R): Promise<Rutas[R]['get']['responde']>;\n\nconst libros = await pedir('/libros');\nconsole.log(libros.length);\nexport {};"} />
 
 ## Ahora lo entiendes
 

@@ -1,5 +1,5 @@
 ---
-minutos: 7
+minutos: 9
 cabecera: '`keyof`: los nombres de las propiedades'
 pregunta: 'Quieres un parámetro que solo admita los nombres de las columnas de tu tabla. ¿Los copias?'
 resumen: Qué da keyof, cómo se une a typeof y qué ocurre con índices, listas y uniones.
@@ -103,6 +103,14 @@ type Columna = keyof Libro; // 'titulo' | 'autor' | 'paginas'
 
 Si añades una propiedad a `Libro`, `Columna` crece sola.
 
+### ¿Por qué no escribir la lista a mano?
+
+Podrías poner `'titulo' | 'autor' | 'paginas'` y funcionaría igual. Hoy. El mes que viene alguien cambia `paginas` por `numeroDePaginas`, y tu lista sigue diciendo `paginas`. Tienes un parámetro que acepta una columna que no existe.
+
+Con `keyof Libro` no hay lista que se quede atrás. Es la diferencia entre apuntar un teléfono en un papel y mirar la agenda cada vez.
+
+No es lo mismo que `Object.keys`. Aquel se ejecuta y da una lista de textos. `keyof` no se ejecuta: da un **tipo**, y se borra.
+
 ### Con un objeto: `keyof typeof`
 
 `keyof` trabaja con tipos. Si lo que tienes es un valor, pasa antes por `typeof`:
@@ -132,9 +140,11 @@ Añade `editorial: string` a `Libro`. `nombres` te pedirá su texto.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2749]} codigo={`const rutas = { inicio: '/', ayuda: '/ayuda' };\n\ntype Ruta = keyof rutas;`}>
-  <p><code>rutas</code> es un valor, y <code>keyof</code> quiere un tipo. Falta la otra mitad: <code>keyof typeof rutas</code>.</p>
-</Codigo>
+Se quieren las claves de un objeto que ya existe:
+
+<Codigo espera={[2749]} codigo={`const rutas = { inicio: '/', ayuda: '/ayuda' };\n\ntype Ruta = keyof rutas;`} />
+
+<PorQue mensaje={"`rutas` es un valor, pero aquí lo usas como un tipo. ¿Querías decir `typeof rutas`?"} porque={"`keyof` trabaja solo con tipos. `rutas` es una `const`, un objeto que existe al ejecutar. Son mundos distintos, y entre los dos hay un puente: `typeof`.\n\nLéelo de derecha a izquierda: `rutas` es el objeto, `typeof rutas` es su tipo, y `keyof typeof rutas` son las claves de ese tipo."} arregla={"Pon la mitad que falta:"} codigo={"const rutas = { inicio: '/', ayuda: '/ayuda' };\n\ntype Ruta = keyof typeof rutas;\nconst mia: Ruta = 'ayuda';"} />
 
 ## Ahora lo entiendes
 

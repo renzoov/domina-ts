@@ -1,5 +1,5 @@
 ---
-minutos: 13
+minutos: 14
 pregunta: '`strict` no es una opción: es un interruptor general. ¿Qué enciende por dentro, y qué se escapa cuando lo apagas?'
 resumen: Qué activa strict en TypeScript 7, qué error atrapa cada una de sus piezas y cómo encenderlas poco a poco en un proyecto que ya existe.
 ejercicios:
@@ -172,7 +172,9 @@ A veces el error no está en tu código, sino en el propio `tsconfig.json`:
 }
 ```
 
-<div class="msj"><b lang="en">{"error TS5052: Option 'strictPropertyInitialization' cannot be specified without specifying option 'strictNullChecks'."}</b><p>Una pieza necesita a la otra. Sin <code>strictNullChecks</code>, <code>undefined</code> cabe en cualquier tipo, y una propiedad sin valor deja de ser un error. Enciende también <code>strictNullChecks</code>.</p></div>
+<div class="msj"><b lang="en">{"error TS5052: Option 'strictPropertyInitialization' cannot be specified without specifying option 'strictNullChecks'."}</b></div>
+
+<PorQue mensaje={"La opción `strictPropertyInitialization` no se puede usar sin `strictNullChecks`."} porque={"`strictPropertyInitialization` avisa de las propiedades que se quedan sin valor, es decir, en `undefined`.\n\nSin `strictNullChecks`, `undefined` cabe en todos los tipos. Un `nombre: string` que vale `undefined` estaría bien, y no habría nada de lo que avisar. Es poner una alarma en una puerta que has dejado abierta a propósito."} arregla={"Enciende la pieza de la que depende. O mejor, enciende `strict` entero y apaga solo lo que te estorbe:"} texto={"{\n  \"compilerOptions\": {\n    \"strict\": false,\n    \"strictNullChecks\": true,\n    \"strictPropertyInitialization\": true\n  }\n}"} />
 
 ## Ahora lo entiendes
 

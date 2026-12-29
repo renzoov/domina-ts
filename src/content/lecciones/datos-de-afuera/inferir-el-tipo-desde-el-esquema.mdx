@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Inferir el tipo desde el esquema'
 pregunta: 'Tienes la interfaz y el validador. Añades un campo en uno y olvidas el otro. ¿Se puede escribir una sola vez?'
 resumen: Cómo sacar el tipo de TypeScript del propio validador, para que nunca digan cosas distintas.
@@ -81,7 +81,7 @@ Ese es todo el truco. El esquema es la **única fuente**, y el tipo, una consecu
 <Recorre titulo="De valor a tipo" codigo={"type Lector<T> = (dato: unknown) => T;\ntype Infiere<L> = L extends Lector<infer T> ? T : never;\n\ndeclare const paginas: Lector<number>;\n\ntype Paginas = Infiere<typeof paginas>;"} pasos={[
   { l: 1, dice: 'Un `Lector<T>` recibe cualquier cosa y devuelve un `T`, o lanza un error.' },
   { l: 4, dice: 'El valor lleva su `T` dentro del tipo.' },
-  { l: 2, dice: '`infer` lo pesca, como en la sección 9.' },
+  { l: 2, dice: '`infer` lo pesca, como en la sección 12.' },
   { l: 6, dice: '`Paginas` es `number`.' },
 ]} />
 
@@ -111,9 +111,11 @@ Un lector que convierte:
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2749]} codigo={`const libro = {\n  titulo: (d: unknown) => String(d),\n};\n\nconst aura: libro = { titulo: () => 'Aura' };`}>
-  <p><code>libro</code> es un valor. Para usarlo como tipo hace falta <code>typeof libro</code>.</p>
-</Codigo>
+Se usa el esquema como si fuera el tipo:
+
+<Codigo espera={[2749]} codigo={`const libro = {\n  titulo: (d: unknown) => String(d),\n};\n\nconst aura: libro = { titulo: () => 'Aura' };`} />
+
+<PorQue mensaje={"`libro` es un valor, pero aquí lo usas como un tipo. ¿Querías decir `typeof libro`?"} porque={"Es el precio de tener una sola fuente. El esquema vive en el mundo de los valores, porque tiene que existir al ejecutar para comprobar datos. Después de `:` hace falta un **tipo**.\n\nHay un segundo detalle: `typeof libro` es el tipo del **esquema**, un objeto de funciones. El tipo de los datos hay que sacarlo de él."} arregla={"`typeof` para el esquema, y `ReturnType` en cada propiedad para llegar a los datos:"} codigo={"const libro = {\n  titulo: (d: unknown) => String(d),\n};\n\ntype Esquema = typeof libro;\ntype Libro = { [K in keyof Esquema]: ReturnType<Esquema[K]> };\n\nconst aura: Libro = { titulo: 'Aura' };"} />
 
 ## Ahora lo entiendes
 

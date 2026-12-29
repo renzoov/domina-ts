@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Compatibilidad de tipos entre versiones'
 pregunta: 'No has cambiado ni una línea que se ejecute. Solo un tipo. ¿Es una versión nueva de las grandes?'
 resumen: Qué cambios de tipos rompen el código de los demás, cómo numerarlos y qué versiones de TypeScript admitir.
@@ -64,7 +64,7 @@ Los números de una versión dicen qué esperar: **mayor.menor.parche**. Lo mayo
 
 ### La regla
 
-Es la de la sección 10, la varianza, con otras palabras:
+Es la de la sección 7, la varianza, con otras palabras:
 
 | | Puedes | No puedes |
 |---|---|---|
@@ -105,9 +105,11 @@ La regla, convertida en una comprobación. Cambia `Ahora` para romperla:
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={`type Compatible<Antes, Ahora> = [Ahora] extends [Antes] ? true : false;\n\ntype Antes = (nombre: string) => number;\ntype Ahora = (nombre: string) => number | null;\n\nconst seguimosIgual: Compatible<Antes, Ahora> = true;`}>
-  <p>Es una versión mayor, y te enteras tú primero.</p>
-</Codigo>
+¿Se puede publicar este cambio sin subir la versión mayor? Que conteste el compilador:
+
+<Codigo espera={[2322]} codigo={`type Compatible<Antes, Ahora> = [Ahora] extends [Antes] ? true : false;\n\ntype Antes = (nombre: string) => number;\ntype Ahora = (nombre: string) => number | null;\n\nconst seguimosIgual: Compatible<Antes, Ahora> = true;`} />
+
+<PorQue mensaje={"El tipo `true` no cabe en `false`."} porque={"`Compatible` pregunta si lo de ahora vale donde se usaba lo de antes, y ha contestado `false`. Antes salía un `number`; ahora puede salir un `null`. Quien escribió `contar('Ana') + 1` tendrá un error al actualizar.\n\nNo ha cambiado ni una línea que se ejecute, y aun así has roto el código de otro. Los tipos también son un contrato."} arregla={"O publicas una versión mayor, o buscas un cambio que no quite nada. Aceptar más en la entrada, por ejemplo, no rompe a nadie:"} codigo={"type Compatible<Antes, Ahora> = [Ahora] extends [Antes] ? true : false;\n\ntype Antes = (nombre: string) => number;\ntype Ahora = (nombre: string | null) => number;\n\nconst seguimosIgual: Compatible<Antes, Ahora> = true;"} />
 
 ## Ahora lo entiendes
 

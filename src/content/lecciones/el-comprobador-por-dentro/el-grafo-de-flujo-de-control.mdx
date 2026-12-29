@@ -1,5 +1,5 @@
 ---
-minutos: 10
+minutos: 11
 cabecera: 'El grafo de flujo de control'
 pregunta: 'La misma variable tiene cuatro tipos distintos en siete líneas. ¿Dónde está apuntado eso?'
 resumen: Cómo recorre TypeScript los caminos de tu código hacia atrás para saber el tipo en cada punto, y por qué a veces olvida lo que ya comprobaste.
@@ -175,9 +175,11 @@ El mismo mapa, con cuatro reglas y caminando hacia atrás:
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2454]} codigo={`function precio(socio: boolean) {\n  let total: number;\n  if (socio) total = 8;\n  return total;\n}`}>
-  <p>«Se usa antes de asignarle un valor». Caminando hacia atrás desde el <code>return</code> hay dos caminos, y por uno de ellos se llega al principio sin encontrar ninguna asignación.</p>
-</Codigo>
+El total solo se rellena para los socios:
+
+<Codigo espera={[2454]} codigo={`function precio(socio: boolean) {\n  let total: number;\n  if (socio) total = 8;\n  return total;\n}`} />
+
+<PorQue mensaje={"La variable `total` se usa antes de asignarle un valor."} porque={"Camina hacia atrás desde el `return`, como hace el checker. Hay dos caminos. Por el del `if` encuentras `total = 8`, y listo. Por el otro no hay ninguna asignación: llegas al principio de la función con las manos vacías.\n\nBasta con que **un** camino llegue sin valor para que avise. Al ejecutar, los que no son socios recibirían `undefined`."} arregla={"Dale un valor en todos los caminos. Lo más corto es empezar por el normal:"} codigo={"function precio(socio: boolean) {\n  let total = 10;\n  if (socio) total = 8;\n  return total;\n}"} />
 
 ## Ahora lo entiendes
 

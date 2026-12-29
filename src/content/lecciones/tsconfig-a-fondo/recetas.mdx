@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Recetas de `tsconfig`'
 pregunta: 'Proyecto nuevo. ¿Qué escribes en el `tsconfig.json`?'
 resumen: Cuatro tsconfig listos para copiar en TypeScript 7, para una web, para Node, para una librería y para un monorepo.
@@ -160,7 +160,9 @@ Prueba a quitar `strict`. En la 7 no pasa nada, porque ya viene encendido.
 
 La receta de librería es más exigente con lo que exportas:
 
-<Proyecto titulo="Una función sin tipo de retorno" archivos={{ 'package.json': '{ "type": "module" }', 'tsconfig.json': LIBRERIA, 'src/index.ts': "export function mitad(n: number) {\n  return n / 2;\n}" }} espera={[9013]} dice="Con `isolatedDeclarations`, lo que sale de la librería lleva su tipo escrito: `: number`. Lo verás en la sección 16." />
+<Proyecto titulo="Una función sin tipo de retorno" archivos={{ 'package.json': '{ "type": "module" }', 'tsconfig.json': LIBRERIA, 'src/index.ts': "export function mitad(n: number) {\n  return n / 2;\n}" }} espera={[9013]} />
+
+<PorQue mensaje={"Con `isolatedDeclarations`, el tipo de esta expresión no se puede deducir."} porque={"Tú ves que `n / 2` es un número, y el compilador también. Pero esta opción promete que los `.d.ts` se puedan crear **mirando solo este archivo y sin calcular nada**. Una división parece poca cosa; una llamada a otra función ya obligaría a ir a buscarla.\n\nLa regla es la misma para todos los casos: si sale de la librería, se escribe."} arregla={"Escribe el retorno. Solo hace falta en lo que se exporta:"} codigo={"export function mitad(n: number): number {\n  return n / 2;\n}"} />
 
 ## Ahora lo entiendes
 

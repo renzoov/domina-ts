@@ -8,10 +8,11 @@ import '../estilos/base.css';
 import '../estilos/leccion.css';
 import '../estilos/practica.css';
 import Menu from '../components/Menu.astro';
+import Logo from '../components/Logo.astro';
 import Pie from '../components/Pie.astro';
 import { rutas } from '../datos/temario';
-interface Props { titulo: string; descripcion: string; ruta?: number; actual?: string; /** Es la página de la propia ruta */ portadilla?: boolean; portada?: boolean; noindex?: boolean; /** Camino desde el inicio, para los buscadores: nombre y dirección */ migas?: [string, string][] }
-const { titulo, descripcion, ruta, actual, portadilla = false, portada = false, noindex = false, migas = [] } = Astro.props;
+interface Props { titulo: string; descripcion: string; ruta?: number; actual?: string; /** Es la página de la propia ruta */ portadilla?: boolean; portada?: boolean; /** Espacio de Proyectos: sin menú de lecciones ni rutas */ proyectos?: boolean; noindex?: boolean; /** Camino desde el inicio, para los buscadores: nombre y dirección */ migas?: [string, string][] }
+const { titulo, descripcion, ruta, actual, portadilla = false, portada = false, proyectos = false, noindex = false, migas = [] } = Astro.props;
 const enSitio = (r: string) => new URL(r, Astro.site).href;
 const canonica = enSitio(Astro.url.pathname.replace(/(\/index)?\.html$/, '') || '/');
 const datosGoogle = noindex ? null : portada
@@ -46,13 +47,16 @@ const datosGoogle = noindex ? null : portada
     <link rel="sitemap" href="/sitemap.xml" />
     {datosGoogle && <script is:inline type="application/ld+json" set:html={JSON.stringify(datosGoogle).replace(/</g, '\\u003c')} />}
   </head>
-  <body class:list={{ portada }}>
+  <body class:list={{ portada, solo: proyectos }}>
     <a class="saltar" href="#contenido">Ir al contenido</a>
     <canvas id="fondo" aria-hidden="true"></canvas>
-    <Menu {ruta} {actual} {portadilla} />
+    {!proyectos && <Menu {ruta} {actual} {portadilla} />}
     <div class="todo">
-      <div class="top">
-        <span class="pro">Proyectos <small>en camino</small></span>
+      {proyectos ? <header class="top">
+        <a class="marca" href="/"><Logo tam={42} /><span>domina<b>.ts</b><small>Proyectos</small><span class="oculto">: ir al inicio</span></span></a>
+        <a class="vuelve" href="/"><svg viewBox="0 0 40 24" aria-hidden="true"><path class="fu" d="M31 12l9-5v10z" fill="#ffb03b" /><path d="M24 6l8-6v7zM24 18l8 6v-7z" fill="#ff8440" /><path d="M31 6H15C8 6 3 9 0 12c3 3 8 6 15 6h16z" fill="#fff" /><circle cx="11" cy="12" r="3" fill="#2f7fc4" /></svg>Volver a las lecciones</a>
+      </header> : <div class="top">
+        <a class="pro" href="/proyectos"><svg viewBox="0 0 34 34" aria-hidden="true"><path fill="var(--a3)" d="M2 23h30v9H2z" /><path fill="var(--a1)" d="M2 12h14v9H2z" /><path class="pz" fill="var(--a2)" d="M18 12h14v9H18z" /></svg><span>Proyectos</span></a>
         <nav aria-label="Rutas del curso">{rutas.map((r, k) => <a href={`/${r.slug}`} aria-current={k === ruta ? (portadilla ? 'page' : 'true') : undefined}>{r.titulo}</a>)}<svg class="viaja" viewBox="0 0 44 24" aria-hidden="true"><g><path class="fu" d="M9 12 0 7v10z" fill="#ffb03b" /><path d="M16 6 8 0v7zM16 18l-8 6v-7z" fill="#ff8440" /><path d="M9 6h20c7 0 12 3 15 6-3 3-8 6-15 6H9z" fill="#fff" /><circle cx="30" cy="12" r="3" fill="#2f7fc4" /></g></svg></nav>
         <script is:inline>
           // El cohete sale de la última ruta visitada y viaja a la actual; también se asoma a la que señalas. En la portada espera al principio.
@@ -68,7 +72,7 @@ const datosGoogle = noindex ? null : portada
             new ResizeObserver(() => co.style.setProperty('--x', `${x(en)}px`)).observe(nav);
           })();
         </script>
-      </div>
+      </div>}
       <slot />
       <Pie />
     </div>

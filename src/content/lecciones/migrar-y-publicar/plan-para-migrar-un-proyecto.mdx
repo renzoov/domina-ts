@@ -1,5 +1,5 @@
 ---
-minutos: 11
+minutos: 12
 cabecera: 'Plan para migrar un proyecto'
 pregunta: 'Doscientos archivos en JavaScript, clientes esperando y nadie puede parar un mes. ¿Por dónde se empieza?'
 resumen: Cómo pasar un proyecto de JavaScript a TypeScript archivo por archivo, sin detener el trabajo, y en qué orden.
@@ -142,7 +142,11 @@ Las hay: renombran todo y ponen `any` donde no saben. Sirven para arrancar en un
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Un import a un .js que ya no está" archivos={{ 'app.js': "// @ts-check\nimport { conIva } from './precio.js';\n\nconsole.log(conIva('10'));", 'precio.ts': PRECIO_TS, 'tsconfig.json': C('') }} espera={[2345]} oculta={['tsconfig.json']} dice="El import sigue diciendo `.js`, y lo encuentra: es la regla de la sección 15. Por eso renombrar un archivo no obliga a tocar a los demás. El error es otro, y es bueno." />
+`precio.js` se renombró a `precio.ts`, y `app.js` sigue igual que siempre:
+
+<Proyecto titulo="Un import a un .js que ya no está" archivos={{ 'app.js': "// @ts-check\nimport { conIva } from './precio.js';\n\nconsole.log(conIva('10'));", 'precio.ts': PRECIO_TS, 'tsconfig.json': C('') }} espera={[2345]} oculta={['tsconfig.json']} />
+
+<PorQue mensaje={"Un argumento de tipo `string` no cabe en un parámetro de tipo `number`."} porque={"Fíjate primero en lo que **no** falla. El import dice `./precio.js`, ese archivo ya no existe, y TypeScript lo encuentra igual: es la regla de la sección 15. Renombrar un archivo no obliga a tocar a los demás.\n\nEl error es otro. Al ponerle tipos a `precio.ts`, `conIva` pide un número, y `app.js` llevaba meses mandando `'10'`. Has tipado una hoja, y ya te ha enseñado un fallo en un archivo que sigue en JavaScript."} arregla={"Manda un número:"} texto={"// @ts-check\nimport { conIva } from './precio.js';\n\nconsole.log(conIva(10));"} />
 
 ## Ahora lo entiendes
 

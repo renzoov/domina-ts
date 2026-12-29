@@ -1,5 +1,5 @@
 ---
-minutos: 10
+minutos: 12
 cabecera: 'Guardas propias y guardas inferidas'
 pregunta: 'Sacas la comprobación a una función y TypeScript deja de entenderla. ¿Por qué?'
 resumen: Cómo escribir funciones que estrechan tipos con `is`, cuándo TypeScript 5.5 las deduce solo y qué riesgo tienen.
@@ -142,13 +142,19 @@ Si la función es de una sola expresión y la pregunta es clara, TypeScript escr
 
 Tiene una condición: el «no» también debe ser exacto. Con `!!x`, un `0` da `false` y sí es un número. Entonces no se deduce nada.
 
+### ¿Por qué se pierde al sacarla?
+
+El compilador lee una función cada vez. Dentro del `if (typeof x === 'string')` ve la pregunta y saca su conclusión. Si pone `if (comprobar(x))`, solo ve que alguien contestó «sí». ¿Sí a qué?
+
+Es como llamar a un compañero al almacén. Si solo te dice «sí», no sabes si hay sitio, si ha llegado el pedido o si te oye. La guarda le hace contestar con la frase entera: «sí, **es un texto**».
+
 ### El compilador no te revisa
 
 Si escribes `x is string` y dentro compruebas otra cosa, compila igual. Es una **promesa tuya**. Por eso:
 
 - Si se puede deducir, no la escribas.
 - Si la escribes, comprueba todo lo que prometes.
-- Para datos grandes de fuera, usa una librería de validación. La ruta 3 las cubre.
+- Para datos grandes de fuera, usa una librería de validación. Las verás en la sección 17.
 
 ## El código
 
@@ -158,9 +164,11 @@ Añade `autor: string` a `Libro` y no toques `esLibro`. No hay ningún aviso, y 
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2677]} codigo={`function esNumero(x: string): x is number {\n  return !Number.isNaN(Number(x));\n}`}>
-  <p>«El tipo de la guarda tiene que caber en el del parámetro». Un <code>string</code> no se vuelve <code>number</code> por parecerlo: <code>'42'</code> sigue siendo un texto. Para eso, convierte.</p>
-</Codigo>
+Se quiere saber si un texto contiene un número, y se escribe como guarda:
+
+<Codigo espera={[2677]} codigo={`function esNumero(x: string): x is number {\n  return !Number.isNaN(Number(x));\n}`} />
+
+<PorQue mensaje={"El tipo de la guarda tiene que caber en el tipo de su parámetro. `number` no cabe en `string`."} porque={"Una guarda **descarta** posibilidades: de «texto o número» puede dejar «número». No puede inventar una que no estaba. `x` entra como `string`, y ningún texto es un número, ni siquiera `'42'`.\n\nAquí se han mezclado dos preguntas: «¿qué es este valor?» y «¿se puede convertir en otra cosa?». Una guarda solo responde a la primera."} arregla={"Para la segunda, convierte y devuelve el resultado, o nada si no se pudo:"} codigo={"function aNumero(x: string): number | undefined {\n  const n = Number(x);\n  return x.trim() === '' || Number.isNaN(n) ? undefined : n;\n}"} />
 
 ## Ahora lo entiendes
 

@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: 'La trampa de la veracidad: `0` y `''''`'
 pregunta: 'Quedan 0 unidades. La web dice «Sin datos». ¿Qué línea tiene la culpa?'
 resumen: Por qué if (x) descarta también 0 y el texto vacío, qué ve el compilador y cómo preguntar lo que de verdad quieres saber.
@@ -132,9 +132,11 @@ Es la misma diferencia. `??` pone el repuesto si no hay nada; `||`, si hay algo 
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2774]} codigo={`function activa() { return Math.random() > 0.5; }\n\nif (activa) {\n  console.log('Encendida');\n}`}>
-  <p>«Esta condición siempre es verdadera. ¿Querías llamarla?». Una función existe siempre. Faltan los paréntesis: <code>activa()</code>.</p>
-</Codigo>
+`activa` dice sí o no al azar, y el mensaje debería salir solo a veces:
+
+<Codigo espera={[2774]} codigo={`function activa() { return Math.random() > 0.5; }\n\nif (activa) {\n  console.log('Encendida');\n}`} />
+
+<PorQue mensaje={"Esta condición siempre es verdadera, porque la función siempre está definida. ¿Querías llamarla?"} porque={"Sin paréntesis no preguntas por la respuesta, sino por **la función misma**. Una función es un objeto, y los objetos siempre cuentan como verdaderos. «Encendida» saldría siempre.\n\nEn JavaScript es un fallo muy difícil de ver: no hay error, solo un `if` que nunca dice que no."} arregla={"Llama a la función:"} codigo={"function activa() { return Math.random() > 0.5; }\n\nif (activa()) {\n  console.log('Encendida');\n}"} />
 
 ## Ahora lo entiendes
 

@@ -1,5 +1,5 @@
 ---
-minutos: 10
+minutos: 11
 pregunta: '¿Cuánto código hace falta para no fiarse de nadie?'
 resumen: Cómo comprobar datos desconocidos con funciones pequeñas que se combinan, sin instalar nada.
 ejercicios:
@@ -76,7 +76,7 @@ if (esLibro(llega)) {
 
 ## Míralo
 
-A mano, sin nada más que lo que ya sabes de la sección 6:
+A mano, sin nada más que lo que ya sabes de la sección 5:
 
 <Codigo codigo={`type Libro = { titulo: string; paginas: number };\n\nfunction esLibro(d: unknown): d is Libro {\n  return typeof d === 'object' && d !== null\n    && 'titulo' in d && typeof d.titulo === 'string'\n    && 'paginas' in d && typeof d.paginas === 'number';\n}`} />
 
@@ -107,7 +107,7 @@ Los hay **simples**, para un texto o un número. Y los hay que reciben otros con
 
 ### `true` o `false` se queda corto
 
-«No es un libro» no ayuda a nadie. Un validador de verdad dice **qué** falla y **dónde**. En lugar de un predicado, devuelve un resultado, como en la sección 12:
+«No es un libro» no ayuda a nadie. Un validador de verdad dice **qué** falla y **dónde**. En lugar de un predicado, devuelve un resultado, como en la sección 13:
 
 <Frontera titulo="Con motivos" tipo="Libro" control={`type Libro = { titulo: string; paginas: number };\n\nexport function control(dato: unknown): { ok: true; valor: Libro } | { ok: false; error: string } {\n  const o = (typeof dato === 'object' && dato !== null ? dato : {}) as Partial<Record<keyof Libro, unknown>>;\n  const { titulo, paginas } = o;\n  const fallos: string[] = [];\n  if (typeof titulo !== 'string') fallos.push('titulo: se esperaba un texto');\n  if (typeof paginas !== 'number') fallos.push('paginas: se esperaba un número');\n  if (typeof titulo !== 'string' || typeof paginas !== 'number') return { ok: false, error: fallos.join('\\n') };\n  return { ok: true, valor: { titulo, paginas } };\n}`} paquetes={[
   { v: 'Un fallo', json: '{\n  "titulo": "Aura",\n  "paginas": "80"\n}', entra: false, dice: 'Dice cuál y qué esperaba.' },
@@ -131,9 +131,11 @@ Para uno o dos datos sencillos, sí: son diez líneas y ninguna dependencia. Cua
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2741]} codigo={`type Control<T> = (dato: unknown) => dato is T;\nconst texto: Control<string> = (d) => typeof d === 'string';\n\nfunction objeto<T extends object>(forma: { [K in keyof T]: Control<T[K]> }) {\n  return forma;\n}\n\ninterface Libro {\n  titulo: string;\n  paginas: number;\n}\nobjeto<Libro>({ titulo: texto });`}>
-  <p>Falta el control de <code>paginas</code>. El tipo mapeado te obliga a comprobar todo lo que prometes.</p>
-</Codigo>
+Se prepara el control de un libro, y falta la mitad:
+
+<Codigo espera={[2741]} codigo={`type Control<T> = (dato: unknown) => dato is T;\nconst texto: Control<string> = (d) => typeof d === 'string';\n\nfunction objeto<T extends object>(forma: { [K in keyof T]: Control<T[K]> }) {\n  return forma;\n}\n\ninterface Libro {\n  titulo: string;\n  paginas: number;\n}\nobjeto<Libro>({ titulo: texto });`} />
+
+<PorQue mensaje={"Falta la propiedad `paginas` en `{ titulo: Control<string> }`, y es obligatoria."} porque={"`objeto<Libro>` pide un control **por cada propiedad** de `Libro`. Lo hace el tipo mapeado: recorre las claves y exige una entrada para cada una.\n\nSi se pudiera olvidar, tendrías un validador que dice «sí, es un `Libro`» sin haber mirado las páginas. Es el peor de los casos: parece que compruebas y no compruebas."} arregla={"Escribe el control que falta:"} codigo={"type Control<T> = (dato: unknown) => dato is T;\nconst texto: Control<string> = (d) => typeof d === 'string';\nconst numero: Control<number> = (d) => typeof d === 'number';\n\nfunction objeto<T extends object>(forma: { [K in keyof T]: Control<T[K]> }) {\n  return forma;\n}\n\ninterface Libro {\n  titulo: string;\n  paginas: number;\n}\nobjeto<Libro>({ titulo: texto, paginas: numero });"} />
 
 ## Ahora lo entiendes
 

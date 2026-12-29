@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 version: '5.8'
 cabecera: 'Sintaxis borrable y `erasableSyntaxOnly`'
 pregunta: 'Node ejecuta tu `.ts` sin compilarlo. ¿Cómo, y qué no puede ejecutar?'
@@ -119,9 +119,11 @@ Todo lo de este archivo se puede borrar. Mira la pestaña «JavaScript».
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[1294]} opciones={{ erasableSyntaxOnly: true }} codigo={`class Pedido {\n  constructor(private readonly id: number) {}\n  ver() { return this.id; }\n}`}>
-  <p>«Esta sintaxis no se admite con <code>erasableSyntaxOnly</code>». Si quitas <code>private readonly</code> y <code>: number</code>, queda un constructor vacío, y <code>this.id</code> no existe.</p>
-</Codigo>
+El atajo del constructor, con la opción encendida:
+
+<Codigo espera={[1294]} opciones={{ erasableSyntaxOnly: true }} codigo={`class Pedido {\n  constructor(private readonly id: number) {}\n  ver() { return this.id; }\n}`} />
+
+<PorQue mensaje={"Esta sintaxis no se admite cuando `erasableSyntaxOnly` está activada."} porque={"Haz la prueba de borrar. Quita `private readonly` y `: number`, y queda `constructor(id) {}`: un constructor que recibe un dato y no hace nada con él. `this.id` sería `undefined`.\n\nEl `private readonly` no era solo un tipo. Escondía una línea, `this.id = id`, que alguien tiene que **escribir**. Node solo sabe borrar."} arregla={"Escribe tú esa línea. Ahora, si borras los tipos, la clase sigue funcionando:"} codigo={"class Pedido {\n  readonly id: number;\n  constructor(id: number) {\n    this.id = id;\n  }\n  ver() { return this.id; }\n}"} opciones={{ erasableSyntaxOnly: true }} />
 
 ## Ahora lo entiendes
 

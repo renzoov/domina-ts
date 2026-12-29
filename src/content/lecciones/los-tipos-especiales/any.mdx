@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: '`any`: apagar las comprobaciones'
 pregunta: 'Un solo `any` en un archivo. ¿Hasta dónde llega?'
 resumen: Qué hace any, cómo se contagia, por dónde entra sin que lo escribas y cómo encontrarlo.
@@ -112,7 +112,7 @@ Es la opción que protesta cuando algo se quedaría en `any` sin decirlo. Va den
 
 ### ¿Alguna vez está bien?
 
-Pocas: mientras pasas un proyecto de JavaScript a TypeScript, o en alguna restricción de genéricos que verás en la sección 12. Que sea pequeño y con un comentario que diga por qué.
+Pocas: mientras pasas un proyecto de JavaScript a TypeScript, o en alguna restricción de genéricos que verás en la sección 10. Que sea pequeño y con un comentario que diga por qué.
 
 ## El código
 
@@ -122,9 +122,11 @@ Cambia la primera línea a `const respuesta: unknown = …`. Los avisos que sale
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[7008]} codigo={`interface Paquete {\n  peso: number;\n  contenido;\n}`}>
-  <p>«<code>contenido</code> es <code>any</code> sin que lo digas». Es <code>noImplicitAny</code>. Si puede ser cualquier cosa, escribe <code>contenido: unknown</code>: quien abra el paquete tendrá que mirar antes.</p>
-</Codigo>
+Un paquete tiene peso y contenido, pero del contenido no se dice nada:
+
+<Codigo espera={[7008]} codigo={`interface Paquete {\n  peso: number;\n  contenido;\n}`} />
+
+<PorQue mensaje={"`contenido` tiene implícitamente el tipo `any`."} porque={"Una propiedad sin tipo no se puede deducir: en una interfaz no hay ningún valor al lado que mirar. Solo quedaría `any`, y ese paquete dejaría de revisarse en todos los sitios donde se abra.\n\nLa palabra importante del mensaje es **implícitamente**. No te prohíbe el `any`. Te pregunta si lo has elegido tú o se te ha olvidado algo."} arregla={"Si sabes qué lleva, descríbelo. Si puede llevar cualquier cosa, dilo con `unknown`, y quien lo abra tendrá que mirar antes:"} codigo={"interface Paquete {\n  peso: number;\n  contenido: unknown;\n}"} />
 
 ## Ahora lo entiendes
 

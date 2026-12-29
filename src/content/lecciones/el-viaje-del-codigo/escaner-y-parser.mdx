@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Escáner y parser'
 pregunta: 'Pones el resultado en la línea de abajo y la función devuelve `undefined`. ¿Quién ha puesto ahí un punto y coma?'
 resumen: Cómo el escáner corta el texto en piezas, cómo el parser construye el árbol y por qué tu editor sigue funcionando con el código a medias.
@@ -146,9 +146,11 @@ Un parser de sumas y productos. El truco está en que la suma pide **productos**
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[1005]} codigo={`console.log('hola';`}>
-  <p>«Se esperaba <code>)</code>». Fíjate en dónde está el subrayado: en el punto y coma. El parser señala el sitio donde <strong>ya no pudo seguir</strong>, no el sitio donde falta algo. Si no ves nada raro en la línea marcada, mira justo antes.</p>
-</Codigo>
+Falta un paréntesis:
+
+<Codigo espera={[1005]} codigo={`console.log('hola';`} />
+
+<PorQue mensaje={"Se esperaba `)`."} porque={"Fíjate en dónde está el subrayado: en el punto y coma. Después de `'hola'`, el parser espera una coma, para otro argumento, o el paréntesis que cierra. Encuentra un `;`, y ahí se da cuenta.\n\nSeñala el sitio donde **ya no pudo seguir**, no el sitio donde falta algo. En una línea están juntos. Si lo que falta es una llave, pueden estar a cien líneas."} arregla={"Cierra el paréntesis. Y si la línea marcada te parece correcta, mira justo antes:"} codigo={"console.log('hola');"} />
 
 ## Ahora lo entiendes
 

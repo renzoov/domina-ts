@@ -1,5 +1,5 @@
 ---
-minutos: 10
+minutos: 11
 cabecera: 'Revisar código escrito con IA'
 pregunta: 'Te da cuarenta líneas, compila a la primera y parece perfecto. ¿Por dónde empiezas a dudar?'
 resumen: Qué buscar en código generado, por qué any y as engañan al compilador y cómo usar los tipos para pedir mejor.
@@ -149,9 +149,11 @@ La versión sincera. Compárala con la primera:
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2551, 7006]} codigo={`const nombres = ['Ana', 'Luis', 'Eva'];\n\n// «Usa el método findLastt de los arrays»\nconst ultimo = nombres.findLastt((n) => n.length === 3);`}>
-  <p>Una función inventada, cazada en el acto. Sin tipos, sería un error en marcha. Por eso TypeScript y las IA se llevan bien: uno propone y el otro comprueba.</p>
-</Codigo>
+Una IA propone un método que suena muy bien:
+
+<Codigo espera={[2551, 7006]} codigo={`const nombres = ['Ana', 'Luis', 'Eva'];\n\n// «Usa el método findLastt de los arrays»\nconst ultimo = nombres.findLastt((n) => n.length === 3);`} />
+
+<PorQue mensaje={"La propiedad `findLastt` no existe en `string[]`. ¿Querías decir `findLast`? Y, como consecuencia, `n` tiene implícitamente el tipo `any`."} porque={"El nombre es verosímil, y por eso cuela al leer. El compilador no lee por encima: busca `findLastt` en la lista de métodos de los arrays, y no está.\n\nEl segundo aviso viene del primero. `n` se deduce de lo que pide el método, y si el método no existe, no hay de dónde sacarlo. Arregla siempre el primero y mira qué queda."} arregla={"Usa el método que existe:"} codigo={"const nombres = ['Ana', 'Luis', 'Eva'];\n\nconst ultimo = nombres.findLast((n) => n.length === 3);"} />
 
 ## Ahora lo entiendes
 

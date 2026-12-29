@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 11
 pregunta: '`e.target.value` funciona en JavaScript desde siempre. ¿Por qué TypeScript no te deja?'
 resumen: Qué tipo tiene cada evento, en qué se diferencian target y currentTarget, y cómo crear eventos propios.
 ejercicios:
@@ -59,6 +59,22 @@ Un evento sube por el árbol, así que `target` puede ser de cualquier clase. De
 
 Con `addEventListener`, TypeScript tampoco concreta `currentTarget`. Por eso lo mejor es usar tu variable.
 
+### Un ejemplo con un icono
+
+```txt
+<button id="borrar">
+  <svg class="papelera">…</svg>
+  Borrar
+</button>
+```
+
+Escuchas en el botón, y alguien pulsa justo encima de la papelera:
+
+- `e.target` es el `<svg>`: ahí cayó el dedo.
+- `e.currentTarget` es el `<button>`: ahí estabas escuchando.
+
+Si alguien pulsa la palabra «Borrar», `e.target` es el botón. El mismo código, dos resultados. Por eso `e.target` funciona al probarlo y falla en casa de quien pulsa en otro sitio. TypeScript te lo dice antes: no puede saber qué es.
+
 ### El nombre decide el tipo
 
 | Nombre | `e` es |
@@ -69,7 +85,7 @@ Con `addEventListener`, TypeScript tampoco concreta `currentTarget`. Por eso lo 
 | `'submit'` | `SubmitEvent` |
 | Uno que no conoce | `Event` |
 
-Sale de una tabla, `HTMLElementEventMap`: una interfaz con un nombre y un tipo por línea. Es el truco del `keyof` de la sección 8.
+Sale de una tabla, `HTMLElementEventMap`: una interfaz con un nombre y un tipo por línea. Es el truco del `keyof` de la sección 10.
 
 ### Funciones sueltas
 
@@ -108,9 +124,11 @@ Un emisor propio con la misma idea: una tabla de nombres y tipos.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2339]} codigo={`document.addEventListener('compra', (e) => {\n  console.log(e.detail);\n});`}>
-  <p><code>'compra'</code> no está en la tabla, así que <code>e</code> es un <code>Event</code> corriente. Añádelo a <code>DocumentEventMap</code>.</p>
-</Codigo>
+Se escucha un evento propio y se lee su dato:
+
+<Codigo espera={[2339]} codigo={`document.addEventListener('compra', (e) => {\n  console.log(e.detail);\n});`} />
+
+<PorQue mensaje={"La propiedad `detail` no existe en `Event`."} porque={"`addEventListener` busca el nombre en una tabla para saber qué evento llegará. `'compra'` te lo has inventado tú, así que no está. El compilador se queda con lo que tienen todos los eventos: un `Event` a secas.\n\n`detail` solo existe en `CustomEvent`. Nadie le ha dicho que el tuyo lo sea."} arregla={"Apunta tu evento en la tabla. A partir de ahí lo conoce en todo el proyecto:"} codigo={"declare global {\n  interface DocumentEventMap {\n    compra: CustomEvent<{ total: number }>;\n  }\n}\n\ndocument.addEventListener('compra', (e) => {\n  console.log(e.detail.total);\n});\nexport {};"} />
 
 ## Ahora lo entiendes
 

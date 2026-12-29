@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 11
 cabecera: '`this` como tipo y mixins'
 pregunta: 'Encadenas métodos, `caja.ancho(3).alto(2)`, y al heredar se pierde un método por el camino. ¿Por qué?'
 resumen: Cómo usar this como tipo de retorno para encadenar con herencia y qué es un mixin en TypeScript.
@@ -143,6 +143,24 @@ type Clase<T = object> = new (...datos: any[]) => T;
 
 Se lee «algo que se puede crear con `new`, con los datos que sean, y da un `T`». Es de los pocos sitios donde `any[]` es obligatorio: el compilador lo exige para los mixins.
 
+### `ThisType`: decir quién será `this` en un objeto
+
+Algunas librerías reciben los datos por un lado y los métodos por otro, y los juntan ellas. Dentro de los métodos, `this` tiene de todo, pero el compilador no lo sabe. `ThisType<…>` se lo dice:
+
+```ts
+function crear<D, M>(datos: D, metodos: M & ThisType<D & M>): D & M {
+  return Object.assign({}, datos, metodos);
+}
+
+const contador = crear(
+  { n: 0 },
+  { sumar() { this.n++; return this.n; } },
+);
+console.log(contador.sumar()); // 1
+```
+
+Se lee: «en estos métodos, `this` son los datos y los métodos juntos». No añade nada al objeto; solo informa. Vue lo usa en su forma antigua de escribir componentes.
+
 ### ¿Los necesitas?
 
 Rara vez. Una función o un objeto dentro de otro suelen bastar. Merece la pena reconocerlos, porque hay librerías que los usan.
@@ -155,9 +173,11 @@ Toca `nota`: su tipo es una mezcla de los tres. Quita `ConFecha` de la cadena y 
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={`class Nota {\n  texto = '';\n  copia(): this {\n    return new Nota();\n  }\n}`}>
-  <p><code>this</code> promete «lo mismo que me llamó». Una hija que llame a <code>copia</code> recibiría una <code>Nota</code> pelada. Aquí el retorno correcto es <code>Nota</code>.</p>
-</Codigo>
+`copia` promete devolver `this` y crea una nota nueva:
+
+<Codigo espera={[2322]} codigo={`class Nota {\n  texto = '';\n  copia(): this {\n    return new Nota();\n  }\n}`} />
+
+<PorQue mensaje={"`Nota` no cabe en `this`. `this` podría ser un tipo distinto, más concreto que `Nota`."} porque={"Dentro de `Nota` parece lo mismo. Piensa en una hija, `NotaConFecha`. Al llamar a `copia`, `this` significa `NotaConFecha`, y quien la llame esperará una fecha. Tu método le daría una `Nota` sin ella.\n\n`this` como tipo no quiere decir «algo de mi clase», sino «**exactamente** lo mismo que me llamó». Solo `return this` lo cumple con seguridad."} arregla={"Promete lo que das, una `Nota`:"} codigo={"class Nota {\n  texto = '';\n  copia(): Nota {\n    const nueva = new Nota();\n    nueva.texto = this.texto;\n    return nueva;\n  }\n}"} />
 
 ## Ahora lo entiendes
 

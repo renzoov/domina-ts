@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 11
 cabecera: 'JSDoc y `checkJs`'
 pregunta: 'El equipo no quiere cambiar de lenguaje. ¿Se puede tener la ayuda de TypeScript en archivos `.js`?'
 resumen: Cómo comprobar tipos en JavaScript con comentarios JSDoc, qué se puede escribir y qué cambió en TypeScript 7.
@@ -40,7 +40,7 @@ Un archivo `.js`, sin una sola letra de TypeScript fuera de los comentarios:
 <Proyecto titulo="Todo lo que cabe en un comentario" oculta={['tsconfig.json']} archivos={{ 'tsconfig.json': TC }} casos={[
   { v: '@typedef', espera: [2322], archivos: { 'app.js': "/**\n * @typedef {object} Libro\n * @property {string} titulo\n * @property {number} [paginas]\n */\n\n/** @type {Libro} */\nconst aura = { titulo: 80 };\n\nexport { aura };" }, dice: 'Un `@typedef` es una interfaz. También vale en una línea: `@typedef {{ titulo: string }} Libro`.' },
   { v: '@import', espera: [2741], archivos: { 'app.js': "/** @import { Libro } from './tipos.ts' */\n\n/** @type {Libro} */\nconst aura = { titulo: 'Aura' };\n\nexport { aura };", 'tipos.ts': 'export interface Libro {\n  titulo: string;\n  paginas: number;\n}' }, dice: 'Los tipos, en un `.ts`; el código, en `.js`. Una mezcla muy cómoda.' },
-  { v: '@template', espera: [2345], archivos: { 'app.js': "/**\n * @template T\n * @param {readonly T[]} lista\n * @returns {T | undefined}\n */\nexport const primero = (lista) => lista[0];\n\nMath.round(primero(['uno']) ?? 'cero');" }, dice: 'Genéricos. La sección 8, en un comentario.' },
+  { v: '@template', espera: [2345], archivos: { 'app.js': "/**\n * @template T\n * @param {readonly T[]} lista\n * @returns {T | undefined}\n */\nexport const primero = (lista) => lista[0];\n\nMath.round(primero(['uno']) ?? 'cero');" }, dice: 'Genéricos. La sección 10, en un comentario.' },
   { v: 'Convertir', espera: [2322], archivos: { 'app.js': "const texto = /** @type {string} */ (JSON.parse('\"sol\"'));\n\n/** @type {number} */\nexport const largo = texto;" }, dice: 'Es el `as`. Los paréntesis son obligatorios.' },
 ]} />
 
@@ -68,6 +68,39 @@ Dentro de las llaves va **TypeScript normal**: uniones, `Pick`, lo que quieras.
 - `"allowJs": true`: el proyecto también lee `.js`.
 - `"checkJs": true`: además, los revisa todos. Con `// @ts-nocheck` excluyes uno.
 
+### El mismo código, de las dos maneras
+
+En TypeScript:
+
+```ts
+interface Libro { titulo: string; paginas?: number }
+
+function resumen(libro: Libro, largo: number): string {
+  return libro.titulo.slice(0, largo);
+}
+```
+
+Y en un `.js`:
+
+```txt
+/**
+ * @typedef {object} Libro
+ * @property {string} titulo
+ * @property {number} [paginas]
+ */
+
+/**
+ * @param {Libro} libro
+ * @param {number} largo
+ * @returns {string}
+ */
+function resumen(libro, largo) {
+  return libro.titulo.slice(0, largo);
+}
+```
+
+El compilador entiende lo mismo en los dos, y el editor te ayuda igual. Los corchetes de `[paginas]` son el `?`. Lo que ganas es no tener que compilar. Lo que pagas está a la vista: ocho líneas más.
+
 ### En la 7 es más estricto
 
 TypeScript 7 trata el JavaScript casi como el TypeScript. Algunas escrituras antiguas dejaron de valer:
@@ -93,7 +126,11 @@ Lo mismo de las dos formas. Compara cuánto se lee cada una:
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="TypeScript en un .js" oculta={['tsconfig.json']} archivos={{ 'tsconfig.json': TC, 'app.js': "export const doble = (n: number) => n * 2;" }} espera={[8010]} dice="En un `.js` solo puede haber JavaScript. El tipo va en el comentario, o el archivo se llama `.ts`." />
+Un tipo escrito como en TypeScript, dentro de un `.js`:
+
+<Proyecto titulo="TypeScript en un .js" oculta={['tsconfig.json']} archivos={{ 'tsconfig.json': TC, 'app.js': "export const doble = (n: number) => n * 2;" }} espera={[8010]} />
+
+<PorQue mensaje={"Las anotaciones de tipo solo se pueden usar en archivos de TypeScript."} porque={"Un `.js` lo va a leer directamente el navegador o Node, sin que nadie lo toque antes. `(n: number)` no es JavaScript, y se pararía ahí con un error de sintaxis.\n\nLa gracia de JSDoc es justo esa: el tipo va en un **comentario**, y a un comentario no le hace caso nadie, salvo TypeScript."} arregla={"Pásalo al comentario. Los paréntesis alrededor de lo que recibe y las llaves alrededor del tipo son la única novedad:"} texto={"/** @param {number} n */\nexport const doble = (n) => n * 2;"} />
 
 ## Ahora lo entiendes
 

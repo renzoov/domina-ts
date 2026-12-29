@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 10
 cabecera: 'Una cosa o la otra: «o exclusivo»'
 pregunta: 'Pides un correo **o** un teléfono, y te mandan los dos. ¿Por qué compila?'
 resumen: Por qué una unión admite las dos opciones a la vez y cómo exigir solo una con never o con una etiqueta.
@@ -91,6 +91,22 @@ console.log(avisar({ nombre: 'Luis', telefono: '600 123' }));`;
 
 El aviso de propiedades de más tampoco salta: `telefono` existe en **alguna** de las opciones, y con eso se conforma si no hay etiqueta.
 
+### ¿Qué hace `?: never`?
+
+Léelo por partes. `never` es «ningún valor sirve». El `?` es «puede faltar». Juntos: «lo único que puedes hacer con esta propiedad es **no ponerla**».
+
+```ts
+type Contacto =
+  | { correo: string; telefono?: never }
+  | { telefono: string; correo?: never };
+
+const a: Contacto = { correo: 'ana@correo.es' };
+// @ts-expect-error: los dos a la vez, no
+const b: Contacto = { correo: 'ana@correo.es', telefono: '600' };
+```
+
+Es una silla con un cartel de «reservado». No basta con dejarla vacía, porque alguien se sentaría. El cartel dice que ese sitio no se usa.
+
 ### Tres soluciones, por orden de preferencia
 
 1. **Una etiqueta.** Si el tipo es tuyo, es lo mejor: se lee bien, y también ayuda al ejecutar.
@@ -119,9 +135,11 @@ Mira que `c.correo` se puede leer sin preguntar antes: gracias a `?: never`, exi
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2339, 2339]} codigo={`type Contacto = { correo: string } | { telefono: string };\n\nfunction avisar(c: Contacto) {\n  if (c.correo) return c.correo;\n}`}>
-  <p>Sin <code>never</code> ni etiqueta, <code>correo</code> no existe en la segunda opción, y no se puede ni mirar. Se queja las dos veces que lo lees.</p>
-</Codigo>
+Si hay correo, se usa el correo:
+
+<Codigo espera={[2339, 2339]} codigo={`type Contacto = { correo: string } | { telefono: string };\n\nfunction avisar(c: Contacto) {\n  if (c.correo) return c.correo;\n}`} />
+
+<PorQue mensaje={"La propiedad `correo` no existe en el tipo `Contacto`. No existe en `{ telefono: string }`."} porque={"En una unión solo puedes leer lo que está en **todas** las opciones. `correo` está en una y en la otra no, así que ni siquiera te deja mirar si está.\n\nParece demasiado estricto, porque en JavaScript leer algo que falta da `undefined`. Pero recuerda que un objeto puede traer cosas de más: ese `correo` podría existir y no ser un texto. El tipo de la segunda opción no dice nada de él."} arregla={"Con `?: never`, la segunda opción **sí** habla de `correo`: dice que no está. Ya se puede preguntar:"} codigo={"type Contacto =\n  | { correo: string; telefono?: never }\n  | { telefono: string; correo?: never };\n\nfunction avisar(c: Contacto) {\n  if (c.correo) return c.correo;\n  return c.telefono;\n}"} />
 
 ## Ahora lo entiendes
 

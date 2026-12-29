@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: 'Una sola fuente de verdad'
 pregunta: 'Añades una moneda y hay que tocar cinco archivos. ¿Cuál se te olvidará?'
 resumen: Cómo organizar tipos y valores para que cada dato se escriba una vez y lo demás se derive de él.
@@ -146,9 +146,11 @@ Añade `PEN` con una línea. Quítale `decimales` y mira quién protesta.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2741]} codigo={`type Moneda = 'EUR' | 'USD' | 'PEN';\n\nconst simbolos: Record<Moneda, string> = {\n  EUR: '€',\n  USD: '$',\n};`}>
-  <p>Aquí hay dos listas, pero atadas. Falta <code>PEN</code>, y se nota al momento. Es la segunda mejor opción.</p>
-</Codigo>
+Se añadió una moneda al tipo y nadie tocó los símbolos:
+
+<Codigo espera={[2741]} codigo={`type Moneda = 'EUR' | 'USD' | 'PEN';\n\nconst simbolos: Record<Moneda, string> = {\n  EUR: '€',\n  USD: '$',\n};`} />
+
+<PorQue mensaje={"Falta la propiedad `PEN`, y es obligatoria en `Record<Moneda, string>`."} porque={"`Record<Moneda, string>` exige una entrada **por cada** opción de `Moneda`. Al añadir `'PEN'` arriba, la tabla de abajo quedó incompleta, y el compilador te lleva hasta ella.\n\nEste error es una buena noticia. Si `simbolos` fuera un objeto suelto, compilaría y el fallo lo vería un cliente en Perú."} arregla={"Añade el símbolo. O ve un paso más allá: que la tabla sea la fuente y la lista de monedas salga de ella:"} codigo={"const simbolos = {\n  EUR: '€',\n  USD: '$',\n  PEN: 'S/',\n} as const;\n\ntype Moneda = keyof typeof simbolos;"} />
 
 ## Ahora lo entiendes
 

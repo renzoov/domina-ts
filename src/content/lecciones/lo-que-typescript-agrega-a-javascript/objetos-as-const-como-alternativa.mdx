@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: 'Objetos `as const` como alternativa'
 pregunta: '¿Se puede tener lo bueno de un `enum` usando solo JavaScript?'
 resumen: Cómo sustituir un enum por un objeto as const o por una unión de textos y cuál elegir en cada caso.
@@ -144,9 +144,11 @@ Añade `Devuelto: 'devuelto'` al objeto. `nombres` pedirá su texto al momento.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={`const Estado = { Nuevo: 'nuevo', Pagado: 'pagado' };\ntype Estado = (typeof Estado)[keyof typeof Estado];\n\nconst a: Estado = 42;\nconst b: Estado = 'lo que sea';`}>
-  <p>El error de <code>42</code> es lógico. Lo grave es que <code>'lo que sea'</code> <strong>sí</strong> pasa. Falta <code>as const</code>: sin él, <code>Estado</code> es un simple <code>string</code>.</p>
-</Codigo>
+Aquí hay dos líneas mal, y el compilador solo marca una:
+
+<Codigo espera={[2322]} codigo={`const Estado = { Nuevo: 'nuevo', Pagado: 'pagado' };\ntype Estado = (typeof Estado)[keyof typeof Estado];\n\nconst a: Estado = 42;\nconst b: Estado = 'lo que sea';`} />
+
+<PorQue mensaje={"El tipo `number` no cabe en `string`."} porque={"El mensaje da la pista: dice `string`, y no `'nuevo' | 'pagado'`. Sin `as const`, el compilador supone que las propiedades van a cambiar y apunta `string` en las dos. `Estado` acaba siendo **cualquier texto**.\n\nEl `42` falla porque no es un texto. Lo grave es la línea que no falla: `'lo que sea'` es un estado válido. Un tipo así no protege de nada."} arregla={"Falta `as const`. Con él, los dos fallos se ven, y estos valores son los únicos que pasan:"} codigo={"const Estado = { Nuevo: 'nuevo', Pagado: 'pagado' } as const;\ntype Estado = (typeof Estado)[keyof typeof Estado];\n\nconst a: Estado = Estado.Nuevo;\nconst b: Estado = 'pagado';"} />
 
 ## Ahora lo entiendes
 

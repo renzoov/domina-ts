@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: 'Aumentar un módulo'
 pregunta: 'Tu servidor guarda el usuario en la petición, y el tipo `Peticion` de la librería no tiene `usuario`. ¿Editas `node_modules`?'
 resumen: Cómo añadir propiedades a los tipos de una librería con declare module, y el import que lo cambia todo.
@@ -106,7 +106,11 @@ ir('/perfil');`} />
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Un type está cerrado" oculta={['tsconfig.json', 'node_modules/tema/package.json']} archivos={{ 'node_modules/tema/index.d.ts': "export type Colores = {\n  fondo: string;\n};", 'node_modules/tema/package.json': '{ "name": "tema", "version": "1.0.0", "types": "index.d.ts" }', 'app.ts': "import 'tema';\n\ndeclare module 'tema' {\n  interface Colores {\n    texto: string;\n  }\n}", 'tsconfig.json': TC }} espera={[2300, 2300]} dice="`Colores` es un `type`: no admite añadidos. Haz el tuyo con `Colores & { texto: string }`." />
+Se quiere añadir un color a los de una librería:
+
+<Proyecto titulo="Un type está cerrado" oculta={['tsconfig.json', 'node_modules/tema/package.json']} archivos={{ 'node_modules/tema/index.d.ts': "export type Colores = {\n  fondo: string;\n};", 'node_modules/tema/package.json': '{ "name": "tema", "version": "1.0.0", "types": "index.d.ts" }', 'app.ts': "import 'tema';\n\ndeclare module 'tema' {\n  interface Colores {\n    texto: string;\n  }\n}", 'tsconfig.json': TC }} espera={[2300, 2300]} />
+
+<PorQue mensaje={"Identificador repetido: `Colores`. Sale dos veces, una en cada archivo."} porque={"`declare module` vuelve a abrir la librería, y dentro escribes una `interface Colores`. Dos interfaces con el mismo nombre se suman. Pero la de la librería no es una interfaz: es un `type`, y un `type` se cierra al escribirlo.\n\nEl compilador ve dos cosas distintas que quieren el mismo nombre. No depende de ti: lo decidió el autor."} arregla={"Haz un tipo tuyo a partir del suyo, y usa ese:"} texto={"import type { Colores } from 'tema';\n\ntype MisColores = Colores & { texto: string };"} />
 
 ## Ahora lo entiendes
 

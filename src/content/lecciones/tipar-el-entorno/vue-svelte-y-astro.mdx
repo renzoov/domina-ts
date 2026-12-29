@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Vue, Svelte y Astro'
 pregunta: '`tsc` dice que todo está bien, y en un `.vue` hay un error evidente. ¿No lo ha mirado?'
 resumen: Cómo se tipan los componentes en Vue, Svelte y Astro, y con qué programa se comprueban sus archivos.
@@ -29,7 +29,7 @@ ejercicios:
     pistas:
       - 'Una propiedad por evento.'
       - 'El valor es una tupla con los argumentos. Vacía, si no lleva ninguno.'
-    bien: 'Tuplas con nombre, de la sección 3, en un sitio inesperado.'
+    bien: 'Tuplas con nombre, de la sección 2, en un sitio inesperado.'
     mal: 'Cada evento es una lista fija de argumentos.'
 ---
 
@@ -145,7 +145,11 @@ El componente solo importa `Props` y `etiqueta`. Da igual cuál de los tres sea.
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Importar un componente" archivos={{ 'app.ts': "import Tarjeta from './Tarjeta.vue';\n\nexport { Tarjeta };", 'Tarjeta.vue': '<template><p>Hola</p></template>', 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "noEmit": true\n  }\n}' }} oculta={['tsconfig.json']} espera={[2307]} dice="`tsc` no sabe qué es un `.vue`. Las plantillas traen un `.d.ts` con `declare module '*.vue'`, o usan `vue-tsc`, que además conoce las propiedades de cada uno." />
+Un archivo `.ts` normal que importa un componente de Vue:
+
+<Proyecto titulo="Importar un componente" archivos={{ 'app.ts': "import Tarjeta from './Tarjeta.vue';\n\nexport { Tarjeta };", 'Tarjeta.vue': '<template><p>Hola</p></template>', 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "noEmit": true\n  }\n}' }} oculta={['tsconfig.json']} espera={[2307]} />
+
+<PorQue mensaje={"No se encuentra el módulo `./Tarjeta.vue`, o sus declaraciones de tipos."} porque={"El archivo está ahí, a su lado. La segunda mitad del mensaje es la que cuenta: no encuentra **sus tipos**. `tsc` sabe leer `.ts`, `.js` y `.json`. Un `.vue` mezcla plantilla, código y estilos, y no tiene forma de entrar en él.\n\nHace falta alguien que se lo traduzca."} arregla={"Lo mejor es revisar con `vue-tsc`, que conoce las propiedades de cada componente. Si solo quieres que deje de quejarse, esta declaración dice «existen, y no sé más»:"} texto={"// componentes.d.ts\ndeclare module '*.vue' {\n  import type { DefineComponent } from 'vue';\n  const componente: DefineComponent;\n  export default componente;\n}"} />
 
 ## Ahora lo entiendes
 

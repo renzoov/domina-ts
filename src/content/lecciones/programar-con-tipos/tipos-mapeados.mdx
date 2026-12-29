@@ -1,5 +1,5 @@
 ---
-minutos: 10
+minutos: 12
 cabecera: 'Tipos mapeados: un bucle de propiedades'
 pregunta: '`Partial` pone un `?` en todas las propiedades. ¿Cómo está hecho por dentro?'
 resumen: Qué es un tipo mapeado en TypeScript, cómo se lee y cómo crear los tuyos a partir de otro tipo o de una unión.
@@ -99,6 +99,17 @@ Se lee: «por cada clave `K` de `T`, una propiedad `K` de tipo `string`».
 | `in keyof T` | De dónde salen las claves |
 | `T[K]` | Lo que había en esa clave |
 
+### Vuelta a vuelta
+
+Con `interface Libro { titulo: string; paginas: number }`, esto es lo que hace `{ [K in keyof T]: T[K] | null }`:
+
+| Vuelta | `K` | `T[K]` | Propiedad que sale |
+|---|---|---|---|
+| 1 | `'titulo'` | `string` | `titulo: string \| null` |
+| 2 | `'paginas'` | `number` | `paginas: number \| null` |
+
+No hay más vueltas, y el tipo está hecho. Si te pierdes con uno ajeno, haz esta tabla en un papel con un objeto de dos propiedades. Funciona siempre.
+
 ### No tiene que ser `keyof`
 
 Después de `in` cabe cualquier unión de claves:
@@ -137,9 +148,11 @@ Añade `telefono: string` a `Formulario`. ¿Quién te lo pide y quién se entera
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2536]} codigo={`type Copia<T, Claves extends string> = {\n  [K in Claves]: T[K];\n};`}>
-  <p>«<code>K</code> no sirve para entrar en <code>T</code>». <code>Claves</code> puede ser cualquier texto. Pide que sean de <code>T</code>: <code>Claves extends keyof T</code>.</p>
-</Codigo>
+Se quieren copiar solo algunas propiedades de un tipo:
+
+<Codigo espera={[2536]} codigo={`type Copia<T, Claves extends string> = {\n  [K in Claves]: T[K];\n};`} />
+
+<PorQue mensaje={"El tipo `K` no se puede usar para entrar en `T`."} porque={"`Claves extends string` admite cualquier texto. Alguien podría escribir `Copia<Libro, 'camion'>`, y entonces `T['camion']` no existe.\n\nEl compilador revisa el tipo **ahora**, con lo que has prometido, y no espera a ver cómo lo usan. Con esa promesa no puede asegurar que `T[K]` sea algo."} arregla={"Promete que las claves son de `T`. Con ese cambio has escrito `Pick`:"} codigo={"type Copia<T, Claves extends keyof T> = {\n  [K in Claves]: T[K];\n};\n\ntype SoloTitulo = Copia<{ titulo: string; paginas: number }, 'titulo'>;"} />
 
 ## Ahora lo entiendes
 

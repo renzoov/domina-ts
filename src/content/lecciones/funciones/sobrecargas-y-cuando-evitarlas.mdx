@@ -1,5 +1,5 @@
 ---
-minutos: 10
+minutos: 11
 cabecera: 'Sobrecargas, y cuándo evitarlas'
 pregunta: 'Si entra un texto sale un texto, y si entra una lista sale una lista. ¿Cómo se cuenta eso?'
 resumen: Cómo declarar varias firmas para una función en TypeScript, cómo se elige una y qué usar en su lugar casi siempre.
@@ -155,9 +155,11 @@ Dos búsquedas con resultados muy distintos: aquí una sobrecarga se defiende. �
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2394]} codigo={`function pares(n: number): number[];\nfunction pares(texto: string): string[];\nfunction pares(n: number) {\n  return [n, n];\n}`}>
-  <p>«Esta firma no es compatible con el cuerpo». El cuerpo solo acepta números, y una firma promete textos. Tiene que servir para todas: <code>n: number | string</code>.</p>
-</Codigo>
+Se anuncian dos firmas, una con números y otra con textos:
+
+<Codigo espera={[2394]} codigo={`function pares(n: number): number[];\nfunction pares(texto: string): string[];\nfunction pares(n: number) {\n  return [n, n];\n}`} />
+
+<PorQue mensaje={"Esta firma no es compatible con la implementación."} porque={"Las firmas de arriba son el menú; el cuerpo es la cocina. El menú ofrece `pares('a')`, pero la cocina solo sabe trabajar con `n: number`. Si alguien pide lo del texto, le llegará a un código que no lo espera.\n\nEl error sale en la firma que nadie cumple, no en el cuerpo."} arregla={"El cuerpo tiene que aceptar todo lo que prometen las firmas:"} codigo={"function pares(n: number): number[];\nfunction pares(texto: string): string[];\nfunction pares(x: number | string) {\n  return [x, x];\n}\npares('a');"} />
 
 ## Ahora lo entiendes
 

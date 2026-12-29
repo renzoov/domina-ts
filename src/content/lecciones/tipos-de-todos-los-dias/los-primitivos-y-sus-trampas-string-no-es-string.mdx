@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Los primitivos y sus trampas'
 pregunta: '`string` y `String` se diferencian en una mayúscula. ¿Importa?'
 resumen: Los siete tipos primitivos de TypeScript, por qué String no es string y qué esconde number, con NaN incluido.
@@ -124,9 +124,11 @@ Mira el resultado: `typeof roto` dice «number», y su valor es `NaN`.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={`const unidades = 0;\nconst agotado: boolean = unidades;`}>
-  <p>Un <code>0</code> vale como falso en un <code>if</code>, pero no es un <code>boolean</code>. Escribe la pregunta: <code>unidades === 0</code>.</p>
-</Codigo>
+Quedan 0 unidades. Como `0` cuenta como falso, parece que podría servir de `boolean`:
+
+<Codigo espera={[2322]} codigo={`const unidades = 0;\nconst agotado: boolean = unidades;`} />
+
+<PorQue mensaje={"El tipo `number` no cabe en `boolean`."} porque={"En un `if`, JavaScript convierte lo que le des en verdadero o falso. `0` acaba siendo falso, pero **sigue siendo un número**. Un `boolean` solo puede ser `true` o `false`.\n\nAdemás, aquí el sentido está al revés. Con `unidades` a 0, `agotado` debería ser verdadero, y `0` cuenta como falso. El tipo te ha evitado un fallo de lógica."} arregla={"Escribe la pregunta que querías hacer. Una comparación siempre da un `boolean`:"} codigo={"const unidades = 0;\nconst agotado: boolean = unidades === 0;"} />
 
 ## Ahora lo entiendes
 

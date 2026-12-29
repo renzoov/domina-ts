@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Subir a `strict` sin frenar al equipo'
 pregunta: 'Enciendes `strict` y salen 1.400 errores. ¿Lo apagas?'
 resumen: Cómo encender strict por piezas o por carpetas, en qué orden, y cómo evitar que los errores vuelvan.
@@ -119,9 +119,11 @@ Un contador de pendientes por carpeta:
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2578]} codigo={`const nombre = 'Ana';\n\n// @ts-expect-error strict: pendiente\nconsole.log(nombre.toUpperCase());`}>
-  <p>Alguien ya lo arregló, y la marca sobra. Esta es la ventaja sobre <code>@ts-ignore</code>, que se habría quedado ahí para siempre.</p>
-</Codigo>
+Una de las marcas de la línea base, meses después:
+
+<Codigo espera={[2578]} codigo={`const nombre = 'Ana';\n\n// @ts-expect-error strict: pendiente\nconsole.log(nombre.toUpperCase());`} />
+
+<PorQue mensaje={"Este `@ts-expect-error` no se usa."} porque={"Cuando se puso la marca, `nombre` podía faltar y esta línea fallaba. Desde entonces alguien lo arregló, quizá sin saber que había una marca. Ahora el comentario calla un error que no existe.\n\nEl compilador te pide que lo quites, y así la lista de pendientes baja sola. Con `@ts-ignore` se habría quedado ahí para siempre, tapando el próximo fallo."} arregla={"Borra la marca. Un pendiente menos:"} codigo={"const nombre = 'Ana';\n\nconsole.log(nombre.toUpperCase());"} />
 
 ## Ahora lo entiendes
 

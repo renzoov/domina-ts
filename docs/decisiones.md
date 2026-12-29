@@ -30,7 +30,7 @@ Los bloques con (*) van siempre:
 3. **La idea** (*): la explicación a detalle, en párrafos cortos y con gráficos.
 4. **El código** (*): editor con errores subrayados, el tipo de cada variable y el resultado al ejecutar.
 5. **Predice:** ¿qué tipo queda aquí?, ¿lo acepta o da error?
-6. **¿Por qué no compila?** (*): un mensaje de error real, en palabras sencillas, y cómo se arregla.
+6. **¿Por qué no compila?** (*): un mensaje de error real, en palabras sencillas, y cómo se arregla. Lo explica `PorQue`: el mensaje en español, por qué pasa y el arreglo, que se comprueba con el compilador.
 7. **Ahora lo entiendes** (*): vuelve el código del principio, corregido y explicado.
 8. **En resumen** (*): de 3 a 5 ideas y un resumen dibujado.
 
@@ -136,6 +136,7 @@ TypeScript 7.1.2 (`typescript/wasm`) frente a 6.0.3, dentro de un Worker, en Chr
 
 - Entran en la publicación. Cuántos y cuáles los elige el usuario al terminar las rutas; la sugerencia es unos 9, tres por ruta.
 - Mesa de trabajo como en domina-css: pasos, editor y resultado. Los que no caben en el navegador van en `.zip`.
+- **Página de inicio:** `/proyectos` (2026-12-29), con la lista en `src/datos/proyectos.ts`. El usuario dio paso a los 9 el mismo día. Se sigue lo común a la familia: número, dibujo, temas, dónde se hace, estado y sección para prepararse. Las muestras de código pasan por el compilador. Va sin la barra de lecciones ni las rutas, como en las demás webs: cabecera con el logo y «Volver a las lecciones» (`proyectos` en `Base`).
 
 ## Diseño
 

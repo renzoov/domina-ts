@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 10
 cabecera: 'Tipos literales: `let` frente a `const`'
 pregunta: '¿Puede un tipo ser la palabra `''rojo''` y ninguna otra?'
 resumen: Qué es un tipo literal en TypeScript, por qué const y let dan tipos distintos y cómo limitar un texto a unas pocas opciones.
@@ -117,6 +117,17 @@ Nadie escribe `let color = 'rojo'` para que solo pueda ser rojo. TypeScript lo s
   { v: "'M'", dice: 'Uno.' },
 ]} valores={["'S'", "'M'", "'L'", "'s'", "'XL'", "''"]} />
 
+### ¿Y para qué me sirve?
+
+Compara estas dos funciones:
+
+```ts
+function alinear(donde: string) { /* … */ }
+function colocar(donde: 'izquierda' | 'centro' | 'derecha') { /* … */ }
+```
+
+La primera acepta `'hizquierda'`, `'left'` y `'patata'`. Tendrás que comprobarlo dentro, y quien la use tendrá que abrir el código para saber qué vale. La segunda lo dice en su tipo: el editor enseña las tres opciones y ninguna errata llega a ejecutarse.
+
 ### En los objetos, también se ensancha
 
 `const ajustes = { tema: 'oscuro' }` da `{ tema: string }`. El `const` protege la variable, no lo que lleva dentro: `ajustes.tema = 'otro'` está permitido. La lección que viene lo arregla.
@@ -135,9 +146,11 @@ Nadie escribe `let color = 'rojo'` para que solo pueda ser rojo. TypeScript lo s
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2820]} codigo={`type Talla = 'S' | 'M' | 'L';\nconst mia: Talla = 'm';`}>
-  <p>«<code>'m'</code> no cabe en <code>Talla</code>. ¿Querías decir <code>'M'</code>?». Los literales distinguen mayúsculas. Si el dato viene de fuera, pásalo antes por <code>toUpperCase()</code> y compruébalo.</p>
-</Codigo>
+Las tallas van en mayúscula y aquí se escribió en minúscula:
+
+<Codigo espera={[2820]} codigo={`type Talla = 'S' | 'M' | 'L';\nconst mia: Talla = 'm';`} />
+
+<PorQue mensaje={"`'m'` no cabe en `Talla`. ¿Querías decir `'M'`?"} porque={"`Talla` no es «cualquier texto de una letra». Es una lista cerrada con tres textos exactos, y `'m'` no es ninguno. Para un tipo literal, una mayúscula importa tanto como para `===`.\n\nEl compilador comparó lo que escribiste con las opciones, vio una muy parecida y te la propone."} arregla={"Aquí basta con la mayúscula. Si el texto llega de fuera, conviértelo y comprueba que es una de las opciones:"} codigo={"type Talla = 'S' | 'M' | 'L';\nconst mia: Talla = 'M';\n\nfunction lee(texto: string): Talla | undefined {\n  const t = texto.toUpperCase();\n  return t === 'S' || t === 'M' || t === 'L' ? t : undefined;\n}"} />
 
 ## Ahora lo entiendes
 

@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'El servidor del lenguaje'
 pregunta: 'VS Code, Neovim y Zed dan las mismas sugerencias de TypeScript, palabra por palabra. ¿Se han copiado?'
 resumen: Qué es el protocolo LSP, qué se dicen el editor y TypeScript mientras escribes y qué hacer cuando el editor y la terminal no se ponen de acuerdo.
@@ -144,9 +144,11 @@ El sobre en el que viaja cada mensaje. Como todo llega seguido, hay que decir cu
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2551]} codigo={`const precio = 8;\nconst total = precio.toFixd(2);`}>
-  <p>Es el error de la conversación del principio, con el mismo número y el mismo texto. No es que el editor «también compruebe»: enseña lo que le contesta el compilador.</p>
-</Codigo>
+El error de la conversación del principio, esta vez en la terminal:
+
+<Codigo espera={[2551]} codigo={`const precio = 8;\nconst total = precio.toFixd(2);`} />
+
+<PorQue mensaje={"La propiedad `toFixd` no existe en el tipo `8`. ¿Querías decir `toFixed`?"} porque={"Mismo número y mismo texto que en el editor. No es casualidad: el editor no comprueba nada por su cuenta. Pregunta al servidor, el servidor es el compilador, y enseña lo que le contesta.\n\nPor eso, si un día ves un error en un sitio y en el otro no, no busques quién se equivoca. Busca qué están mirando distinto: la versión, el `tsconfig` o un archivo sin guardar."} arregla={"Acepta la sugerencia. En el editor, con «Arreglo rápido»:"} codigo={"const precio = 8;\nconst total = precio.toFixed(2);"} />
 
 ## Ahora lo entiendes
 

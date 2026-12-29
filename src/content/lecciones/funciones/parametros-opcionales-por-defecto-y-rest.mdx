@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 11
 cabecera: 'Parámetros: opcionales, por defecto y rest'
 pregunta: '¿Cómo se dice «este dato es obligatorio, este puede faltar y de estos manda los que quieras»?'
 resumen: Los tres tipos de parámetros de una función en TypeScript, cuándo usar cada uno y en qué orden van.
@@ -103,6 +103,21 @@ Casi nadie escribe una nota al reservar. La función la exige:
 
 Si hay un valor razonable, ponlo: `personas = 2`. El tipo se deduce y dentro no hay `undefined` que comprobar. Deja `?` para cuando no haberlo significa algo.
 
+### Opcional y por defecto, comparados
+
+```ts
+function reservar(nombre: string, personas = 2, nota?: string) {
+  const mesa = personas > 4 ? 'grande' : 'normal';       // personas: number
+  const aviso = nota ? nota.trim() : 'Sin notas';         // nota: string | undefined
+  return `${nombre}, mesa ${mesa}. ${aviso}`;
+}
+reservar('Ana');
+```
+
+Los dos se pueden omitir. Con `personas` ya está decidido qué pasa: son dos. Con `nota`, no: cada vez que se use hay que contar con que no esté.
+
+Un `undefined` que entra en una función tiene que salir por algún lado. Cuanto antes lo cambies por un valor, menos `if` habrá después.
+
 ### El orden
 
 Primero los obligatorios, después los opcionales y, al final, el `...`. El compilador lo exige para los opcionales, porque los datos se reparten por posición.
@@ -123,9 +138,11 @@ Toca `personas` y `nota` y compara sus tipos.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2556]} codigo={`function punto(x: number, y: number) {\n  return x + y;\n}\n\nconst datos = [3, 4];\npunto(...datos);`}>
-  <p>«Lo que se reparte con <code>...</code> tiene que ser una tupla». De una lista no se sabe cuántos hay, y <code>punto</code> pide exactamente dos. Con <code>[3, 4] as const</code> ya se sabe.</p>
-</Codigo>
+`datos` tiene dos números y la función pide dos. Se reparten con `...`:
+
+<Codigo espera={[2556]} codigo={`function punto(x: number, y: number) {\n  return x + y;\n}\n\nconst datos = [3, 4];\npunto(...datos);`} />
+
+<PorQue mensaje={"Lo que se reparte con `...` tiene que ser una tupla, o ir a un parámetro `...`."} porque={"Tú ves dos números. El compilador apuntó `number[]`, una lista **de cualquier tamaño**, porque una lista puede crecer. Si tuviera uno, faltaría `y`; si tuviera cinco, sobrarían tres.\n\n`punto` necesita exactamente dos, y de una lista no se puede asegurar."} arregla={"Con `as const`, el compilador recuerda cuántos hay:"} codigo={"function punto(x: number, y: number) {\n  return x + y;\n}\n\nconst datos = [3, 4] as const;\npunto(...datos);"} />
 
 ## Ahora lo entiendes
 

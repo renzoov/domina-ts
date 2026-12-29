@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 10
 cabecera: 'Funciones de aserción: `asserts`'
 pregunta: 'Si no hay usuario, no tiene sentido seguir. ¿Se puede decir sin envolverlo todo en un `if`?'
 resumen: Qué son las funciones con asserts, en qué se diferencian de una guarda y por qué hay que declararlas con su tipo.
@@ -123,6 +123,14 @@ function exigirTexto(x: unknown): asserts x is string {
 - **`asserts condicion`**: lo que escribas entre los paréntesis es cierto a partir de ahí.
 - **`asserts x is T`**: `x` es de ese tipo a partir de ahí.
 
+### El portero y el recepcionista
+
+Una guarda es el recepcionista: le preguntas si alguien está en la lista, contesta sí o no, y tú decides qué hacer.
+
+Una aserción es el portero. No contesta: si no estás en la lista, no pasas. Por eso, de la puerta hacia dentro, nadie vuelve a preguntar. **Si estás dentro, es que podías entrar.**
+
+El compilador razona igual. Si la línea siguiente se ejecuta, la comprobación salió bien.
+
 ### ¿Guarda o aserción?
 
 | | Guarda, `x is T` | Aserción, `asserts x is T` |
@@ -147,9 +155,9 @@ Quita `: asserts condicion` y mira cuántos avisos aparecen debajo.
 
 Escrita como función flecha, falla de una manera curiosa:
 
-<Codigo espera={[2775, 18047]} codigo={`const exigir = (x: unknown): asserts x => {\n  if (!x) throw new Error('No');\n};\n\nfunction largo(texto: string | null) {\n  exigir(texto);\n  return texto.length;\n}`}>
-  <p>«Las aserciones necesitan que cada nombre tenga el tipo escrito». El compilador decide qué se estrecha antes de deducir tipos. Escríbela con <code>function</code>, y se acabó el problema.</p>
-</Codigo>
+<Codigo espera={[2775, 18047]} codigo={`const exigir = (x: unknown): asserts x => {\n  if (!x) throw new Error('No');\n};\n\nfunction largo(texto: string | null) {\n  exigir(texto);\n  return texto.length;\n}`} />
+
+<PorQue mensaje={"Son dos. «Para usar una aserción, cada nombre de la llamada tiene que llevar el tipo escrito». Y, como consecuencia, «`texto` puede ser `null`»."} porque={"Para saber qué puede ser `texto` en la última línea, el compilador sigue el camino del código. Ese camino lo dibuja **antes** de deducir tipos, y necesita saber ya si `exigir` corta el paso.\n\nEn una flecha guardada en una `const`, eso solo se sabría después de deducir el tipo de la constante. Llega tarde, y la aserción no cuenta. Por eso `texto` sigue pudiendo ser `null`: el segundo error viene del primero."} arregla={"Con `function`, la firma está a la vista desde el principio:"} codigo={"function exigir(x: unknown): asserts x {\n  if (!x) throw new Error('No');\n}\n\nfunction largo(texto: string | null) {\n  exigir(texto);\n  return texto.length;\n}"} />
 
 ## Ahora lo entiendes
 

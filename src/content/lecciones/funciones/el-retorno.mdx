@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 10
 cabecera: 'El retorno: inferirlo o escribirlo'
 pregunta: 'El compilador ya sabe lo que devuelve tu función. ¿Merece la pena escribirlo?'
 resumen: Cuándo dejar que se deduzca el tipo de retorno y cuándo escribirlo para que el error salga en su sitio.
@@ -108,6 +108,15 @@ El compilador mira todos los `return` y junta sus tipos. Rara vez se equivoca. E
 - Es corta y su resultado se ve: `(n: number) => n * 2`.
 - Va dentro de `map`, `filter` y parecidas.
 
+### Dónde sale el error
+
+Es la mayor diferencia. Imagina una función larga con un fallo en un `return`:
+
+- **Sin anotar**, el tipo deducido cambia y no pasa nada en la función. El error aparece lejos, en cada sitio que la usa.
+- **Anotada**, el error aparece en el `return` equivocado, una sola vez.
+
+La anotación pone un límite: los fallos de dentro se quedan dentro.
+
 ### Se escribe después del paréntesis
 
 ```ts
@@ -136,9 +145,11 @@ Un retorno escrito a mano puede decir **menos** de lo que se sabría. Si pones `
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[7023]} codigo={`function cuenta(n: number) {\n  return n === 0 ? 0 : cuenta(n - 1);\n}`}>
-  <p>Para saber qué devuelve <code>cuenta</code> hay que saber qué devuelve <code>cuenta</code>. Es un círculo. Con <code>: number</code> lo rompes tú.</p>
-</Codigo>
+La función se llama a sí misma hasta llegar a cero:
+
+<Codigo espera={[7023]} codigo={`function cuenta(n: number) {\n  return n === 0 ? 0 : cuenta(n - 1);\n}`} />
+
+<PorQue mensaje={"`cuenta` tiene implícitamente el tipo de retorno `any`, porque no está anotado y ella misma aparece en uno de sus `return`."} porque={"Para deducir lo que devuelve, el compilador mira el `return`. Ahí encuentra `0`, que es un número, y `cuenta(n - 1)`. ¿Qué devuelve `cuenta`? Justo lo que estaba intentando averiguar. Es un círculo.\n\nA ti te parece evidente que sale un número, porque sigues la ejecución hasta el final. El compilador no ejecuta: solo lee."} arregla={"Escribe tú el retorno. El círculo se corta, y además se comprueba que es verdad:"} codigo={"function cuenta(n: number): number {\n  return n === 0 ? 0 : cuenta(n - 1);\n}"} />
 
 ## Ahora lo entiendes
 

@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'El mundo de los tipos y el de los valores'
 pregunta: '`typeof` a veces da un texto y a veces un tipo. ¿Son la misma palabra?'
 resumen: Los dos espacios de TypeScript, tipos y valores, qué vive en cada uno, qué vive en los dos y cómo pasar de uno a otro.
@@ -127,9 +127,11 @@ Toca `Moneda` detrás de `:` y detrás de `new`. Cambia `class Moneda` por una `
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2749]} codigo={`const ajustes = { tema: 'claro' };\n\nfunction guardar(a: ajustes) {\n  return a.tema;\n}`}>
-  <p>«<code>ajustes</code> es un valor, y aquí se usa como un tipo. ¿Querías decir <code>typeof ajustes</code>?». Es el error contrario al del principio.</p>
-</Codigo>
+La función debe recibir algo con la forma de `ajustes`:
+
+<Codigo espera={[2749]} codigo={`const ajustes = { tema: 'claro' };\n\nfunction guardar(a: ajustes) {\n  return a.tema;\n}`} />
+
+<PorQue mensaje={"`ajustes` es un valor, pero aquí lo usas como un tipo. ¿Querías decir `typeof ajustes`?"} porque={"Después de los dos puntos estás en el mundo de los tipos, y ahí el compilador busca un **tipo** llamado `ajustes`. No lo hay. Encuentra una `const` con ese nombre, que vive en el otro mundo.\n\nEs el fallo contrario al del principio de la lección: allí se usaba un tipo como valor, y aquí un valor como tipo."} arregla={"Cruza el puente con `typeof`: «el tipo que tiene `ajustes`»:"} codigo={"const ajustes = { tema: 'claro' };\n\nfunction guardar(a: typeof ajustes) {\n  return a.tema;\n}"} />
 
 ## Ahora lo entiendes
 

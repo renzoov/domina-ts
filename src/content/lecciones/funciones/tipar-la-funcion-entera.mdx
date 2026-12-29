@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: 'Tipar la función entera'
 pregunta: 'Cinco funciones con los mismos parámetros y el mismo resultado. ¿Lo escribes cinco veces?'
 resumen: Cómo escribir el tipo de una función completa, darle nombre y reutilizarlo, también en objetos y funciones con propiedades.
@@ -132,9 +132,11 @@ El tipo está escrito una vez. Cambia el `string` de `Formato` por `number` y mi
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[1385]} codigo={`type Opcional = null | (n: number) => string;`}>
-  <p>«Dentro de una unión, el tipo de una función va entre paréntesis». Sin ellos no se sabe dónde acaba. Escribe <code>null | ((n: number) =&gt; string)</code>.</p>
-</Codigo>
+Una función que puede no estar, escrita como unión:
+
+<Codigo espera={[1385]} codigo={`type Opcional = null | (n: number) => string;`} />
+
+<PorQue mensaje={"Dentro de una unión, el tipo de una función va entre paréntesis."} porque={"Sin paréntesis hay dos lecturas posibles. ¿Es «`null`, o una función que da un texto»? ¿O `null | (n: number)` es lo que entra? La flecha se queda con todo lo que tiene a su derecha, y una unión detrás se mezclaría con el retorno.\n\nEl compilador no elige por ti. Pide que lo dejes claro."} arregla={"Rodea la función entera, desde los parámetros hasta el retorno:"} codigo={"type Opcional = null | ((n: number) => string);\n\nconst vacia: Opcional = null;\nconst llena: Opcional = (n) => String(n);"} />
 
 ## Ahora lo entiendes
 

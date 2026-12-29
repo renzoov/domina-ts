@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: 'Probar tus tipos'
 pregunta: 'Escribiste un tipo de diez líneas. ¿Cómo sabes que mañana seguirá funcionando?'
 resumen: Cómo escribir pruebas para tipos de TypeScript, comparar dos tipos con exactitud y comprobar que algo no compila.
@@ -130,9 +130,11 @@ Cambia `NonNullable<T[K]>` por `T[K]`. Fallan una prueba **y** el `@ts-expect-er
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2344]} codigo={IGUAL + "\ntype Quita<T, U> = T extends U ? never : T;\n\ntype Prueba = Comprueba<Igual<Quita<'a' | 'b', 'a'>, 'a'>>;"}>
-  <p>Aquí el tipo está bien y la prueba está mal: al quitar <code>'a'</code> queda <code>'b'</code>. Las pruebas también se equivocan. Lee siempre las dos partes.</p>
-</Codigo>
+Un tipo que quita opciones, y la prueba que lo vigila:
+
+<Codigo espera={[2344]} codigo={IGUAL + "\ntype Quita<T, U> = T extends U ? never : T;\n\ntype Prueba = Comprueba<Igual<Quita<'a' | 'b', 'a'>, 'a'>>;"} />
+
+<PorQue mensaje={"El tipo `false` no cumple la condición `true`."} porque={"`Comprueba` solo admite `true`. `Igual` ha respondido `false`: lo que sale no es lo que decías que saldría.\n\nEl mensaje no cuenta **qué** ha salido, así que hay que mirarlo. Pasa el ratón por `Quita<'a' | 'b', 'a'>` y verás `'b'`. El tipo hace bien su trabajo. Quien se equivocó fue la prueba, que esperaba `'a'`."} arregla={"Corrige lo que esperas. Antes de tocar el tipo, comprueba siempre las dos partes:"} codigo={"type Igual<A, B> =\n  (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;\ntype Comprueba<T extends true> = T;\n\ntype Quita<T, U> = T extends U ? never : T;\n\ntype Prueba = Comprueba<Igual<Quita<'a' | 'b', 'a'>, 'b'>>;"} />
 
 ## Ahora lo entiendes
 

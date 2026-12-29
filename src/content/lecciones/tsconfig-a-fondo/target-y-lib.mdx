@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 pregunta: 'Compila sin errores y en el navegador sale «toSorted is not a function». ¿Quién mintió?'
 resumen: Qué cambia target, qué cambia lib, por qué TypeScript no añade funciones que faltan y qué valores elegir.
 ejercicios:
@@ -99,7 +99,11 @@ Toca `porAprobado`. Todas estas funciones vienen de `lib`.
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Un tsconfig de hace años" archivos={{ 'tsconfig.json': T('es5'), 'app.ts': 'export const x = 1;' }} espera={[5108]} dice="La 7 ya no traduce a `es5`. Si de verdad lo necesitas, otra herramienta tiene que hacer ese último paso." />
+Un proyecto que se sigue traduciendo a JavaScript de 2009:
+
+<Proyecto titulo="Un tsconfig de hace años" archivos={{ 'tsconfig.json': T('es5'), 'app.ts': 'export const x = 1;' }} espera={[5108]} />
+
+<PorQue mensaje={"La opción `target=ES5` se ha eliminado. Quítala de la configuración."} porque={"Traducir a `es5` obligaba a reescribir clases, `async`, bucles y casi todo lo demás. Hacía el resultado más grande y más lento, y complicaba el compilador para todos.\n\nSe hacía por Internet Explorer 11, que se retiró en 2022. TypeScript 7 pone el mínimo en `es2015`, que entiende cualquier navegador en uso."} arregla={"Pon el año que de verdad necesites. Si alguien te exige `es5`, otra herramienta, como Babel, tiene que dar ese último paso:"} texto={"{\n  \"compilerOptions\": {\n    \"target\": \"es2022\"\n  }\n}"} />
 
 ## Ahora lo entiendes
 

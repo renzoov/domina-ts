@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: 'Un tipo es un conjunto de valores'
 pregunta: '¿Y si `string` no fuera una etiqueta, sino una bolsa con todos los textos dentro?'
 resumen: Los tipos de TypeScript vistos como conjuntos. Unión, intersección, never y unknown con una sola idea.
@@ -110,9 +110,11 @@ Toca `hoy` y `cualquiera`. `FinAbierto` cabe en `Dia` porque su único valor tam
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={`declare const talla: 'S' | 'M' | 'L';\nconst pequenia: 'S' | 'M' = talla;`}>
-  <p>La primera bolsa no cabe en la segunda: sobra <code>'L'</code>. Al revés sí compilaría.</p>
-</Codigo>
+Una talla cualquiera, en una variable que solo admite las pequeñas:
+
+<Codigo espera={[2322]} codigo={`declare const talla: 'S' | 'M' | 'L';\nconst pequenia: 'S' | 'M' = talla;`} />
+
+<PorQue mensaje={"`'S' | 'M' | 'L'` no cabe en `'S' | 'M'`. `'L'` no cabe en `'S' | 'M'`."} porque={"Dibuja las dos bolsas. En la de `talla` hay tres valores, y en la de `pequenia`, dos. Para que una quepa en la otra, **todos** sus valores tienen que estar en ella. `'L'` se queda fuera.\n\nLa segunda línea del mensaje dice justo eso: qué valor sobra."} arregla={"Saca `'L'` de la bolsa. Un `if` es la forma de hacerlo:"} codigo={"declare const talla: 'S' | 'M' | 'L';\n\nif (talla !== 'L') {\n  const pequenia: 'S' | 'M' = talla;\n}"} />
 
 ## Ahora lo entiendes
 

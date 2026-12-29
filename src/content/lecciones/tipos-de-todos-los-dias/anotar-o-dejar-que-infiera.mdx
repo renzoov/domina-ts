@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 11
 cabecera: 'Anotar o dejar que infiera'
 pregunta: 'Si el compilador ya sabe que `5` es un número, ¿para qué escribirlo?'
 resumen: Cuándo escribir tipos y cuándo dejar que TypeScript los deduzca. La regla de los parámetros, los resultados y las variables vacías.
@@ -114,6 +114,12 @@ Cuando das un valor, el compilador mira cuál es y le pone el tipo. A eso se le 
 
 Con `let ciudad = 'Lima'`, `ciudad` es `string` para siempre. No cambia si más tarde le das otra cosa: da error.
 
+### ¿Por qué los parámetros sí?
+
+Una variable tiene su valor al lado, y el compilador lo lee. Un parámetro no: su valor llegará cuando alguien llame a la función, quizá desde otro archivo. En `function doble(n)` no hay nada que diga qué es `n`.
+
+El compilador podría buscar todas las llamadas y sacar conclusiones, pero entonces un error en una llamada cambiaría el tipo de la función. Prefiere que lo digas tú. Tu anotación es la regla, y las llamadas se comprueban contra ella.
+
 ### Las funciones que pasas a otras
 
 En `compras.map((compra) => …)` no anotaste `compra`, y no hay error. El compilador sabe que `compras` es una lista de números, así que `map` te pasará números. El contexto lo explica.
@@ -136,10 +142,11 @@ Toca `compra`, `totales` y `mayor`. Solo hay dos tipos escritos en todo el archi
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={`let total;\ntotal = 'nada';\nconst suma: number = total;`}>
-  <p><code>total</code> nació sin valor y sin tipo. El compilador sigue lo que le vas dando: aquí es <code>string</code>, y no cabe en <code>number</code>.</p>
-  <p>Con <code>let total: number</code>, el aviso habría salido una línea antes, donde está el fallo de verdad.</p>
-</Codigo>
+`total` debía ser un número, pero alguien le guardó un texto:
+
+<Codigo espera={[2322]} codigo={`let total;\ntotal = 'nada';\nconst suma: number = total;`} />
+
+<PorQue mensaje={"El tipo `string` no cabe en `number`."} porque={"`let total;` no dice nada: ni valor ni tipo. El compilador apunta entonces lo último que guardaste. Tras la segunda línea, `total` es un `string`, y no protesta, porque nadie le dijo que debía ser otra cosa.\n\nEl error salta en la tercera línea, al querer usarlo como número. El fallo de verdad estaba en la segunda."} arregla={"Anota la variable si nace sin valor. Así, guardar `'nada'` daría el error en su propia línea:"} codigo={"let total: number;\ntotal = 0;\nconst suma: number = total;"} />
 
 ## Ahora lo entiendes
 

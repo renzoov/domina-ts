@@ -1,5 +1,5 @@
 ---
-minutos: 10
+minutos: 12
 cabecera: 'Tipos recursivos y sus límites'
 pregunta: 'Un comentario tiene respuestas, que tienen respuestas, que tienen respuestas. ¿Cuántos niveles escribes?'
 resumen: Tipos que se usan a sí mismos en TypeScript, árboles, JSON y transformaciones en profundidad, y qué hacer cuando el compilador dice basta.
@@ -104,6 +104,20 @@ Aquí no se calcula nada. No tiene límite de profundidad.
 
 Un condicional o un mapeado también puede llamarse a sí mismo, como una función recursiva. Y necesita lo mismo que ella: **un caso en el que pare**.
 
+### Un ejemplo, paso a paso
+
+```ts
+type Fondo<T> = T extends (infer E)[] ? Fondo<E> : T;
+```
+
+«Si es una lista, mira dentro. Si no, ya has llegado». Con `Fondo<number[][]>`:
+
+1. `number[][]` es una lista de `number[]`. Toca mirar `Fondo<number[]>`.
+2. `number[]` es una lista de `number`. Toca mirar `Fondo<number>`.
+3. `number` no es una lista. **Para**, y sale `number`.
+
+El freno es la rama del no. En cada vuelta queda una lista menos, y por eso siempre se llega.
+
 ### Hasta dónde llega
 
 El compilador no puede calcular para siempre. Si se pasa, se planta:
@@ -132,9 +146,11 @@ Prueba a añadir `c.respuestas.push(…)` dentro de `contar`: está protegido ha
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2456]} codigo={`type Texto = Texto | string;`}>
-  <p>«Se refiere a sí mismo en círculo». Para saber qué es <code>Texto</code> hay que saber qué es <code>Texto</code>. Dentro de una propiedad o de una lista sí se puede: ahí hay algo en medio.</p>
-</Codigo>
+Un tipo que se nombra a sí mismo, sin nada en medio:
+
+<Codigo espera={[2456]} codigo={`type Texto = Texto | string;`} />
+
+<PorQue mensaje={"El alias `Texto` se refiere a sí mismo en círculo."} porque={"Para saber qué es `Texto`, el compilador mira a la derecha y encuentra `Texto`. Vuelve a mirar, y otra vez lo mismo. Es un diccionario que define «rápido» como «que es rápido».\n\n`Json` también se nombra a sí mismo y sí compila. Allí la repetición está **dentro de una lista o de una propiedad**, y el compilador puede dejar esa parte para cuando alguien entre en ella."} arregla={"Pon algo en medio: una lista, o una propiedad:"} codigo={"type Texto = string | Texto[];\n\nconst suelto: Texto = 'hola';\nconst dentro: Texto = ['a', ['b', 'c']];"} />
 
 ## Ahora lo entiendes
 

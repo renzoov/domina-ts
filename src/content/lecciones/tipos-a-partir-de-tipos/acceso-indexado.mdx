@@ -1,5 +1,5 @@
 ---
-minutos: 7
+minutos: 9
 cabecera: 'Acceso indexado: entrar en un tipo'
 pregunta: 'El tipo de una línea de pedido está dentro de `Pedido`, sin nombre. ¿Cómo lo sacas?'
 resumen: Cómo leer el tipo de una propiedad o de los elementos de una lista con corchetes, y por qué evita repetir tipos.
@@ -120,6 +120,12 @@ type Talla = (typeof tallas)[number]; // 'S' | 'M' | 'L'
 
 «El tipo de la lista, en cualquiera de sus posiciones». Los paréntesis hacen falta para que `typeof` vaya primero.
 
+### ¿Por qué no copiarlo?
+
+Podrías escribir `type Linea = { producto: string }` a mano. Funciona hasta que alguien añade `cantidad` a las líneas del pedido. Tu copia no se entera, y la función que la usa trabaja con una idea vieja de lo que es una línea.
+
+`Pedido['lineas'][number]` no es una copia: es una **dirección**. «Ve a `Pedido`, entra en `lineas` y mira qué hay en cada posición». Si lo que hay allí cambia, la dirección sigue llevando al sitio bueno.
+
 ### Todos los valores de un objeto
 
 Si entras con **todas** las claves, sale la unión de lo que hay: `T[keyof T]`. Es la segunda línea de los objetos que sustituyen a un `enum`.
@@ -136,9 +142,11 @@ Añade `precio: number` a las líneas. `Linea` ya lo sabe.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2713]} codigo={`interface Pedido { cliente: { nombre: string } }\n\ntype Cliente = Pedido.cliente;`}>
-  <p>«No se puede entrar así, porque <code>Pedido</code> es un tipo. ¿Querías decir <code>Pedido["cliente"]</code>?». El punto se reserva para los <code>namespace</code>.</p>
-</Codigo>
+Se quiere el tipo del cliente, y se entra con un punto, como en un objeto:
+
+<Codigo espera={[2713]} codigo={`interface Pedido { cliente: { nombre: string } }\n\ntype Cliente = Pedido.cliente;`} />
+
+<PorQue mensaje={"No se puede usar `Pedido.cliente` porque `Pedido` es un tipo, no un `namespace`. ¿Querías el tipo de la propiedad `cliente`, con `Pedido[\"cliente\"]`?"} porque={"El punto, en el mundo de los tipos, ya tiene otro uso: `React.ReactNode` es «el tipo `ReactNode` que está dentro del espacio `React`». Al ver `Pedido.cliente`, el compilador busca un espacio llamado `Pedido`.\n\nPara entrar en una propiedad se usan los corchetes, siempre."} arregla={"Con corchetes y la clave entre comillas:"} codigo={"interface Pedido { cliente: { nombre: string } }\n\ntype Cliente = Pedido['cliente'];"} />
 
 ## Ahora lo entiendes
 

@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 11
 cabecera: 'Tuplas: listas con sitio fijo'
 pregunta: 'Una coordenada son dos números, siempre dos. ¿Cómo se dice «exactamente dos»?'
 resumen: Qué es una tupla en TypeScript, cómo se nombran sus posiciones y cómo se escriben elementos opcionales y rest.
@@ -94,6 +94,12 @@ const edad = usuario[1];   // number
 
 En JavaScript no existen: al ejecutar es una lista como otra cualquiera. La diferencia solo está en el tipo.
 
+### ¿Qué gano frente a una lista?
+
+Con `(string | number)[]`, al leer `usuario[0]` obtienes `string | number`, y tienes que preguntar cuál es. Con la tupla, el compilador sabe que en la posición 0 hay un texto y en la 1 un número.
+
+También sabe cuándo te sales. `usuario[2]` es un error, porque no hay tercera posición. En una lista normal no diría nada.
+
 ### Ponles nombre
 
 `[number, number]` no dice cuál es cuál. Las posiciones pueden llevar nombre, y el editor lo enseña:
@@ -127,9 +133,11 @@ Toca `latitud` y `altura`: cada posición trae su tipo. Prueba a mandar solo un 
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={`const par = ['Ana', 30];\nconst usuario: [string, number] = par;`}>
-  <p>«Puede que <code>par</code> tenga menos elementos». Al escribir <code>['Ana', 30]</code> sin decir nada, TypeScript entiende una <strong>lista</strong>. Si quieres una tupla, dilo al crearla.</p>
-</Codigo>
+`par` tiene un nombre y una edad, justo lo que pide la tupla. Y aun así:
+
+<Codigo espera={[2322]} codigo={`const par = ['Ana', 30];\nconst usuario: [string, number] = par;`} />
+
+<PorQue mensaje={"`(string | number)[]` no cabe en `[string, number]`. Puede que la lista tenga menos elementos."} porque={"Al escribir `['Ana', 30]` sin más, TypeScript supone una **lista**: mañana podrías añadirle algo. Su tipo es `(string | number)[]`, «textos y números, en cualquier orden y los que sean».\n\nUna tupla promete más: exactamente dos, primero el texto y después el número. De una lista cualquiera no se puede asegurar eso, aunque tú veas que ahora se cumple."} arregla={"Dile que es una tupla **al crearla**, antes de que olvide las posiciones:"} codigo={"const par: [string, number] = ['Ana', 30];\nconst usuario: [string, number] = par;"} />
 
 ## Ahora lo entiendes
 

@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Cómo se comparan dos tipos'
 pregunta: 'Un árbol que se contiene a sí mismo no tiene fondo. ¿Cómo comprueba TypeScript que dos encajan sin quedarse dando vueltas?'
 resumen: El recorrido que hace el checker para decidir si un tipo cabe en otro, los atajos que usa y cómo resuelve los tipos que se contienen a sí mismos.
@@ -162,9 +162,11 @@ Si quitas el `if (enCurso.has…)`, no terminará nunca.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2367]} codigo={`function abre(estado: 'libre' | 'ocupado') {\n  return estado === 'cerrado';\n}`}>
-  <p>«Esta comparación parece no ser intencionada, porque los tipos no coinciden en nada». Es la relación <strong>comparable</strong>: ni siquiera ella encuentra un valor en común.</p>
-</Codigo>
+Se compara el estado con un texto que no está en la lista:
+
+<Codigo espera={[2367]} codigo={`function abre(estado: 'libre' | 'ocupado') {\n  return estado === 'cerrado';\n}`} />
+
+<PorQue mensaje={"Esta comparación parece no ser intencionada, porque los tipos `'libre' | 'ocupado'` y `'cerrado'` no tienen nada en común."} porque={"Para `===` se usa la relación más tolerante, la **comparable**. No pide que uno quepa en el otro: le basta con que haya algún valor que pudiera ser los dos.\n\nAquí no hay ninguno. `estado` nunca valdrá `'cerrado'`, así que la función devolvería `false` siempre. O sobra la comparación, o le falta una opción al tipo."} arregla={"Si `'cerrado'` es un estado de verdad, añádelo:"} codigo={"function abre(estado: 'libre' | 'ocupado' | 'cerrado') {\n  return estado === 'cerrado';\n}"} />
 
 ## Ahora lo entiendes
 

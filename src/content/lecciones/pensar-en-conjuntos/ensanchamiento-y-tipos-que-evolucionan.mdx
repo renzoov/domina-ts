@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 10
 cabecera: 'Ensanchamiento y tipos que evolucionan'
 pregunta: 'Escribes `''sol''` y el tipo dice `string`. ¿Quién decidió hacerlo más grande?'
 resumen: Cuándo TypeScript ensancha un tipo literal, cómo evitarlo y por qué algunas variables cambian de tipo línea a línea.
@@ -97,6 +97,14 @@ Nada ha cambiado de valor. Y no compila:
 | `const o = { x: 'sol' }` | `{ x: string }` |
 | `const l = ['sol']` | `string[]` |
 
+### ¿Por qué no se queda siempre con lo exacto?
+
+Imagina que no ensanchara. `let intentos = 0` tendría el tipo `0`, y la línea siguiente, `intentos = 1`, sería un error. Tendrías que anotar cada variable que cambia.
+
+El compilador apuesta. Con `const`, nada va a cambiar, y guarda el valor exacto. Con `let`, lo normal es que cambie por otro **de la misma clase**, y guarda la clase.
+
+Con los objetos apuesta igual, y ahí es donde sorprende: `const` protege la variable, pero las propiedades se pueden cambiar. Para él, cada propiedad es un `let`.
+
 ### Tres formas de evitarlo
 
 1. **`as const`**: si no va a cambiar.
@@ -130,9 +138,11 @@ Toca `fijo`, `movil`, `objeto` y `exacto`. Y luego `final`: ha ido creciendo.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[7034, 7005]} codigo={`function juntar() {\n  const lista = [];\n  const leer = () => lista;\n  lista.push('a');\n  return leer();\n}`}>
-  <p>La lista estaba creciendo, y otra función la lee por su cuenta. Ya no se sabe en qué momento, así que el compilador se rinde y pide el tipo: <code>const lista: string[] = []</code>.</p>
-</Codigo>
+Una lista vacía, y una función que la lee:
+
+<Codigo espera={[7034, 7005]} codigo={`function juntar() {\n  const lista = [];\n  const leer = () => lista;\n  lista.push('a');\n  return leer();\n}`} />
+
+<PorQue mensaje={"`lista` tiene implícitamente el tipo `any[]` en algunos sitios donde no se puede saber cuál es."} porque={"Una lista vacía sin tipo va creciendo: su tipo depende de **en qué línea** estés. Leyendo de arriba abajo, el compilador puede llevar la cuenta.\n\n`leer` rompe esa lectura. Es otra función, y no se sabe si alguien la llamará antes o después del `push`. Sin un momento claro, no hay un tipo claro.\n\nSalen dos avisos por la misma causa: uno donde nace la lista y otro donde se lee."} arregla={"Di desde el principio qué va a llevar, y ya no hay cuenta que llevar:"} codigo={"function juntar() {\n  const lista: string[] = [];\n  const leer = () => lista;\n  lista.push('a');\n  return leer();\n}"} />
 
 ## Ahora lo entiendes
 

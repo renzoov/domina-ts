@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: '`readonly` y sus límites'
 pregunta: 'Marcas una propiedad como de solo lectura y aun así cambia. ¿Cómo?'
 resumen: Qué protege readonly en un objeto, por qué solo llega al primer nivel y qué no hace al ejecutar.
@@ -143,9 +143,11 @@ Si quieres todas las propiedades de solo lectura, no las marques una a una: `Rea
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2540]} codigo={`const config: Readonly<{ url: string }> = { url: '/api' };\nconfig.url = '/otra';`}>
-  <p>«No se puede asignar a <code>url</code> porque es de solo lectura». Si tiene que cambiar, no debería ser <code>readonly</code>; si no, haz una copia.</p>
-</Codigo>
+La configuración es de solo lectura, y más adelante alguien cambia la dirección:
+
+<Codigo espera={[2540]} codigo={`const config: Readonly<{ url: string }> = { url: '/api' };\nconfig.url = '/otra';`} />
+
+<PorQue mensaje={"No se puede asignar a `url` porque es una propiedad de solo lectura."} porque={"`const` impide que `config` apunte a otro objeto, pero no protege lo de dentro. De eso se encarga `Readonly<…>`, que pone `readonly` en cada propiedad.\n\nEl mensaje no dice que el valor `'/otra'` esté mal. Dice que ahí **no se escribe**, sea cual sea el valor."} arregla={"Deja el original como está y crea otro con el cambio:"} codigo={"const config: Readonly<{ url: string }> = { url: '/api' };\nconst deprueba = { ...config, url: '/otra' };"} />
 
 ## Ahora lo entiendes
 

@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Tipos con marca (*branded*)'
 pregunta: 'El id de un usuario y el de un pedido son números. ¿Quién evita que los cruces?'
 resumen: Cómo distinguir dos tipos que por dentro son iguales, con una marca que no existe al ejecutar, y dónde crearla.
@@ -145,9 +145,11 @@ Prueba `sumar(sueldo, extra)`: euros con dólares.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={MARCA + "\ntype IdUsuario = Marca<number, 'usuario'>;\n\nconst ana: IdUsuario = 7;"}>
-  <p>Un <code>7</code> escrito a mano no lleva marca. Es justo lo que se busca: obliga a pasar por la función que los crea.</p>
-</Codigo>
+Un id de usuario, escrito directamente como un número:
+
+<Codigo espera={[2322]} codigo={MARCA + "\ntype IdUsuario = Marca<number, 'usuario'>;\n\nconst ana: IdUsuario = 7;"} />
+
+<PorQue mensaje={"El tipo `number` no cabe en `IdUsuario`."} porque={"`IdUsuario` es «un número **y además** la marca». El `7` cumple la primera parte y no la segunda. Es un billete sin sello: el papel está bien, pero nadie lo ha validado.\n\nAquí el error es el objetivo. Si el `7` entrara solo, también entraría el id de un pedido, que es justo lo que querías evitar."} arregla={"Pasa por la función que pone el sello. Es el único sitio donde hay un `as`:"} codigo={"declare const marca: unique symbol;\ntype Marca<T, Nombre extends string> = T & { readonly [marca]: Nombre };\ntype IdUsuario = Marca<number, 'usuario'>;\n\nfunction idUsuario(n: number): IdUsuario {\n  if (!Number.isInteger(n) || n < 1) throw new Error('Id no válido');\n  return n as IdUsuario;\n}\n\nconst ana: IdUsuario = idUsuario(7);"} />
 
 ## Ahora lo entiendes
 

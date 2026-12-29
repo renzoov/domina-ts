@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'La nueva API'
 pregunta: 'Quieres que tu programa le pregunte a TypeScript qué tipo tiene algo. ¿Por dónde se entra?'
 resumen: Cómo usar TypeScript 7.1 desde tu propio código, qué son las fotos y los programas y qué ha cambiado respecto a la API de siempre.
@@ -174,7 +174,11 @@ La idea de las fotos: tres árboles hechos para dos fotos de dos archivos.
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Puede no estar" oculta={['package.json', 'tsconfig.json', 'tienda.ts']} archivos={{ 'package.json': PKG, 'tsconfig.json': TC, 'tienda.ts': TIENDA, 'lineas.ts': "import { API } from 'typescript/sync';\n\nconst api = new API();\nconst programa = api.createProgram(['tienda.ts'], { strict: true });\nconst archivo = programa.getSourceFile('tienda.ts');\n\nconsole.log(archivo.text.length);\napi.close();" }} enlaza={['typescript=ts7', '@types/node']} espera={[18048]} dice="El archivo podría no existir, y la API lo dice con su tipo. Compruébalo antes: `if (!archivo) throw …`." />
+Se pide un archivo al programa y se mira cuánto ocupa:
+
+<Proyecto titulo="Puede no estar" oculta={['package.json', 'tsconfig.json', 'tienda.ts']} archivos={{ 'package.json': PKG, 'tsconfig.json': TC, 'tienda.ts': TIENDA, 'lineas.ts': "import { API } from 'typescript/sync';\n\nconst api = new API();\nconst programa = api.createProgram(['tienda.ts'], { strict: true });\nconst archivo = programa.getSourceFile('tienda.ts');\n\nconsole.log(archivo.text.length);\napi.close();" }} enlaza={['typescript=ts7', '@types/node']} espera={[18048]} />
+
+<PorQue mensaje={"`archivo` puede ser `undefined`."} porque={"`getSourceFile` busca por el nombre, como `find` en una lista. Si escribes mal la ruta, o ese archivo no entra en el programa, no hay nada que dar.\n\nLa API está escrita en TypeScript y dice la verdad en sus tipos. Lo que has aprendido para tu código vale también para hablar con el compilador."} arregla={"Comprueba, y que el fallo diga qué falta:"} texto={"const archivo = programa.getSourceFile('tienda.ts');\nif (!archivo) throw new Error('No está tienda.ts en el programa');\n\nconsole.log(archivo.text.length);"} />
 
 ## Ahora lo entiendes
 

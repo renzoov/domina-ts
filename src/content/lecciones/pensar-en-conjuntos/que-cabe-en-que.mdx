@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 11
 cabecera: 'Qué cabe en qué: la asignabilidad'
 pregunta: 'Casi todos los errores dicen «is not assignable to». ¿Cuál es la regla que hay detrás?'
 resumen: Las reglas de asignabilidad de TypeScript para primitivos, objetos, listas, uniones y funciones.
@@ -87,6 +87,12 @@ Elige un tipo y mira qué deja entrar.
 
 «`A` es asignable a `B`» quiere decir que **cualquier valor de `A` sirve donde se pide un `B`**. Es la pregunta que hace el compilador en cada `=`, en cada argumento y en cada `return`.
 
+### Los recipientes de la cocina
+
+Piensa en recipientes. Una taza de agua cabe en una jarra; una jarra no cabe en una taza. Da igual que hoy la jarra esté casi vacía: lo que importa es lo que **podría** llevar.
+
+El compilador hace lo mismo. No mira el valor que tienes ahora, sino todos los que ese tipo permite. Si uno solo no cabe, no cabe.
+
 ### Pieza a pieza
 
 | Para que quepa… | Tiene que… |
@@ -128,9 +134,11 @@ Cinco maneras de guardar un perro donde se pide un animal. Prueba al revés: `co
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={`interface Animal { nombre: string }\ninterface Perro extends Animal { raza: string }\n\nconst pasear: (a: Animal) => string = (p: Perro) => p.raza;`}>
-  <p>Quien llame a <code>pasear</code> puede mandar cualquier animal, y tu función exige un perro. En los parámetros, la dirección se invierte. La lección 6 lo explica.</p>
-</Codigo>
+`pasear` promete aceptar cualquier animal, y se le da una función que solo sabe de perros:
+
+<Codigo espera={[2322]} codigo={`interface Animal { nombre: string }\ninterface Perro extends Animal { raza: string }\n\nconst pasear: (a: Animal) => string = (p: Perro) => p.raza;`} />
+
+<PorQue mensaje={"`(p: Perro) => string` no cabe en `(a: Animal) => string`. Los parámetros `p` y `a` no son compatibles: a `Animal` le falta `raza`."} porque={"Ponte en el lugar de quien llama. Lee `(a: Animal) => string` y manda un gato, con todo el derecho. Tu función intentaría leer su `raza`, que no existe.\n\nEn lo que una función **devuelve**, vale dar algo más preciso. En lo que **pide**, es al revés: solo puede pedir lo mismo o menos. La varianza, la sexta lección de esta sección, lo cuenta despacio."} arregla={"Que el tipo diga lo que la función necesita de verdad:"} codigo={"interface Animal { nombre: string }\ninterface Perro extends Animal { raza: string }\n\nconst pasear: (p: Perro) => string = (p) => p.raza;"} />
 
 ## Ahora lo entiendes
 

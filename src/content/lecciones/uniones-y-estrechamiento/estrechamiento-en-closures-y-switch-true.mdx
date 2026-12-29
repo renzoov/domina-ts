@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 11
 cabecera: 'Estrechar en closures y con `switch (true)`'
 pregunta: 'Compruebas una variable, y dentro de un callback vuelve la duda. ¿Se le ha olvidado?'
 resumen: Por qué el estrechamiento se pierde dentro de una función, qué mejoró TypeScript 5.4 y cómo funciona switch (true).
@@ -128,6 +128,12 @@ Por eso lo que comprobaste fuera no siempre vale dentro.
 
 La última sorprende. `u` puede ser `const`, pero cualquiera puede cambiar `u.nombre`.
 
+### Ahora y después
+
+Miras la nevera y hay leche. Le dices a alguien: «cuando vuelvas esta noche, usa la leche». ¿Habrá leche esta noche? Depende de quién pase antes por la cocina.
+
+El `if` es mirar ahora. El callback es esta noche. Si nadie más puede tocar la leche, porque es una `const`, tu comprobación sigue valiendo. Si puede tocarla cualquiera, hay que volver a mirar.
+
 ### El arreglo de siempre
 
 Guárdalo en una `const` después de comprobarlo. Esa ya no se mueve:
@@ -153,9 +159,11 @@ En `avisar`, añade `texto = null;` antes del `return`… y después, debajo del
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[18047]} codigo={`const usuario: { nombre: string | null } = JSON.parse('{"nombre":"Ana"}');\n\nif (usuario.nombre !== null) {\n  setTimeout(() => console.log(usuario.nombre.length));\n}`}>
-  <p><code>usuario</code> es <code>const</code>, pero su <code>nombre</code> puede cambiar antes de que pase el tiempo. Sácalo a una <code>const</code>.</p>
-</Codigo>
+Compruebas que hay nombre y lo usas un momento después, dentro de un `setTimeout`:
+
+<Codigo espera={[18047]} codigo={`const usuario: { nombre: string | null } = JSON.parse('{"nombre":"Ana"}');\n\nif (usuario.nombre !== null) {\n  setTimeout(() => console.log(usuario.nombre.length));\n}`} />
+
+<PorQue mensaje={"`usuario.nombre` puede ser `null`."} porque={"La comprobación se hace **ahora**. La flecha se ejecuta **después**. Entre medias, cualquier otra línea podría hacer `usuario.nombre = null`, y tu comprobación ya no valdría.\n\nQue `usuario` sea `const` no ayuda: `const` protege la variable, no lo que hay dentro del objeto."} arregla={"Guarda el valor ya comprobado en una `const`. Ese no lo puede cambiar nadie:"} codigo={"const usuario: { nombre: string | null } = JSON.parse('{\"nombre\":\"Ana\"}');\nconst { nombre } = usuario;\n\nif (nombre !== null) {\n  setTimeout(() => console.log(nombre.length));\n}"} />
 
 ## Ahora lo entiendes
 

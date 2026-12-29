@@ -1,5 +1,5 @@
 ---
-minutos: 10
+minutos: 11
 cabecera: 'Recorre un árbol: tu primer analizador'
 pregunta: 'Quieres encontrar todos los `any` del proyecto. Buscas la palabra y sale hasta en los comentarios. ¿Cómo se busca de verdad?'
 resumen: Cómo recorrer el árbol de sintaxis con la API de TypeScript 7.1 para encontrar patrones, y cuándo hace falta preguntar además por los tipos.
@@ -168,7 +168,11 @@ Así funciona un linter por dentro: muchas reglas y **un** solo recorrido.
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Un nodo cualquiera" oculta={['package.json', 'tsconfig.json']} archivos={{ 'package.json': PKG, 'tsconfig.json': TC, 'buscador.ts': "import type { Node } from 'typescript/ast';\n\nexport function nombre(nodo: Node) {\n  return nodo.expression;\n}" }} enlaza={['typescript=ts7', '@types/node']} espera={[2339]} dice="No todos los nodos tienen `expression`. Pregunta antes qué es, con `isCallExpression(nodo)`, y dentro del `if` ya estará." />
+Se recibe un nodo cualquiera y se lee su `expression`:
+
+<Proyecto titulo="Un nodo cualquiera" oculta={['package.json', 'tsconfig.json']} archivos={{ 'package.json': PKG, 'tsconfig.json': TC, 'buscador.ts': "import type { Node } from 'typescript/ast';\n\nexport function nombre(nodo: Node) {\n  return nodo.expression;\n}" }} enlaza={['typescript=ts7', '@types/node']} espera={[2339]} />
+
+<PorQue mensaje={"La propiedad `expression` no existe en el tipo `Node`."} porque={"`Node` es lo que tienen en común **todos** los nodos: su clase, su posición y poco más. Una llamada tiene `expression`; un `if`, también, y significa otra cosa; un número no tiene ninguna.\n\nEs una unión enorme vista desde fuera. Primero hay que saber cuál te ha tocado."} arregla={"Pregunta con una de las guardas. Dentro del `if`, el nodo ya tiene sus propiedades:"} texto={"import type { Node } from 'typescript/ast';\nimport { isCallExpression } from 'typescript/ast/is';\n\nexport function nombre(nodo: Node) {\n  if (isCallExpression(nodo)) return nodo.expression;\n  return undefined;\n}"} />
 
 ## Ahora lo entiendes
 

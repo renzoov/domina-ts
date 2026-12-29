@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: '`Record`, `Exclude`, `Extract` y `NonNullable`'
 pregunta: 'Tienes una unión con seis estados y necesitas cuatro. ¿La escribes otra vez?'
 resumen: Cómo crear objetos con Record y filtrar uniones con Exclude, Extract y NonNullable.
@@ -133,9 +133,11 @@ Añade `'devuelto'` a `Estado`. ¿Dónde aparece, y quién te pide algo?
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={`interface Perfil { foto?: string | null }\n\ntype Foto = NonNullable<Perfil['foto']>;\nconst mia: Foto = null;`}>
-  <p><code>NonNullable</code> quitó las dos ausencias, y queda <code>string</code>. Va muy bien para nombrar «el dato, cuando lo hay».</p>
-</Codigo>
+De un perfil con foto opcional se saca el tipo de la foto, y luego se guarda `null`:
+
+<Codigo espera={[2322]} codigo={`interface Perfil { foto?: string | null }\n\ntype Foto = NonNullable<Perfil['foto']>;\nconst mia: Foto = null;`} />
+
+<PorQue mensaje={"El tipo `null` no cabe en `string`."} porque={"Sigue los dos pasos. `Perfil['foto']` es `string | null | undefined`: el `?` añade el `undefined`. `NonNullable` quita las dos ausencias y deja `string`.\n\nEl tipo `Foto` responde a «¿cómo es una foto **cuando la hay**?». Guardar ahí un `null` es decir que no la hay."} arregla={"Usa `Foto` donde la foto existe seguro, y añade la ausencia donde pueda faltar:"} codigo={"interface Perfil { foto?: string | null }\n\ntype Foto = NonNullable<Perfil['foto']>;\nconst mia: Foto = 'ana.png';\nconst quizas: Foto | null = null;"} />
 
 ## Ahora lo entiendes
 

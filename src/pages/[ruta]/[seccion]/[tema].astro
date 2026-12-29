@@ -14,6 +14,7 @@ import Frontera from '../../../components/grafico/Frontera.astro';
 import Migra from '../../../components/grafico/Migra.astro';
 import Plano from '../../../components/grafico/Plano.astro';
 import Resuelve from '../../../components/grafico/Resuelve.astro';
+import PorQue from '../../../components/leccion/PorQue.astro';
 import Predice from '../../../components/leccion/Predice.astro';
 import Prueba from '../../../components/leccion/Prueba.astro';
 import Resumen from '../../../components/leccion/Resumen.astro';
@@ -55,7 +56,7 @@ const { Content } = await render(entrada);
         <h1 set:html={enLinea(d.cabecera ?? leccion.titulo)} />
         <p class="pre" set:html={enLinea(d.pregunta)} />
       </header>
-      <article class="prosa"><Content components={{ pre: Bloque, Arbol, Archivos, Cabe, Carrera, Charla, Codigo, Condicional, Conjuntos, Dibujo, Editor, Encaja, Esquema, Estados, Etapas, Flujo, Frontera, Interruptores, Lado, Linea, Mapa, Medidor, Migra, Plano, Predice, Proyecto, Prueba, Puestos, Recorre, Resuelve, Resumen, Tubo, Viaje }} /></article>
+      <article class="prosa"><Content components={{ pre: Bloque, Arbol, Archivos, Cabe, Carrera, Charla, Codigo, Condicional, Conjuntos, Dibujo, Editor, Encaja, Esquema, Estados, Etapas, Flujo, Frontera, Interruptores, Lado, Linea, Mapa, Medidor, Migra, Plano, PorQue, Predice, Proyecto, Prueba, Puestos, Recorre, Resuelve, Resumen, Tubo, Viaje }} /></article>
       <Cierre {i} />
     </div>
     <Practica leccion={entrada.id} ejercicios={d.ejercicios} />

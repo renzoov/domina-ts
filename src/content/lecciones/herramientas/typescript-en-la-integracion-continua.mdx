@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: 'TypeScript en la integración continua'
 pregunta: 'En tu equipo compila, en el de tu compañera no. ¿Quién decide?'
 resumen: Cómo comprobar los tipos en cada cambio con GitHub Actions, en qué orden y cómo hacerlo rápido.
@@ -97,9 +97,11 @@ La idea: el número solo puede bajar.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={`const precio = (base: number) => ({ base, total: base * 1.21 });\n\nconst suma: number = precio(10);`}>
-  <p>El cambio del principio, en pequeño. Quien tocó <code>precio</code> tenía que mirar también a quién la usa. O dejar que la máquina lo hiciera.</p>
-</Codigo>
+Alguien cambió `precio` para que devolviera más datos:
+
+<Codigo espera={[2322]} codigo={`const precio = (base: number) => ({ base, total: base * 1.21 });\n\nconst suma: number = precio(10);`} />
+
+<PorQue mensaje={"`{ base: number; total: number }` no cabe en `number`."} porque={"Antes, `precio` devolvía un número. Ahora devuelve un objeto, y su archivo está perfecto. El error aparece en otro, que nadie ha tocado.\n\nEn el editor de quien hizo el cambio, ese otro archivo estaba cerrado. Y el editor revisa, sobre todo, lo que tienes abierto. Solo lo encuentra quien lo mira **todo**, y para eso está la integración continua."} arregla={"Actualiza a quien la usa:"} codigo={"const precio = (base: number) => ({ base, total: base * 1.21 });\n\nconst suma: number = precio(10).total;"} />
 
 ## Ahora lo entiendes
 

@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 11
 cabecera: '`override`, accesores y `static`'
 pregunta: 'Cambias el nombre de un método del padre. ¿Quién avisa a los hijos?'
 resumen: Para qué sirve override y su opción, cómo se tipan get y set y qué pertenece a la clase con static.
@@ -130,6 +130,14 @@ Dice: «este método sustituye a uno del padre». Si el padre no lo tiene, error
 
 Con la opción `noImplicitOverride`, además, es **obligatorio** escribirlo cuando sustituyes algo. Así tampoco sustituyes sin querer. No viene con `strict`: vale la pena si usas herencia.
 
+### El fallo que evita
+
+El padre tiene `cerrar()`, y la hija lo sustituye por el suyo. Meses después, alguien cambia el nombre en el padre: ahora se llama `terminar()`.
+
+Sin `override`, nadie se entera. La hija tiene un método `cerrar` que **ya no sustituye a nada**, y nadie lo llama. El programa usa el del padre y se comporta mal en silencio.
+
+Con `override`, el compilador va a la hija y pregunta: «dices que sustituyes a `cerrar`, ¿a cuál?». Es una palabra que no cambia nada al ejecutar. Solo deja escrita tu intención, para que se pueda comprobar.
+
 ### Accesores: `get` y `set`
 
 Son métodos que se usan como si fueran propiedades. Sirven para calcular al leer o comprobar al escribir.
@@ -152,9 +160,11 @@ Prueba a escribir `calle.creados`. El mensaje te lleva al sitio correcto.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2540]} codigo={`class Pedido {\n  #lineas = [10, 5];\n  get total() { return this.#lineas.reduce((a, b) => a + b, 0); }\n}\n\nconst pedido = new Pedido();\npedido.total = 0;`}>
-  <p><code>total</code> tiene <code>get</code> y no <code>set</code>. Y está bien así: el total se calcula, no se inventa.</p>
-</Codigo>
+El total se calcula sumando, y alguien intenta ponerlo a cero:
+
+<Codigo espera={[2540]} codigo={`class Pedido {\n  #lineas = [10, 5];\n  get total() { return this.#lineas.reduce((a, b) => a + b, 0); }\n}\n\nconst pedido = new Pedido();\npedido.total = 0;`} />
+
+<PorQue mensaje={"No se puede asignar a `total` porque es una propiedad de solo lectura."} porque={"`total` parece una propiedad, pero no guarda nada. Es un método que suma cada vez que lo lees. Sin un `set`, no hay código que diga qué hacer al escribir en ella.\n\nY tiene sentido que no lo haya. ¿Qué debería pasar con los importes, `10` y `5`, si el total fuera 0? El aviso protege una regla: el total siempre es la suma."} arregla={"Cambia lo que sí se guarda. El total saldrá solo:"} codigo={"class Pedido {\n  #lineas = [10, 5];\n  get total() { return this.#lineas.reduce((a, b) => a + b, 0); }\n  vaciar() { this.#lineas = []; }\n}\n\nconst pedido = new Pedido();\npedido.vaciar();"} />
 
 ## Ahora lo entiendes
 

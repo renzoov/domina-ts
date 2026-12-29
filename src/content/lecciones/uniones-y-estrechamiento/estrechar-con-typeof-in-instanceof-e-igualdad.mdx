@@ -1,5 +1,5 @@
 ---
-minutos: 12
+minutos: 13
 cabecera: 'Estrechar: de muchos tipos a uno'
 pregunta: 'Una variable puede ser cuatro cosas distintas. Con cada pregunta que le haces, TypeScript descarta las que ya no pueden ser.'
 resumen: Cómo TypeScript descarta tipos con typeof, in, instanceof e igualdad, paso a paso y con un editor para probarlo.
@@ -211,10 +211,9 @@ Toca `animal` en cada línea: su tipo cambia según dónde estés. Después edí
 
 Quieres saber si `quien` es un `Usuario`, y parece lógico preguntarlo así:
 
-<Codigo espera={[2693]} codigo={SALUDAR}>
-  <p>«<code>Usuario</code> es solo un tipo, pero aquí lo usas como un valor». Una <code>interface</code> se borra al compilar: al ejecutar no queda ningún <code>Usuario</code> con quien comparar.</p>
-  <p>Pregunta por lo que sí existe: <code>typeof quien === 'string'</code>.</p>
-</Codigo>
+<Codigo espera={[2693]} codigo={SALUDAR} />
+
+<PorQue mensaje={"`Usuario` es solo un tipo, pero aquí lo usas como un valor."} porque={"`instanceof` pregunta al ejecutar: «¿este objeto lo creó esta clase?». `Usuario` es una `interface`, y las interfaces se borran al compilar. Cuando el programa llegue a esa línea, no quedará ningún `Usuario` con el que comparar.\n\n`dato instanceof Date` sí funciona, porque `Date` es una clase de JavaScript y existe al ejecutar."} arregla={"Pregunta por lo que sí se ve al ejecutar. Aquí basta con descartar el texto, y lo que queda es un `Usuario`:"} codigo={"interface Usuario { nombre: string }\n\nfunction saludar(quien: Usuario | string) {\n  if (typeof quien === 'string') return 'Hola, ' + quien;\n  return 'Hola, ' + quien.nombre;\n}"} />
 
 ## Ahora lo entiendes
 

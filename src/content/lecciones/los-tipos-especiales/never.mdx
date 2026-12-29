@@ -1,5 +1,5 @@
 ---
-minutos: 7
+minutos: 8
 cabecera: '`never`: lo imposible'
 pregunta: 'Un tipo del que no existe ningún valor. ¿Para qué sirve algo que no puede existir?'
 resumen: Qué es never, por qué cabe en todas partes, dónde aparece sin que lo llames y para qué se usa.
@@ -135,9 +135,11 @@ Toca `valor`: es `string`, sin rastro del fallo. Y mira `Textos`: solo han queda
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2339]} codigo={`function ver(x: string | number) {\n  if (typeof x === 'string') return x;\n  if (typeof x === 'number') return x;\n  return x.toString();\n}`}>
-  <p>«<code>toString</code> no existe en <code>never</code>». A la última línea no llega nadie: ya devolviste los dos casos. Sobra.</p>
-</Codigo>
+Dos preguntas, y una última línea «por si acaso»:
+
+<Codigo espera={[2339]} codigo={`function ver(x: string | number) {\n  if (typeof x === 'string') return x;\n  if (typeof x === 'number') return x;\n  return x.toString();\n}`} />
+
+<PorQue mensaje={"La propiedad `toString` no existe en el tipo `never`."} porque={"Sigue lo que puede ser `x` línea a línea. Al entrar, texto o número. Después del primer `if`, solo número, porque los textos ya se fueron. Después del segundo, no queda nada: eso es `never`.\n\nEl mensaje parece hablar de `toString`, pero lo que cuenta es la última palabra. Cuando leas `never` en un error, traduce: «aquí no llega nadie»."} arregla={"Sobra la segunda pregunta. Si no era un texto, ya sabes que es un número:"} codigo={"function ver(x: string | number) {\n  if (typeof x === 'string') return x;\n  return x.toString();\n}"} />
 
 ## Ahora lo entiendes
 

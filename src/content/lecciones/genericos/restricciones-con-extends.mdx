@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Restricciones con `extends`'
 pregunta: '`T` puede ser cualquier cosa. Entonces, ¿por qué no te deja leer `x.length`?'
 resumen: Cómo pedirle algo a un parámetro de tipo con extends, y por qué no puedes devolver un objeto cualquiera como T.
@@ -115,6 +115,14 @@ La función solo sabe de fechas. `ultima` sabe también de lugares.
 <Predice pregunta="¿Compila?" espera={[2741]} opciones={['Sí', 'No: a la segunda le falta `lugar`']} correcta={1} codigo={`function juntar<T extends { fecha: string }>(a: T, b: T): T[] {\n  return [a, b];\n}\n\nconst foto = { fecha: '2026-01-01', lugar: 'Quito' };\njuntar(foto, { fecha: '2026-02-01' });`}>
   <p>Con <code>foto</code>, <code>T</code> quedó fijado: fecha <strong>y</strong> lugar. El segundo cumple la condición, pero no es del mismo <code>T</code>.</p>
 </Predice>
+
+## ¿Por qué no compila?
+
+Se quiere saber cuál de los dos números es mayor:
+
+<Codigo espera={[2345]} codigo={`function mayor<T extends { length: number }>(a: T, b: T): T {\n  return a.length >= b.length ? a : b;\n}\n\nmayor(10, 25);`} />
+
+<PorQue mensaje={"Un argumento de tipo `number` no cabe en un parámetro de tipo `{ length: number }`."} porque={"La condición del hueco se comprueba **en cada llamada**. Primero el compilador deduce que `T` sería `number`, y luego pregunta si `number` cumple lo que pide `extends`. Un número no tiene `length`.\n\nEl nombre de la función engaña. Ella compara **largos**, no valores. La condición lo dice claramente, y por eso conviene leerla antes que el nombre."} arregla={"Mándale cosas con largo. Para comparar números ya existe `Math.max`:"} codigo={"function mayor<T extends { length: number }>(a: T, b: T): T {\n  return a.length >= b.length ? a : b;\n}\n\nmayor([1, 2], [3]);\nMath.max(10, 25);"} />
 
 ## Ahora lo entiendes
 

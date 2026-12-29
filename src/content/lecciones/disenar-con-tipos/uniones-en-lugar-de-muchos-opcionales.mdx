@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: 'Uniones en lugar de muchos opcionales'
 pregunta: 'Doce propiedades, nueve con `?`. ¿Cuáles van juntas?'
 resumen: Cómo detectar un objeto con demasiadas propiedades opcionales y partirlo en variantes claras.
@@ -128,9 +128,11 @@ Añade `'taquilla'` como tercera variante. ¿Dónde aparece el error?
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={`interface ACasa { tipo: 'casa'; calle: string }\ninterface ATienda { tipo: 'tienda'; tienda: string }\ntype Envio = ACasa | ATienda;\n\nconst e: Envio = { tipo: 'casa' };`}>
-  <p>«Falta <code>calle</code>». Es el segundo caso de la prueba de arriba, y ahora sí lo encuentra.</p>
-</Codigo>
+Un envío a casa, sin la calle:
+
+<Codigo espera={[2322]} codigo={`interface ACasa { tipo: 'casa'; calle: string }\ninterface ATienda { tipo: 'tienda'; tienda: string }\ntype Envio = ACasa | ATienda;\n\nconst e: Envio = { tipo: 'casa' };`} />
+
+<PorQue mensaje={"`{ tipo: 'casa' }` no cabe en `Envio`. Falta la propiedad `calle`, que es obligatoria en `ACasa`."} porque={"La etiqueta dice que va a una casa, y a una casa no se llega sin calle. El compilador lo sabe porque `calle` ya no lleva `?`: dentro de su variante, es obligatoria.\n\nCon la versión de los opcionales, este objeto era válido. El fallo lo habría descubierto el repartidor."} arregla={"Rellena lo que pide esa variante:"} codigo={"interface ACasa { tipo: 'casa'; calle: string }\ninterface ATienda { tipo: 'tienda'; tienda: string }\ntype Envio = ACasa | ATienda;\n\nconst e: Envio = { tipo: 'casa', calle: 'Sol, 4' };"} />
 
 ## Ahora lo entiendes
 

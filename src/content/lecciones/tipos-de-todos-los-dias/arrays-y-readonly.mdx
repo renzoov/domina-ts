@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Arrays y `readonly`'
 pregunta: 'Le pasas una lista a una función y vuelve ordenada de otra forma. ¿Cómo se prohíbe?'
 resumen: Cómo se escribe el tipo de una lista, qué pasa con las listas mezcladas y cómo protegerlas con readonly.
@@ -140,9 +140,11 @@ De ahí sale un buen hábito: si tu función **solo lee** la lista, pide `readon
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[4104]} codigo={PASA}>
-  <p>«<code>fija</code> es de solo lectura y no se puede asignar a <code>string[]</code>». Si se permitiera, podrías cambiarla a través de <code>otra</code>. Cópiala: <code>[...fija]</code>.</p>
-</Codigo>
+Tienes una lista protegida y la guardas en una variable normal:
+
+<Codigo espera={[4104]} codigo={PASA} />
+
+<PorQue mensaje={"`readonly string[]` es de solo lectura y no cabe en `string[]`, que se puede cambiar."} porque={"`otra` y `fija` serían **la misma lista** con dos nombres: asignar no copia. Si el compilador lo permitiera, bastaría escribir `otra.push('c')` para cambiar la lista que habías protegido.\n\nAl revés no hay problema. Una lista normal cabe donde se pide `readonly`, porque quien la recibe solo promete mirar."} arregla={"Si necesitas cambiarla, haz una copia. La original queda como estaba:"} codigo={"const fija: readonly string[] = ['a', 'b'];\nconst otra: string[] = [...fija];\notra.push('c');"} />
 
 ## Ahora lo entiendes
 

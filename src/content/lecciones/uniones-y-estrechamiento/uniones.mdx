@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 10
 cabecera: 'Uniones: una cosa o la otra'
 pregunta: 'Un identificador puede ser `7` o `''A7''`. ¿Qué puedes hacer con él sin saber cuál te tocó?'
 resumen: Qué es una unión en TypeScript, qué se puede hacer con ella sin comprobar y en qué se diferencian (A | B)[] y A[] | B[].
@@ -86,6 +86,21 @@ Parece al revés de lo que uno espera. Cuantas más opciones añades, **menos** 
 
 Al revés: cualquiera de los dos. A una función que pide `number | string` le puedes dar un número, un texto o una variable que sea de cualquiera de ellos.
 
+### Un paquete en la puerta
+
+Te llega un paquete en el que pone «libro o taza». ¿Qué puedes hacer sin abrirlo? Pesarlo, moverlo, guardarlo: lo que vale para los dos. Leerlo, no, porque podría ser la taza.
+
+Para leerlo tienes que **abrirlo y mirar**. En código, mirar es un `if`, y a eso se le llama estrechar:
+
+```ts
+function ver(id: number | string) {
+  if (typeof id === 'string') return id.toUpperCase(); // aquí es un texto
+  return id.toFixed(0);                                // aquí, un número
+}
+```
+
+La unión no te molesta por gusto. Te recuerda que hay dos casos, y que alguien tiene que pensar en el segundo.
+
 ### Dos uniones que parecen la misma
 
 <Cabe titulo="Los paréntesis importan" tipos={[
@@ -112,9 +127,11 @@ Con una pregunta, `typeof`, el compilador ya sabe cuál es. La lección 3 trata 
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2345]} codigo={`function doble(n: number) { return n * 2; }\n\ndeclare const dato: number | string;\ndoble(dato);`}>
-  <p>Podría ser un número. También podría ser un texto. Para entrar donde se pide <code>number</code>, tiene que serlo <strong>siempre</strong>.</p>
-</Codigo>
+`dato` puede ser un número o un texto, y se pasa a una función que solo quiere números:
+
+<Codigo espera={[2345]} codigo={`function doble(n: number) { return n * 2; }\n\ndeclare const dato: number | string;\ndoble(dato);`} />
+
+<PorQue mensaje={"`string | number` no cabe en `number`. `string` no cabe en `number`."} porque={"Una unión cabe en un sitio solo si caben **todas** sus opciones. El número cabe. El texto no, y podría ser lo que llegue.\n\nPiensa en un paquete en el que pone «vidrio o papel». No puedes echarlo al contenedor del papel hasta que lo abras y mires."} arregla={"Ábrelo y mira. Después de preguntar, cada rama sabe lo que tiene:"} codigo={"function doble(n: number) { return n * 2; }\n\ndeclare const dato: number | string;\ndoble(typeof dato === 'number' ? dato : Number(dato));"} />
 
 ## Ahora lo entiendes
 

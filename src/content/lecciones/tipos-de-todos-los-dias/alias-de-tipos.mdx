@@ -1,5 +1,5 @@
 ---
-minutos: 7
+minutos: 8
 cabecera: 'Alias de tipos'
 pregunta: 'Escribes el mismo tipo largo en seis funciones. ¿Qué pasa el día que cambia?'
 resumen: Cómo dar nombre a un tipo con type, qué se puede nombrar y por qué dos alias iguales son el mismo tipo.
@@ -134,9 +134,11 @@ Cuatro alias que se apoyan unos en otros. Añade `'devuelto'` a `Estado`: todo l
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2300, 2300]} codigo={`type Id = number;\ntype Id = string;`}>
-  <p>«Identificador repetido». Un alias se define una vez. Si vale cualquiera de los dos, escribe <code>type Id = number | string</code>.</p>
-</Codigo>
+Un identificador puede ser un número o un texto, y se intenta decir en dos líneas:
+
+<Codigo espera={[2300, 2300]} codigo={`type Id = number;\ntype Id = string;`} />
+
+<PorQue mensaje={"Identificador repetido: `Id`."} porque={"Un alias es un nombre para **un** tipo. Con dos definiciones, al leer `Id` en otra parte no habría forma de saber cuál de las dos vale. No se suman ni gana la última: es un error, y lo marca en las dos líneas.\n\nEs lo mismo que declarar dos veces la misma `const`."} arregla={"Si vale cualquiera de los dos, dilo en una sola definición, con una unión:"} codigo={"type Id = number | string;\n\nconst uno: Id = 7;\nconst otro: Id = 'A7';"} />
 
 ## Ahora lo entiendes
 

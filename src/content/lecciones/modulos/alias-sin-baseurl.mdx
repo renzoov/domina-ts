@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Alias sin `baseUrl`'
 pregunta: '`''../../../util/fechas''`. Mueves el archivo y se rompen doce imports. ¿No hay un atajo?'
 resumen: Cómo acortar rutas con paths o con los imports que empiezan por almohadilla, y por qué los segundos funcionan también al ejecutar.
@@ -94,7 +94,11 @@ El viaje de los dos atajos:
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="baseUrl, en la 7" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "noEmit": true,\n    "baseUrl": "./src",\n    "paths": {\n      "@/*": ["*"]\n    }\n  }\n}', 'src/app.ts': 'export {};' }} espera={[5102, 5090]} dice="`baseUrl` se retiró porque también servía de carpeta donde buscar, y daba por buenos imports que luego fallaban. Bórralo y escribe `./src/*`." />
+Un atajo escrito como se hacía antes:
+
+<Proyecto titulo="baseUrl, en la 7" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "noEmit": true,\n    "baseUrl": "./src",\n    "paths": {\n      "@/*": ["*"]\n    }\n  }\n}', 'src/app.ts': 'export {};' }} espera={[5102, 5090]} />
+
+<PorQue mensaje={"Dos avisos. La opción `baseUrl` se ha eliminado. Y las rutas de `paths` tienen que empezar por `./`."} porque={"`baseUrl` decía desde qué carpeta contar, y `paths` se apoyaba en ella. Pero hacía algo más: cualquier `import 'util/fechas'` se buscaba también ahí. TypeScript lo encontraba, y al ejecutar, Node y el navegador no.\n\nEl segundo aviso es consecuencia del primero. Sin `baseUrl`, `\"*\"` ya no se sabe desde dónde cuenta."} arregla={"Quita `baseUrl` y escribe la carpeta en la propia ruta:"} texto={"{\n  \"compilerOptions\": {\n    \"module\": \"esnext\",\n    \"noEmit\": true,\n    \"paths\": {\n      \"@/*\": [\"./src/*\"]\n    }\n  }\n}"} />
 
 ## Ahora lo entiendes
 

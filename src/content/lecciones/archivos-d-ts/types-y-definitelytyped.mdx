@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: '`@types` y DefinitelyTyped'
 pregunta: 'Instalas una librería y TypeScript dice que no encuentra su declaración. ¿Está rota?'
 resumen: De dónde salen los tipos de una librería, cuándo instalar @types y cómo emparejar las versiones.
@@ -86,7 +86,11 @@ En una aplicación, sí: `-D`. En una **librería**, si tus propios `.d.ts` menc
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Un nombre inventado" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "types": ["mates"],\n    "noEmit": true\n  }\n}', 'app.ts': 'export {};' }} espera={[2688]} dice="`types` exige que el paquete esté instalado. Si lo quitaste, quítalo también de aquí." />
+Se piden los tipos de un paquete que no está instalado:
+
+<Proyecto titulo="Un nombre inventado" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "types": ["mates"],\n    "noEmit": true\n  }\n}', 'app.ts': 'export {};' }} espera={[2688]} />
+
+<PorQue mensaje={"No se encuentra el archivo de definición de tipos de `mates`. Está en el programa porque lo pide `types` en `compilerOptions`."} porque={"`types` no instala nada. Dice «carga estos tipos **siempre**, aunque nadie los importe», y para cargarlos tienen que estar en `node_modules/@types`.\n\nSuele aparecer en dos momentos: al clonar un proyecto sin hacer `npm install`, o al quitar un paquete y olvidar esta línea."} arregla={"Si lo necesitas, instálalo. Si no, quítalo de la lista:"} texto={"npm install -D @types/mates"} />
 
 ## Ahora lo entiendes
 

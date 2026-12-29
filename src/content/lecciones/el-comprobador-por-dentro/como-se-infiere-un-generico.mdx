@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Cómo se infiere un genérico'
 pregunta: 'Cambias de sitio dos propiedades de un objeto y deja de compilar. ¿Desde cuándo importa el orden?'
 resumen: Cómo reúne TypeScript los candidatos para T, cómo elige entre ellos y por qué las funciones flecha se dejan para el final.
@@ -142,9 +142,11 @@ Reunir votos y quedarse con el primero:
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2345]} codigo={`declare function guarda<T>(lista: T[], valor: T): void;\ndeclare const precios: number[];\n\nguarda(precios, '8');`}>
-  <p>El primer candidato es <code>number</code>, de la lista. El texto no encaja con lo ya elegido. El mensaje culpa al segundo argumento, aunque quizá el equivocado sea el primero.</p>
-</Codigo>
+Una lista de números, y se quiere guardar un texto:
+
+<Codigo espera={[2345]} codigo={`declare function guarda<T>(lista: T[], valor: T): void;\ndeclare const precios: number[];\n\nguarda(precios, '8');`} />
+
+<PorQue mensaje={"Un argumento de tipo `string` no cabe en un parámetro de tipo `number`."} porque={"Hay dos candidatos para `T`: `number`, que sale de la lista, y `string`, que sale del valor. No se parecen, así que gana el primero. Después se comprueba la llamada con `T` ya decidido, y el texto no encaja.\n\nEl mensaje culpa al segundo argumento porque el primero ya había elegido. Si el equivocado fuera la lista, diría lo mismo."} arregla={"Mira los dos argumentos y corrige el que esté mal. Aquí, el texto:"} codigo={"declare function guarda<T>(lista: T[], valor: T): void;\ndeclare const precios: number[];\n\nguarda(precios, 8);"} />
 
 ## Ahora lo entiendes
 

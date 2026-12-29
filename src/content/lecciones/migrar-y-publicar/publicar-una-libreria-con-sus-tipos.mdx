@@ -1,5 +1,5 @@
 ---
-minutos: 11
+minutos: 12
 cabecera: 'Publicar una librería con sus tipos'
 pregunta: 'La publicas, la instalan y les sale «no encuentra la declaración». Contigo funcionaba. ¿Qué faltó?'
 resumen: Qué va en el package.json de una librería, cómo crear el JavaScript y los .d.ts, y cómo comprobar el paquete antes de publicarlo.
@@ -113,7 +113,11 @@ Cada `export` es una promesa. Lo que no hace falta fuera, no lo exportes. Lo que
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Lo que exiges de más" oculta={['package.json']} archivos={{ 'package.json': '{ "type": "module" }', 'src/index.ts': "export function ordenar(notas: number[]): number[] {\n  return notas.toSorted((a, b) => a - b);\n}", 'tsconfig.json': TC }} espera={[2550, 7006, 7006]} dice="Prometiste funcionar con `es2022`, y `toSorted` es de 2023. Un `lib` ajustado te avisa a ti, antes que a tus usuarios. Los otros dos avisos vienen del primero: si la función no existe, no se sabe qué son `a` y `b`." />
+Una librería que promete funcionar con JavaScript de 2022:
+
+<Proyecto titulo="Lo que exiges de más" oculta={['package.json']} archivos={{ 'package.json': '{ "type": "module" }', 'src/index.ts': "export function ordenar(notas: number[]): number[] {\n  return notas.toSorted((a, b) => a - b);\n}", 'tsconfig.json': TC }} espera={[2550, 7006, 7006]} />
+
+<PorQue mensaje={"La propiedad `toSorted` no existe en `number[]`. ¿Hay que cambiar la biblioteca de destino? Prueba con `es2023` o posterior. Y, como consecuencia, `a` y `b` tienen implícitamente el tipo `any`."} porque={"`toSorted` llegó en 2023. En tu ordenador funciona, porque tu Node es reciente. A quien use tu librería en un entorno de 2022 le saldrá «toSorted is not a function».\n\nCon `lib` ajustado, el aviso lo recibes tú. Los otros dos errores vienen del primero: si la función no existe, no se sabe qué son `a` y `b`."} arregla={"Haz lo mismo con lo que ya había en 2022. O sube `lib`, y cuéntalo como un cambio de versión mayor:"} codigo={"export function ordenar(notas: readonly number[]): number[] {\n  return [...notas].sort((a, b) => a - b);\n}"} />
 
 ## Ahora lo entiendes
 

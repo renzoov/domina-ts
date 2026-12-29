@@ -1,5 +1,5 @@
 ---
-minutos: 14
+minutos: 15
 cabecera: 'Tipos condicionales: un tipo que decide'
 pregunta: 'Si entra un texto, sale un número. Si entra un número, sale un texto. ¿Cómo se lo dices a TypeScript?'
 resumen: Los tipos condicionales de TypeScript paso a paso. Cómo se lee T extends U, cuándo se resuelven y por qué fallan dentro de una función genérica.
@@ -186,14 +186,9 @@ Toca `largo` y `alto`: cada uno tiene su tipo. Después edítalo y cambia lo que
 
 Escribes el tipo condicional como resultado de la función, y el error aparece **dentro**:
 
-<Codigo espera={[2322]} codigo={DENTRO}>
-  <p>«Un <code>number</code> no se puede asignar a <code>Medida&lt;T&gt;</code>». Dentro de la función todavía no se sabe qué es <code>T</code>: eso lo decide quien la llama. La pregunta queda sin responder.</p>
-  <p>El <code>if</code> estrecha <code>dato</code>, pero no <code>T</code>.</p>
-</Codigo>
+<Codigo espera={[2322]} codigo={DENTRO} />
 
-Se arregla con una **sobrecarga**. Fuera, una firma con el tipo condicional. Dentro, otra con la unión de siempre. Es lo que hace `medir.ts`, más arriba.
-
-Con esto te haces responsable de algo: TypeScript no comprueba que el cuerpo cumpla la condición. Si te equivocas ahí, no avisa.
+<PorQue mensaje={"`number` no cabe en `Medida<T>`."} porque={"Quien elige `T` es quien llama a la función. Dentro del cuerpo todavía no se sabe cuál será, así que la pregunta `T extends string` se queda **sin responder**. El compilador no puede saber si `Medida<T>` será un número o un texto.\n\nTú ves el `if` y piensas: «aquí es un texto, luego toca un número». Pero el `if` solo estrecha `dato`, el valor. `T` sigue siendo el mismo hueco, y podría ser la unión entera."} arregla={"Usa una **sobrecarga**: fuera, una firma con el tipo condicional; dentro, otra con la unión de siempre. A cambio, el cuerpo es cosa tuya: TypeScript no comprueba que cumpla la condición."} codigo={"type Medida<T> = T extends string ? number : string;\n\nfunction medir<T extends string | number>(dato: T): Medida<T>;\nfunction medir(dato: string | number): string | number {\n  return typeof dato === 'string' ? dato.length : dato + ' cm';\n}"} />
 
 ## Ahora lo entiendes
 

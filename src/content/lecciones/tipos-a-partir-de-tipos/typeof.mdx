@@ -1,5 +1,5 @@
 ---
-minutos: 7
+minutos: 9
 cabecera: '`typeof`: del valor al tipo'
 pregunta: 'Ya tienes el objeto escrito. ¿Hay que escribir también su tipo?'
 resumen: Cómo sacar un tipo de una variable, un objeto o una función con typeof y cuándo combinarlo con as const.
@@ -97,6 +97,14 @@ No calcula nada: copia lo que el compilador ya sabía.
 
 El `typeof` de JavaScript se ejecuta y da un texto: `typeof 5` es `'number'`. El de los tipos se borra. Se distinguen por dónde están: después de `type … =` o de `:`, es el de los tipos.
 
+### Para qué ahorrarse una interfaz
+
+Sin `typeof` tendrías dos cosas: el objeto y una interfaz que dice lo mismo. Añades `idioma: 'es'` al objeto, se te olvida la interfaz, y una función que recibe `Ajustes` no sabe que existe.
+
+Con `typeof` hay **una**. El objeto es el original, y el tipo es su sombra: si se mueve uno, se mueve la otra.
+
+La sombra no guarda los valores exactos: `tema` es `string`, no `'claro'`. Si los necesitas, pon `as const` en el objeto y la sombra será más nítida.
+
 ### Solo admite nombres
 
 Se puede `typeof ajustes` y `typeof ajustes.atajos`. No `typeof sumar(1, 2)` ni `typeof (a + b)`: no se ejecuta nada.
@@ -114,9 +122,11 @@ Añade `idioma: 'es'` al objeto. No hay que tocar nada más, y `Ajustes` ya lo t
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2749]} codigo={`const porDefecto = { tema: 'claro' };\n\ntype Ajustes = porDefecto;`}>
-  <p>Un valor no es un tipo. El mensaje trae la solución: «¿querías decir <code>typeof porDefecto</code>?».</p>
-</Codigo>
+Los ajustes por defecto ya están escritos, y se quiere su tipo:
+
+<Codigo espera={[2749]} codigo={`const porDefecto = { tema: 'claro' };\n\ntype Ajustes = porDefecto;`} />
+
+<PorQue mensaje={"`porDefecto` es un valor, pero aquí lo usas como un tipo. ¿Querías decir `typeof porDefecto`?"} porque={"A la derecha de `type … =` tiene que ir un tipo. `porDefecto` es un objeto con datos dentro, no la descripción de un objeto.\n\nPiensa en una casa y su plano. Puedes sacar el plano midiendo la casa, y eso hace `typeof`. Pero no puedes entregar la casa cuando te piden el plano."} arregla={"El propio mensaje trae la solución:"} codigo={"const porDefecto = { tema: 'claro' };\n\ntype Ajustes = typeof porDefecto;"} />
 
 ## Ahora lo entiendes
 

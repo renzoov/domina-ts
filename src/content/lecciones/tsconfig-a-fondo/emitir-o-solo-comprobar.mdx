@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: 'Emitir o solo comprobar'
 pregunta: 'Tu proyecto usa Vite. ¿Para qué sirve entonces `tsc`?'
 resumen: Cuándo TypeScript crea archivos y cuándo solo revisa, qué hacen outDir, rootDir y noEmitOnError, y qué exige isolatedModules.
@@ -91,7 +91,11 @@ Aquí `tsc` solo revisa.
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Una carpeta de más" archivos={{ 'tsconfig.json': J('"outDir": "dist"'), 'src/app.ts': 'export const x = 1;' }} espera={[5011]} dice="Desde la versión 6, si todo está en `src`, te pide que lo digas: `rootDir`. Antes lo adivinaba, y al añadir un archivo fuera de `src` cambiaba la carpeta entera." />
+Se pide que lo creado vaya a `dist`, y nada más:
+
+<Proyecto titulo="Una carpeta de más" archivos={{ 'tsconfig.json': J('"outDir": "dist"'), 'src/app.ts': 'export const x = 1;' }} espera={[5011]} />
+
+<PorQue mensaje={"Todos los archivos están en `./src`. Hay que escribir la opción `rootDir`, con esa carpeta o con otra, para decidir cómo se colocan los archivos."} porque={"Hay dos sitios posibles para `src/app.ts`: `dist/app.js` o `dist/src/app.js`. Antes TypeScript elegía el primero, porque veía que todo estaba en `src`.\n\nEl problema venía después. Añadías un archivo fuera, por ejemplo `config.ts`, y la elección cambiaba sola: todo pasaba a `dist/src/`, y lo que apuntaba a `dist/app.js` dejaba de funcionar. Desde la versión 6 prefiere que lo digas tú."} arregla={"Di desde qué carpeta se cuenta:"} texto={"{\n  \"compilerOptions\": {\n    \"rootDir\": \"src\",\n    \"outDir\": \"dist\"\n  }\n}"} />
 
 ## Ahora lo entiendes
 

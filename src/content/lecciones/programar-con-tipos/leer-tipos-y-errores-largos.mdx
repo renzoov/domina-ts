@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Leer tipos y errores largos'
 pregunta: 'Un error de veinte líneas en rojo. ¿Por dónde se empieza?'
 resumen: Un método para leer errores largos de TypeScript, partir un tipo complicado y ver su resultado con el editor.
@@ -125,7 +125,7 @@ Si el tipo es una unión, el compilador prueba cada opción y te cuenta **una**.
 | `implicitly has an 'any' type` | No se sabe qué es: anótalo |
 | `excessively deep` | Un tipo recursivo que no para |
 
-La web tendrá una página con los errores más comunes, por su código.
+Los más comunes están explicados, por su código, en [Errores del compilador](/errores).
 
 ## El código
 
@@ -137,9 +137,9 @@ Toca `oscuro` y después `claro`.
 
 Con una unión. Fíjate en que falta la propiedad de **una** de las opciones:
 
-<Codigo espera={[2322]} codigo={`type Figura =\n  | { tipo: 'circulo'; radio: number }\n  | { tipo: 'cuadro'; lado: number };\n\nconst f: Figura = { tipo: 'cuadro' };`}>
-  <p>Como la etiqueta es <code>'cuadro'</code>, el compilador sabe con cuál comparar, y dice qué falta: <code>lado</code>. Sin etiqueta, el mensaje sería mucho peor.</p>
-</Codigo>
+<Codigo espera={[2322]} codigo={`type Figura =\n  | { tipo: 'circulo'; radio: number }\n  | { tipo: 'cuadro'; lado: number };\n\nconst f: Figura = { tipo: 'cuadro' };`} />
+
+<PorQue mensaje={"`{ tipo: 'cuadro' }` no cabe en `Figura`. Falta la propiedad `lado`, que es obligatoria en `{ tipo: 'cuadro'; lado: number }`."} porque={"Aplica los cuatro pasos. La última línea dice la causa: falta `lado`. El camino es corto, porque el objeto solo tiene un nivel. El dato es `f`. Y se equivoca el valor, no el tipo.\n\nEl mensaje es así de claro gracias a la etiqueta. Al leer `'cuadro'`, el compilador descarta los círculos y compara con una sola opción. Sin etiqueta, tendría que contarte por qué no encaja con cada una."} arregla={"Añade lo que falta:"} codigo={"type Figura =\n  | { tipo: 'circulo'; radio: number }\n  | { tipo: 'cuadro'; lado: number };\n\nconst f: Figura = { tipo: 'cuadro', lado: 4 };"} />
 
 ## Ahora lo entiendes
 

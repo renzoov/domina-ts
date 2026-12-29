@@ -1,5 +1,5 @@
 ---
-minutos: 7
+minutos: 9
 cabecera: 'Desestructurar parámetros'
 pregunta: '`crear(''Ana'', true, false, 3)`. ¿Qué significa ese `false`?'
 resumen: Cómo recibir un objeto de opciones, desestructurarlo con su tipo y dar valores por defecto sin confundirse con los dos puntos.
@@ -114,6 +114,22 @@ function crear({ nombre, admin = false }: Opciones) {
 }
 ```
 
+### Lo que ganas
+
+Compara estas dos llamadas:
+
+```txt
+crear('Ana', true, false, 3)
+
+crear({ nombre: 'Ana', admin: true, avisar: false, intentos: 3 })
+```
+
+La segunda es más larga y no hay que ir a ninguna parte para entenderla. Además:
+
+- El **orden** da igual, así que no se pueden cruzar dos valores del mismo tipo.
+- Lo opcional se omite. No hay que poner `undefined` para llegar al cuarto.
+- Añadir un dato nuevo no rompe las llamadas que ya había.
+
 ### La confusión de los dos puntos
 
 Dentro de las llaves, los dos puntos **no son un tipo**: cambian el nombre. `{ nombre: apodo }` quiere decir «saca `nombre` y llámalo `apodo`». Así que esto no hace lo que parece:
@@ -148,9 +164,11 @@ Cambia el orden, quita `admin`, escribe mal una propiedad.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2339]} codigo={`interface Usuario { nombre: string }\n\nfunction saludar({ nombre, apodo }: Usuario) {\n  return apodo ?? nombre;\n}`}>
-  <p>«<code>apodo</code> no existe en <code>Usuario</code>». Solo puedes sacar lo que el tipo dice que hay. Añádelo a la interfaz como <code>apodo?: string</code>.</p>
-</Codigo>
+Se quiere saludar por el apodo, y si no hay, por el nombre:
+
+<Codigo espera={[2339]} codigo={`interface Usuario { nombre: string }\n\nfunction saludar({ nombre, apodo }: Usuario) {\n  return apodo ?? nombre;\n}`} />
+
+<PorQue mensaje={"La propiedad `apodo` no existe en el tipo `Usuario`."} porque={"Desestructurar es leer propiedades. `{ nombre, apodo }` equivale a escribir `usuario.nombre` y `usuario.apodo`. La interfaz solo habla de `nombre`, así que `apodo` no se puede sacar.\n\nEl `??` de dentro muestra que ya contabas con que podía faltar. Solo falta decirlo en el tipo."} arregla={"Añádelo a la interfaz como opcional:"} codigo={"interface Usuario { nombre: string; apodo?: string }\n\nfunction saludar({ nombre, apodo }: Usuario) {\n  return apodo ?? nombre;\n}\nsaludar({ nombre: 'Ana' });"} />
 
 ## Ahora lo entiendes
 

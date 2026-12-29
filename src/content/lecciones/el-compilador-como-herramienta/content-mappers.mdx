@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: '*Content mappers*: tipos en Vue, Astro y CSS'
 pregunta: 'Importas una hoja de estilos y escribes mal una clase. ¿Puede TypeScript avisarte de un error en un archivo que no entiende?'
 resumen: Qué es un content mapper, cómo traduce archivos que no son TypeScript, y un ejemplo completo que da tipos a un CSS.
@@ -200,7 +200,11 @@ La mitad interesante, sin mensajes: traducir y saber volver.
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Sin traductor" archivos={{ 'app.ts': "import clases from './estilos.css';\n\nconsole.log(clases.boton);", 'estilos.css': '.boton { color: orange }', 'tsconfig.json': TC.replace('  "contentMappers": [{ "package": "css-tipos" }],\n', '') }} espera={[2307]} dice="El archivo **está ahí**. Lo que no encuentra es a nadie que le diga qué tipos tiene." />
+El mismo proyecto, sin el traductor:
+
+<Proyecto titulo="Sin traductor" archivos={{ 'app.ts': "import clases from './estilos.css';\n\nconsole.log(clases.boton);", 'estilos.css': '.boton { color: orange }', 'tsconfig.json': TC.replace('  "contentMappers": [{ "package": "css-tipos" }],\n', '') }} espera={[2307]} />
+
+<PorQue mensaje={"No se encuentra el módulo `./estilos.css`, o sus declaraciones de tipos."} porque={"El archivo **está ahí**, al lado. Lo que no encuentra es a nadie que le diga qué tipos tiene. TypeScript no sabe leer CSS, ni debe: para él es un texto cualquiera.\n\nCon el traductor, alguien lee `.boton` y contesta «aquí hay una propiedad `boton`, de tipo `string`». Sin él, no hay respuesta."} arregla={"Añade el traductor al `tsconfig` y ejecuta `npx tsc --runExternalCode`:"} texto={"{\n  \"contentMappers\": [\n    { \"package\": \"css-tipos\" }\n  ]\n}"} />
 
 ## Ahora lo entiendes
 

@@ -1,5 +1,5 @@
 ---
-minutos: 11
+minutos: 12
 cabecera: 'ESM y CommonJS juntos'
 pregunta: '`require` en unos archivos, `import` en otros, y un error que habla de los dos. ¿Quién es quién?'
 resumen: Cómo sabe Node si un archivo es ESM o CommonJS, cómo se importan entre ellos y qué hace TypeScript con cada uno.
@@ -88,7 +88,11 @@ Los dos en el mismo proyecto. `.cts` sirve para esa herramienta vieja que solo e
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Para Node 18" archivos={{ 'package.json': '{ "type": "commonjs" }', 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "node18",\n    "noEmit": true\n  }\n}', 'app.ts': "import { saludo } from './saludo.mjs';\n\nconsole.log(saludo);", 'saludo.mts': "export const saludo = 'Hola';" }} espera={[1479]} dice="`app.ts` será CommonJS, y su `import` se convertirá en `require`. En Node 18, eso no puede traer un ESM. El mensaje da las dos salidas: hacerlo ESM, o usar `import()`." />
+Un archivo CommonJS que trae uno ESM, con las reglas de Node 18:
+
+<Proyecto titulo="Para Node 18" archivos={{ 'package.json': '{ "type": "commonjs" }', 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "node18",\n    "noEmit": true\n  }\n}', 'app.ts': "import { saludo } from './saludo.mjs';\n\nconsole.log(saludo);", 'saludo.mts': "export const saludo = 'Hola';" }} espera={[1479]} />
+
+<PorQue mensaje={"Este archivo es CommonJS, y sus imports se convertirán en `require`. Pero `saludo.mjs` es ESM, y no se puede traer con `require`."} porque={"Los dos archivos usan `import`, y eso engaña. Lo que cuenta es en qué se convierten. `app.ts` está en un paquete `\"type\": \"commonjs\"`, así que su `import` será un `require`.\n\n`require` trabaja al momento: pide y recibe. Un ESM puede tener que esperar, porque admite `await` suelto. Node 18 no sabe juntar las dos cosas."} arregla={"Haz ESM tu paquete, con `\"type\": \"module\"`. Si no puedes, usa `import()`, que sí sabe esperar:"} texto={"// app.ts\nasync function main() {\n  const { saludo } = await import('./saludo.mjs');\n  console.log(saludo);\n}\nmain();"} />
 
 ## Ahora lo entiendes
 

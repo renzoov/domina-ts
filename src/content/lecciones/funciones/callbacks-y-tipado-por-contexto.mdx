@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 10
 cabecera: 'Callbacks y tipado por contexto'
 pregunta: 'La misma función, escrita en dos sitios. En uno compila y en el otro no. ¿Qué cambia?'
 resumen: Cómo TypeScript deduce los parámetros de un callback por el lugar donde está escrito y cuándo pierde esa pista.
@@ -101,6 +101,14 @@ Cuando escribes un callback **en el mismo sitio donde se pide**, el compilador y
 
 Si la función está aparte, no hay lugar que mirar. Anota sus parámetros, o dale el tipo entero, `const gritar: Formato = …`.
 
+### ¿Por qué funciona solo en su sitio?
+
+El compilador lee de fuera hacia dentro. Al ver `nombres.map(…)`, sabe que `nombres` es una lista de textos y que `map` llamará a tu función con uno. Cuando llega a `(n) => …`, la respuesta ya la tiene: `n` es un texto.
+
+Si escribes antes `const gritar = (n) => …`, en ese momento no hay ningún `map` a la vista. Podría acabar en cualquier parte. El compilador no espera a ver dónde: te pide el tipo ahí.
+
+Es la diferencia entre rellenar una casilla de un formulario y escribir un dato en un papel suelto. En la casilla, el formulario ya dice qué va.
+
 ### Al recibir un callback
 
 Escribe su tipo como el de cualquier función:
@@ -132,9 +140,11 @@ Toca `p` e `i`. Sus tipos vienen de la firma de `filtrar`.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2345]} codigo={`function pedir(hecho: (texto: string) => void) {\n  hecho('listo');\n}\n\npedir((n: number) => console.log(n + 1));`}>
-  <p>Tu función pide un número y <code>pedir</code> le mandará un texto. Quita la anotación: el contexto te dirá qué llega de verdad.</p>
-</Codigo>
+`pedir` llamará a tu función con un texto, y tu función espera un número:
+
+<Codigo espera={[2345]} codigo={`function pedir(hecho: (texto: string) => void) {\n  hecho('listo');\n}\n\npedir((n: number) => console.log(n + 1));`} />
+
+<PorQue mensaje={"Tu función no cabe en el parámetro: los tipos de `n` y `texto` no son compatibles. `string` no cabe en `number`."} porque={"Quien llama a tu función es `pedir`, y ya dijo qué le va a mandar: un `string`. Tu función haría `n + 1` con ese texto y saldría `'listo1'`.\n\nFíjate en la dirección. El dato viaja **de `pedir` hacia ti**, así que lo que se comprueba es si el texto cabe en tu `n`. Por eso el final del mensaje dice «`string` no cabe en `number`»."} arregla={"No anotes el parámetro. El contexto te dirá qué llega, y podrás convertirlo si te hace falta:"} codigo={"function pedir(hecho: (texto: string) => void) {\n  hecho('listo');\n}\n\npedir((texto) => console.log(texto.length + 1));"} />
 
 ## Ahora lo entiendes
 

@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 cabecera: 'Colecciones: `Map`, `Set`, `groupBy` y `Temporal`'
 pregunta: 'Acabas de comprobar que la clave está, y `mapa.get(clave)` sigue pudiendo ser `undefined`. ¿Por qué no se entera?'
 resumen: Los tipos de Map y Set, agrupar con groupBy, operar con conjuntos y trabajar con fechas sin Date.
@@ -120,9 +120,11 @@ Aquí el `!` está justificado, y el comentario dice por qué. `V` podría inclu
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2345]} codigo={`const dia = Temporal.PlainDate.from('2026-05-01');\nconst hora = Temporal.PlainTime.from('10:30');\n\ndia.until(hora);`}>
-  <p>¿Cuánto falta desde un día hasta una hora? No tiene sentido, y los tipos lo dicen. Con <code>Date</code>, esa pregunta daba un número.</p>
-</Codigo>
+¿Cuánto falta desde el 1 de mayo hasta las diez y media?
+
+<Codigo espera={[2345]} codigo={`const dia = Temporal.PlainDate.from('2026-05-01');\nconst hora = Temporal.PlainTime.from('10:30');\n\ndia.until(hora);`} />
+
+<PorQue mensaje={"`PlainTime` no cabe en lo que pide `until`: un `PlainDate`, un texto o algo parecido a una fecha."} porque={"La pregunta no tiene sentido. Un día y una hora son cosas distintas, igual que no se puede restar un color de un peso. `Temporal` les da tipos distintos, y el compilador lo ve.\n\nCon `Date` todo es lo mismo: un momento, con día, hora y zona. La resta daría un número enorme, sin ningún aviso."} arregla={"Compara cosas de la misma clase:"} codigo={"const dia = Temporal.PlainDate.from('2026-05-01');\nconst otro = Temporal.PlainDate.from('2026-05-20');\n\nconsole.log(dia.until(otro).days); // 19"} />
 
 ## Ahora lo entiendes
 

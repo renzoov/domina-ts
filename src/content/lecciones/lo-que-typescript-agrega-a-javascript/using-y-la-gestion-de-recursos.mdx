@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 version: '5.2'
 cabecera: '`using`: cerrar lo que abres'
 pregunta: 'Abres un archivo, algo falla en medio y nunca se cierra. ¿Quién se acuerda por ti?'
@@ -160,9 +160,11 @@ Añade un `throw new Error('ups')` en medio de `trabajar`. Las dos se cierran ig
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2741]} codigo={`function abrir() {\n  return { cerrar() {} };\n}\n\nfunction leer() {\n  using archivo = abrir();\n}`}>
-  <p>Falta <code>[Symbol.dispose]</code>. Un método llamado <code>cerrar</code> es solo un nombre: <code>using</code> busca el suyo.</p>
-</Codigo>
+El archivo sabe cerrarse, y aun así `using` no lo acepta:
+
+<Codigo espera={[2741]} codigo={`function abrir() {\n  return { cerrar() {} };\n}\n\nfunction leer() {\n  using archivo = abrir();\n}`} />
+
+<PorQue mensaje={"El valor de un `using` tiene que ser `null`, `undefined` o un objeto con un método `[Symbol.dispose]()`."} porque={"`using` va a cerrar el archivo por ti, así que necesita saber **qué método llamar**. No puede adivinar que el tuyo se llama `cerrar`, y otro podría llamarlo `close` o `soltar`.\n\nPara no depender de nombres, JavaScript reservó un símbolo: `Symbol.dispose`. Es una clave única que no puede chocar con ninguna propiedad tuya."} arregla={"Añade ese método. Puede llamar al que ya tenías:"} codigo={"function abrir() {\n  return {\n    cerrar() {},\n    [Symbol.dispose]() { this.cerrar(); },\n  };\n}\n\nfunction leer() {\n  using archivo = abrir();\n}"} />
 
 ## Ahora lo entiendes
 

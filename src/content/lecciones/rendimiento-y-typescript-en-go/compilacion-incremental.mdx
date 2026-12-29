@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 pregunta: 'Cambias un número en un archivo que importan otros doscientos. ¿Hay que volver a comprobar los doscientos?'
 resumen: Qué guarda TypeScript en el tsbuildinfo, por qué importa más la firma que el contenido y cuándo conviene borrarlo.
 ejercicios:
@@ -149,7 +149,11 @@ La regla entera, con tres archivos:
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Un proyecto dentro de otro" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "composite": true,\n    "incremental": false\n  }\n}', 'app.ts': 'export const listo = true;' }} espera={[6379]} dice="Un proyecto `composite` está hecho para que otros dependan de él, y sin memoria no puede saber si ha cambiado. Quita `incremental`: con `composite` ya va incluido." />
+Un proyecto del que dependen otros, con la memoria apagada:
+
+<Proyecto titulo="Un proyecto dentro de otro" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "composite": true,\n    "incremental": false\n  }\n}', 'app.ts': 'export const listo = true;' }} espera={[6379]} />
+
+<PorQue mensaje={"Un proyecto `composite` no puede desactivar la compilación incremental."} porque={"Otros proyectos se apoyan en este. Antes de usarlo preguntan: «¿has cambiado desde la última vez?». La respuesta está en el `.tsbuildinfo`, que es justo lo que `incremental: false` impide crear.\n\nSon dos órdenes que se contradicen: «sé alguien de quien otros se puedan fiar» y «no te acuerdes de nada»."} arregla={"Quita `incremental`. Con `composite` ya va incluido:"} texto={"{\n  \"compilerOptions\": {\n    \"module\": \"esnext\",\n    \"composite\": true\n  }\n}"} />
 
 ## Ahora lo entiendes
 

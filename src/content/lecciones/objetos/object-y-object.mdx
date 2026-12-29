@@ -1,5 +1,5 @@
 ---
-minutos: 7
+minutos: 8
 cabecera: '`{}`, `object` y `Object`'
 pregunta: '`{}` parece un objeto vacío. ¿Por qué acepta un `42`?'
 resumen: Qué significan de verdad los tipos {}, object y Object en TypeScript y qué usar en su lugar.
@@ -114,9 +114,11 @@ Prueba a llamar a `tieneAlgo(42)`. Después cambia `object` por `{}` y mira cóm
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2339]} codigo={`function nombre(cosa: object) {\n  return cosa.nombre;\n}`}>
-  <p>«<code>nombre</code> no existe en <code>object</code>». Sabes que es un objeto, pero no cuál. Pide lo que vas a usar: <code>{'cosa: { nombre: string }'}</code>.</p>
-</Codigo>
+La función recibe «un objeto» y quiere leer su nombre:
+
+<Codigo espera={[2339]} codigo={`function nombre(cosa: object) {\n  return cosa.nombre;\n}`} />
+
+<PorQue mensaje={"La propiedad `nombre` no existe en el tipo `object`."} porque={"`object` solo promete una cosa: que no es un primitivo. Una fecha, una lista y una función también son `object`, y no tienen `nombre`.\n\nSabes que hay una caja, pero no qué lleva dentro. El compilador no te deja sacar algo que quizá no esté."} arregla={"Pide lo que vas a usar. El tipo queda más corto que la explicación:"} codigo={"function nombre(cosa: { nombre: string }) {\n  return cosa.nombre;\n}\nnombre({ nombre: 'Ana' });"} />
 
 ## Ahora lo entiendes
 

@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 10
 cabecera: 'El tipo que miente: `fetch` y `JSON.parse`'
 pregunta: 'Todo está tipado, no hay ni un `any` y la página se rompe con «undefined». ¿Por dónde entró?'
 resumen: Por qué los datos que vienen de fuera no tienen tipo de verdad, y qué hacer con JSON.parse y fetch.
@@ -84,6 +84,12 @@ Ahí un tipo no es una comprobación. Es un **deseo**.
   { l: 9, dice: 'Y aquí se rompe. Lejos, quizá otro día, y en una función que está bien.' },
 ]} />
 
+### La etiqueta y el frasco
+
+Un tipo es una etiqueta. En tu cocina, los frascos los llenas tú: si pone «sal», es sal. Con lo que llega de fuera, la etiqueta la pones tú y el frasco lo llenó otro.
+
+`const libro: Libro = await r.json()` es escribir «sal» en un frasco sin abrirlo. El compilador lee la etiqueta, no prueba lo de dentro. Y el día que hay azúcar, la culpa parece del cocinero.
+
 ### La regla
 
 **Lo de fuera entra como `unknown`.** Se comprueba **una vez**, en la puerta. Dentro ya se puede confiar.
@@ -121,9 +127,11 @@ Fíjate en el `Promise<unknown>`. Con eso, nadie puede usar la respuesta sin mir
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[18046]} codigo={`async function nombre(url: string) {\n  const r = await fetch(url);\n  const datos: unknown = await r.json();\n  return datos.nombre;\n}`}>
-  <p>Es lo que queremos. <code>unknown</code> te obliga a comprobar antes de leer.</p>
-</Codigo>
+La respuesta entra como `unknown`, y se intenta leer sin mirar:
+
+<Codigo espera={[18046]} codigo={`async function nombre(url: string) {\n  const r = await fetch(url);\n  const datos: unknown = await r.json();\n  return datos.nombre;\n}`} />
+
+<PorQue mensaje={"`datos` es de tipo `unknown`."} porque={"`r.json()` da un `any`, que lo permite todo. Al guardarlo como `unknown` le has quitado ese permiso, y el compilador vuelve a hacer su trabajo.\n\nEste error **es bueno**. Es la puerta de la que habla la lección: sin él, `datos.nombre` daría `undefined` el día que el servidor responda otra cosa, y el fallo saldría tres pantallas más allá."} arregla={"Comprueba lo que vas a usar, y decide qué pasa si no está:"} codigo={"async function nombre(url: string) {\n  const r = await fetch(url);\n  const datos: unknown = await r.json();\n\n  if (typeof datos === 'object' && datos !== null\n    && 'nombre' in datos && typeof datos.nombre === 'string') {\n    return datos.nombre;\n  }\n  throw new Error('La respuesta no trae un nombre');\n}"} />
 
 ## Ahora lo entiendes
 

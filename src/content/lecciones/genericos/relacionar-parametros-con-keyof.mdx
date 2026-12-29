@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 11
 cabecera: 'Relacionar parámetros con `keyof`'
 pregunta: '`leer(usuario, ''edda'')`. ¿Puede el compilador saber que esa propiedad no existe?'
 resumen: Cómo unir dos parámetros de tipo con keyof para que la clave exista en el objeto y el resultado tenga el tipo de esa propiedad.
@@ -102,6 +102,17 @@ function leer<T, K extends keyof T>(objeto: T, clave: K): T[K] {
 
 Se lee: «dame un objeto y **una de sus claves**, y te devuelvo lo que hay **en esa clave**».
 
+### La misma llamada, paso a paso
+
+`leer(usuario, 'edad')`, con `usuario` de tipo `{ nombre: string; edad: number }`:
+
+1. `T` se resuelve con el primer argumento: `{ nombre: string; edad: number }`.
+2. Entonces `keyof T` es `'nombre' | 'edad'`. Ya se sabe qué claves valen.
+3. `K` se resuelve con el segundo: `'edad'`. ¿Está entre las que valen? Sí.
+4. El resultado es `T[K]`, es decir, lo que hay en `edad`: `number`.
+
+Con `'edda'`, falla en el paso 3. Y como el compilador ya tiene la lista de las buenas, te propone la que se parece.
+
 ### ¿Por qué un segundo hueco?
 
 Con `clave: keyof T` la clave tendría que existir igual. Pero al salir solo se sabría «alguna de sus propiedades»: `string | number`. El hueco `K` recuerda **cuál** pediste.
@@ -122,9 +133,11 @@ Prueba `cambiar(usuario, 'edad', 'treinta')`. Después, `cambiar(usuario, 'nombr
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2536]} codigo={`type Leer<T> = (objeto: T, clave: string) => T[string];`}>
-  <p>«<code>string</code> no sirve para entrar en <code>T</code>». No todas las cadenas son claves de <code>T</code>. Hay que decir que es una de las suyas: <code>K extends keyof T</code>.</p>
-</Codigo>
+El tipo de una función que lee una propiedad por su nombre:
+
+<Codigo espera={[2536]} codigo={`type Leer<T> = (objeto: T, clave: string) => T[string];`} />
+
+<PorQue mensaje={"El tipo `string` no se puede usar para entrar en `T`."} porque={"`T[string]` pide «lo que hay en `T` en **cualquier** texto». Para un usuario, ¿qué hay en `'camion'`? Nada. Solo algunos textos son claves de `T`, y `string` los incluye todos.\n\nEl compilador no sabe aún qué será `T`, así que solo acepta claves que existan seguro."} arregla={"Pide una clave **de `T`**, y ponle nombre para poder usarla en el retorno:"} codigo={"type Leer = <T, K extends keyof T>(objeto: T, clave: K) => T[K];\n\nconst leer: Leer = (objeto, clave) => objeto[clave];\nconst edad = leer({ nombre: 'Ana', edad: 30 }, 'edad');"} />
 
 ## Ahora lo entiendes
 

@@ -1,5 +1,5 @@
 ---
-minutos: 11
+minutos: 13
 version: '4.7'
 cabecera: 'Varianza, con `in` y `out`'
 pregunta: 'Un perro es un animal. ¿Una caja de perros es una caja de animales?'
@@ -122,6 +122,27 @@ Tres sitios donde hay perros. Mira qué línea falla en cada uno:
 
 No hace falta memorizar los nombres. Hazte la pregunta: **¿qué podría recibir, y sabría usarlo?**
 
+### Paso a paso, con dos personas
+
+**Sale.** Necesitas a alguien que te *dé* animales. ¿Te sirve quien solo da perros? Sí: todo lo que te dé será un animal.
+
+**Entra.** Necesitas a alguien que *cuide* a tu perro. ¿Te sirve quien cuida cualquier animal? Sí. ¿Y quien solo cuida perros salchicha? No, si el tuyo es un galgo. Aquí lo más general es lo que encaja, y por eso el sentido se da la vuelta.
+
+**Entra y sale.** Una perrera donde se recogen y se dejan perros. Si la llamas «de animales», alguien dejará un gato. Si la llamas «de salchichas», alguien recogerá un galgo. No se puede cambiar en ninguna dirección.
+
+En código, las dos primeras son así:
+
+```ts
+interface Animal { nombre: string }
+interface Perro extends Animal { raza: string }
+
+declare const darPerro: () => Perro;
+const darAnimal: () => Animal = darPerro;          // sale: mismo sentido
+
+declare const cuidarAnimal: (a: Animal) => void;
+const cuidarPerro: (p: Perro) => void = cuidarAnimal; // entra: al revés
+```
+
 ### Ya lo usabas
 
 Las funciones son el mejor ejemplo. En lo que devuelven, el mismo sentido. En lo que piden, al revés. Por eso `(a: Animal) => void` vale donde se pide `(p: Perro) => void`.
@@ -144,9 +165,11 @@ Añade `devolver: (x: T) => void` a `Productor`. `out` protesta: ya no solo sale
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2636]} codigo={`interface Buzon<out T> {\n  leer: () => T;\n  dejar: (carta: T) => void;\n}`}>
-  <p>Prometiste que <code>T</code> solo sale, y <code>dejar</code> lo recibe. O es <code>in out</code>, o separas el buzón en dos: uno para leer y otro para dejar.</p>
-</Codigo>
+Un buzón del que se lee y en el que se dejan cartas, marcado como «solo sale»:
+
+<Codigo espera={[2636]} codigo={`interface Buzon<out T> {\n  leer: () => T;\n  dejar: (carta: T) => void;\n}`} />
+
+<PorQue mensaje={"`Buzon<sub-T>` no cabe en `Buzon<super-T>`, como pide la marca de varianza. Los parámetros de `dejar` no son compatibles."} porque={"`sub-T` y `super-T` son nombres que se inventa el compilador para hacer la prueba. Léelos como `Perro` y `Animal`.\n\nCon `out` prometiste que un `Buzon<Perro>` vale como `Buzon<Animal>`. ¿Y si fuera así? Quien tenga un «buzón de animales» puede dejar un gato, y lo recibiría un buzón que solo sabe de perros. `leer` cumple la promesa; `dejar` la rompe."} arregla={"Pon `in out` si tiene que hacer las dos cosas. O sepáralo en dos, y cada parte será flexible en su sentido:"} codigo={"interface Lector<out T> {\n  leer: () => T;\n}\n\ninterface Receptor<in T> {\n  dejar: (carta: T) => void;\n}"} />
 
 ## Ahora lo entiendes
 

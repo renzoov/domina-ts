@@ -1,5 +1,5 @@
 ---
-minutos: 7
+minutos: 8
 cabecera: '`const enum` y sus problemas'
 pregunta: 'Un `enum` que no deja rastro. Suena perfecto. ¿Dónde está la trampa?'
 resumen: Qué hace const enum, por qué falla cuando los archivos se compilan de uno en uno y cuándo evitarlo.
@@ -101,9 +101,11 @@ Toca `mia`. Prueba `Object.values(Talla)`: el compilador no te deja, porque cuen
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2475]} codigo={`const enum Talla { S, M, L }\n\nconst todas = Object.keys(Talla);`}>
-  <p>«Un <code>const enum</code> solo se puede usar para leer una propiedad». No hay objeto que recorrer.</p>
-</Codigo>
+Se quiere la lista de tallas para pintar un menú:
+
+<Codigo espera={[2475]} codigo={`const enum Talla { S, M, L }\n\nconst todas = Object.keys(Talla);`} />
+
+<PorQue mensaje={"Un `const enum` solo se puede usar para leer una de sus propiedades, o en una importación, una exportación o una consulta de tipo."} porque={"`Object.keys` necesita un objeto de verdad, y un `const enum` no lo crea. Al compilar, cada `Talla.M` se cambia por un `1`, y de `Talla` no queda ni rastro.\n\nEs como una receta con una nota: «donde ponga taza, escribe 250 ml». Una vez cambiado todo, ya no puedes pedir la lista de medidas."} arregla={"Si vas a recorrerlo, tiene que existir al ejecutar. Un objeto existe:"} codigo={"const Talla = { S: 'S', M: 'M', L: 'L' } as const;\n\nconst todas = Object.keys(Talla);"} />
 
 ## Ahora lo entiendes
 

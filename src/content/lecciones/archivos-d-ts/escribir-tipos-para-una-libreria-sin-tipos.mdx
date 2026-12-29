@@ -1,5 +1,5 @@
 ---
-minutos: 10
+minutos: 11
 cabecera: 'Tipos para una librería sin tipos'
 pregunta: 'La librería no trae tipos y en `@types` no hay nada. ¿Te toca escribirlos todos?'
 resumen: Cómo describir una librería de JavaScript con declare module, desde una línea hasta un plano completo.
@@ -94,7 +94,11 @@ Una librería antigua, que exporta una sola función:
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Lo que no describiste" oculta={OC} archivos={{ ...PKG, 'app.ts': "import { avisar, cerrar } from 'avisos';\n\nconsole.log(avisar('Hola'), cerrar(1));", 'tipos/avisos.d.ts': "declare module 'avisos' {\n  export function avisar(texto: string): string;\n}", ...LIB, 'tsconfig.json': TC }} espera={[2305]} dice="`cerrar` existe en la librería, pero no en tu plano. Es justo lo que quieres: te avisa de que falta describirla." />
+Se usan dos funciones de la librería, y solo se describió una:
+
+<Proyecto titulo="Lo que no describiste" oculta={OC} archivos={{ ...PKG, 'app.ts': "import { avisar, cerrar } from 'avisos';\n\nconsole.log(avisar('Hola'), cerrar(1));", 'tipos/avisos.d.ts': "declare module 'avisos' {\n  export function avisar(texto: string): string;\n}", ...LIB, 'tsconfig.json': TC }} espera={[2305]} />
+
+<PorQue mensaje={"El módulo `avisos` no tiene ningún miembro exportado llamado `cerrar`."} porque={"La función existe, y al ejecutar funcionaría. Pero el compilador no lee el JavaScript de la librería: lee **tu plano**, y en tu plano no está.\n\nEs incómodo y es útil. En cuanto escribes `declare module 'avisos'`, TypeScript se fía de ti y revisa todo lo que uses contra lo que has contado."} arregla={"Añádela al plano. Mira en la documentación qué recibe:"} texto={"declare module 'avisos' {\n  export function avisar(texto: string): string;\n  export function cerrar(id: number): void;\n}"} />
 
 ## Ahora lo entiendes
 

@@ -1,5 +1,5 @@
 ---
-minutos: 11
+minutos: 13
 cabecera: 'JSX y React'
 pregunta: '`<Boton tamano="grnade" />`. En JavaScript, un botón raro. ¿Y aquí?'
 resumen: Cómo comprueba TypeScript el JSX, cómo se escriben las propiedades de un componente y qué tipos usan los hooks.
@@ -62,6 +62,20 @@ export const BOTON = "interface Props {\n  texto: string;\n  tamano?: 'normal' |
 - En minúscula, `<button>`, es una etiqueta. Sus propiedades salen de una tabla enorme.
 - En mayúscula, `<Boton>`, es tuyo. Salen de su primer parámetro.
 
+### Ver lo que hay detrás
+
+Estas dos líneas son la misma:
+
+```txt
+<Boton texto="Enviar" tamano="grande" />
+
+jsx(Boton, { texto: 'Enviar', tamano: 'grande' })
+```
+
+Con la segunda delante, todo lo que ya sabes vale. `Boton` es una función, y el objeto es su argumento. Si falta `texto`, es una propiedad que falta. Si sobra una, es una propiedad de más. Si `tamano` lleva una errata, es un literal que no cabe en su unión.
+
+No hay reglas nuevas para React. Hay una forma nueva de escribir una llamada.
+
 ### Preparar
 
 Archivos `.tsx`, `"jsx": "react-jsx"` y `npm install -D @types/react`. Las plantillas ya lo traen.
@@ -83,9 +97,22 @@ Una interfaz y desestructurar. No hace falta `React.FC`: no aporta nada que no d
 
 ### Que no se pueda escribir mal
 
-Dos formas distintas son una unión, no un montón de opcionales. Es la idea de la sección 12:
+Dos formas distintas son una unión, no un montón de opcionales. Es la idea de la sección 13:
 
 <Proyecto titulo="Error, con su remedio" enlaza={R} oculta={OC} archivos={{ ...B, 'aviso.tsx': "type Props =\n  | { tipo: 'ok'; texto: string }\n  | { tipo: 'error'; texto: string; reintentar: () => void };\n\nexport function Aviso(props: Props) {\n  return (\n    <p>\n      {props.texto}\n      {props.tipo === 'error' && <button onClick={props.reintentar}>Otra vez</button>}\n    </p>\n  );\n}\n\nexport const mal = <Aviso tipo=\"error\" texto=\"Sin conexión\" />;" }} espera={[2322]} dice="Falta `reintentar`. Un error sin salida no se puede ni escribir." />
+
+### Por qué `useState(null)` se queja
+
+`useState` es una función genérica, y deduce su hueco de lo que le das:
+
+| Escribes | Deduce | Después puedes guardar |
+|---|---|---|
+| `useState(0)` | `number` | Cualquier número |
+| `useState('')` | `string` | Cualquier texto |
+| `useState(null)` | `null` | Solo `null` |
+| `useState([])` | `never[]` | Solo listas vacías |
+
+En las dos últimas, el valor inicial no cuenta toda la historia. El compilador solo ve el principio. Cuéntale el resto tú: `useState<Usuario | null>(null)`, `useState<string[]>([])`.
 
 ### Componentes genéricos
 
@@ -101,7 +128,11 @@ Un `reducer` es una unión con etiqueta y un `switch`. No necesita React para pr
 
 ## ¿Por qué no compila?
 
-<Proyecto titulo="Un nombre de HTML" enlaza={R} oculta={OC} archivos={{ ...B, 'app.tsx': "export const App = () => <label for=\"correo\">Correo</label>;" }} espera={[2322]} dice="En React es `htmlFor`, porque `for` es una palabra de JavaScript. La tabla de etiquetas lo sabe, y te lo sugiere." />
+Una etiqueta escrita como en HTML:
+
+<Proyecto titulo="Un nombre de HTML" enlaza={R} oculta={OC} archivos={{ ...B, 'app.tsx': "export const App = () => <label for=\"correo\">Correo</label>;" }} espera={[2322]} />
+
+<PorQue mensaje={"`{ children: string; for: string }` no cabe en las propiedades de `<label>`. La propiedad `for` no existe ahí. ¿Querías decir `htmlFor`?"} porque={"JSX se parece a HTML, pero es JavaScript: acaba siendo un objeto con propiedades. React eligió nombres que no chocaran con las palabras del lenguaje. `for` es la de los bucles, y `class`, la de las clases. Por eso son `htmlFor` y `className`.\n\nTypeScript no sabe nada de esto por sí mismo. Lo sabe `@types/react`, que lleva una tabla con todas las etiquetas y lo que admite cada una."} arregla={"Usa el nombre de React:"} texto={"export const App = () => <label htmlFor=\"correo\">Correo</label>;"} />
 
 ## Ahora lo entiendes
 

@@ -1,5 +1,5 @@
 ---
-minutos: 7
+minutos: 9
 cabecera: 'Valores por defecto en los genéricos'
 pregunta: 'Casi siempre el error es un texto. ¿Hay que escribirlo cada vez?'
 resumen: Cómo dar un tipo por defecto a un genérico, en qué orden van y por qué unknown suele ser buen valor.
@@ -108,6 +108,19 @@ type Resultado<T, E = string> = { ok: true; valor: T } | { ok: false; error: E }
 - Pueden apoyarse en los anteriores: `<Entra, Sale = Entra>`.
 - Se combina con una condición: `<T extends object = {}>`. El valor por defecto tiene que cumplirla.
 
+### El menú del día
+
+En un restaurante pides «el menú» y te traen agua, salvo que digas otra cosa. No es que solo haya agua: es lo que quiere casi todo el mundo, y así no hay que preguntarlo cada vez.
+
+```ts
+type Resultado<T, E = string> = { ok: true; valor: T } | { ok: false; error: E };
+
+type Leer = Resultado<number>;                  // el error es un texto
+type Pagar = Resultado<number, 'sin-saldo'>;    // aquí quiero otro
+```
+
+Las dos líneas usan el mismo tipo. La primera no menciona el error, y quien la lee no se distrae con él.
+
 ### En las funciones, solo si no hay pista
 
 Primero se intenta deducir. El valor por defecto entra cuando **no hay de dónde sacarlo**. `crearEstado()` da `string`; `crearEstado(5)` da `number`.
@@ -134,9 +147,11 @@ Toca `simple`, `detallado`, `vacio` y `conNumero`.
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2344]} codigo={`interface Pagina<T extends object = string> {\n  elementos: T[];\n}`}>
-  <p>El valor por defecto no cumple su propia condición: <code>string</code> no es un <code>object</code>. Tendría que ser algo como <code>Record&lt;string, unknown&gt;</code>.</p>
-</Codigo>
+Una página de elementos que, si no se dice nada, lleva textos:
+
+<Codigo espera={[2344]} codigo={`interface Pagina<T extends object = string> {\n  elementos: T[];\n}`} />
+
+<PorQue mensaje={"El tipo `string` no cumple la condición `object`."} porque={"El hueco tiene dos reglas escritas juntas: «tiene que ser un objeto» y «si no me dices nada, será un `string`». Un `string` no es un objeto, así que la segunda incumple la primera.\n\nEl valor por defecto no tiene privilegios. Pasa por la misma puerta que los demás."} arregla={"Pon un valor por defecto que cumpla la condición. Este es «un objeto con lo que sea dentro»:"} codigo={"interface Pagina<T extends object = Record<string, unknown>> {\n  elementos: T[];\n}"} />
 
 ## Ahora lo entiendes
 

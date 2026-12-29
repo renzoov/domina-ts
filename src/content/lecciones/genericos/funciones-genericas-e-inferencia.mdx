@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 11
 cabecera: 'Funciones genéricas e inferencia'
 pregunta: 'Casi nunca escribes `<string>` al llamar. ¿Cómo adivina el compilador qué va en el hueco?'
 resumen: Cómo deduce TypeScript los parámetros de tipo, cuándo no puede y cuándo conviene escribirlos.
@@ -99,6 +99,22 @@ Al llamar a una función genérica, el compilador compara **lo que mandas** con 
 
 Va de izquierda a derecha. Primero los valores claros; después las funciones, que aprovechan lo que ya se sabe.
 
+### Despacio, con un ejemplo
+
+```ts
+function convertir<A, B>(lista: A[], cambio: (x: A) => B): B[] {
+  return lista.map(cambio);
+}
+const largos = convertir(['sol', 'mar'], (x) => x.length);
+```
+
+1. El primer argumento es `string[]` y el parámetro, `A[]`. Entonces `A` es `string`.
+2. Ya se puede mirar la función: `x` es un `A`, o sea, un `string`. Por eso no hay que anotarlo.
+3. `x.length` es un `number`. Entonces `B` es `number`.
+4. El resultado es `B[]`: `number[]`.
+
+Nadie ha escrito un solo tipo en la llamada.
+
 ### ¿Cuándo se escribe a mano?
 
 | Situación | Ejemplo |
@@ -131,9 +147,11 @@ Cambia `palabra.length` por `palabra.split('')` y sigue el cambio hasta `textos`
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2558]} codigo={`function crear<Datos, Clave>(clave: Clave): [Clave, Datos | null] {\n  return [clave, null];\n}\n\nconst caja = crear<string>('ana');`}>
-  <p>«Se esperaban 2 tipos y hay 1». Al escribir uno hay que escribirlos todos: <code>crear&lt;string, string&gt;('ana')</code>.</p>
-</Codigo>
+Se escribe un hueco y se espera que el otro se deduzca:
+
+<Codigo espera={[2558]} codigo={`function crear<Datos, Clave>(clave: Clave): [Clave, Datos | null] {\n  return [clave, null];\n}\n\nconst caja = crear<string>('ana');`} />
+
+<PorQue mensaje={"Se esperaban 2 tipos y hay 1."} porque={"La función tiene dos huecos, `Datos` y `Clave`. `Clave` se puede deducir de `'ana'`. `Datos` no, porque solo aparece en la salida, así que hay que escribirlo.\n\nEn cuanto escribes uno, el compilador entiende que los escribes tú todos. Los huecos son como los argumentos de una función: si pide dos y mandas uno, falta uno."} arregla={"Escribe los dos:"} codigo={"function crear<Datos, Clave>(clave: Clave): [Clave, Datos | null] {\n  return [clave, null];\n}\n\nconst caja = crear<string, string>('ana');"} />
 
 ## Ahora lo entiendes
 

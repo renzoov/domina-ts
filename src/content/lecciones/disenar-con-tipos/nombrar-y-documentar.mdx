@@ -1,5 +1,5 @@
 ---
-minutos: 8
+minutos: 9
 cabecera: 'Nombrar y documentar: TSDoc'
 pregunta: '`duracion: number`. ¿Segundos, minutos o días?'
 resumen: Cómo elegir nombres para tus tipos y escribir comentarios TSDoc que aparecen en el editor sin repetir lo que ya dice el tipo.
@@ -142,9 +142,9 @@ Pasa el cursor por `repetir` y mira su tipo. En tu editor verás también el com
 
 Al revés: esto **sí** compila, y la documentación miente.
 
-<Codigo codigo={`/**\n * @param espera - En segundos.\n * @returns El nombre del usuario.\n */\nfunction cargar(id: number): string[] {\n  return ['Ana', 'nivel ' + id];\n}`}>
-  <p>Ni existe <code>espera</code>, ni devuelve un nombre. El compilador no lee los comentarios. Por eso, cuanto más esté en el tipo y menos en el texto, mejor.</p>
-</Codigo>
+<Codigo codigo={`/**\n * @param espera - En segundos.\n * @returns El nombre del usuario.\n */\nfunction cargar(id: number): string[] {\n  return ['Ana', 'nivel ' + id];\n}`} />
+
+<PorQue mensaje={"No hay ninguno, y ese es el problema."} porque={"El comentario habla de un parámetro `espera` que no existe y promete un nombre, cuando sale una lista de textos. Alguien cambió la función y se olvidó del comentario.\n\nEl compilador no lee los comentarios. Todo lo que cuentes ahí puede quedarse viejo sin que nadie avise. Lo que cuentes **en el tipo**, no."} arregla={"Pasa al tipo todo lo que se pueda, y deja en el comentario lo que el tipo no sabe decir:"} codigo={"interface Ficha {\n  nombre: string;\n  /** Empieza en 1. Sube cada 100 puntos. */\n  nivel: number;\n}\n\nfunction cargarFicha(id: number): Ficha {\n  return { nombre: 'Ana', nivel: id };\n}"} />
 
 ## Ahora lo entiendes
 

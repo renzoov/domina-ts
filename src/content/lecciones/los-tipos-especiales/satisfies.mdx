@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 11
 version: '4.9'
 cabecera: '`satisfies`: comprobar sin perder detalle'
 pregunta: 'Quieres que revisen tu objeto, pero no que olviden lo que lleva. ¿Se puede?'
@@ -112,6 +112,16 @@ El mismo objeto, tres formas:
 | `v satisfies T` | Sí | El de `v` |
 | `v as T` | Casi no | `T` |
 
+### El control del aeropuerto
+
+En el control miran que tu maleta cumpla las normas. Si cumple, te la devuelven **tal cual**, con todo lo que llevaba.
+
+- `satisfies` es ese control.
+- Una anotación, `const x: T`, es cambiar tu maleta por una caja en la que pone «maleta reglamentaria». También cumple, pero ya no se ve qué hay dentro.
+- `as` es pasar por un lado diciendo «no se preocupe, cumple».
+
+Con unos colores se nota. Anotado como `Record<string, string>`, `colores.rjo` compila. Con `satisfies`, el compilador recuerda que solo hay `rojo` y `azul`, y te avisa.
+
 ### Además, da contexto
 
 El tipo que escribes ayuda a entender el valor. `tono: 'claro'` se queda en `'claro'`, sin ensancharse a `string`, porque se espera una de dos opciones. Y el editor te sugiere las propiedades mientras escribes.
@@ -140,9 +150,11 @@ Escribe mal un `tono`, o quita un `texto`. Después cambia `satisfies` por una a
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={`const saludo = { texto: 'Hola' } satisfies { texto: string };\n\nconst exacto: { texto: 'Hola' } = saludo;`}>
-  <p><code>satisfies</code> conserva lo que el valor tenía, y una propiedad normal se ensancha: <code>texto</code> es <code>string</code>. Si lo quieres exacto, añade <code>as const</code> antes.</p>
-</Codigo>
+El saludo se comprueba con `satisfies`, y luego se pide que sea exactamente `'Hola'`:
+
+<Codigo espera={[2322]} codigo={`const saludo = { texto: 'Hola' } satisfies { texto: string };\n\nconst exacto: { texto: 'Hola' } = saludo;`} />
+
+<PorQue mensaje={"`{ texto: string }` no cabe en `{ texto: 'Hola' }`. Los tipos de `texto` no son compatibles: `string` no cabe en `'Hola'`."} porque={"`satisfies` pregunta «¿cabe?» y no toca nada más. El tipo del saludo se decide como siempre, y una propiedad de un objeto normal se puede cambiar. Por eso queda `string`.\n\nEn la lección, `tono: 'claro'` sí se conservó. La diferencia es que allí el tipo pedía una de dos opciones exactas. Aquí pide un `string` cualquiera, y no hay motivo para guardar el texto exacto."} arregla={"Añade `as const` antes de `satisfies`. Lo exacto lo pide `as const`; la comprobación la hace `satisfies`:"} codigo={"const saludo = { texto: 'Hola' } as const satisfies { texto: string };\n\nconst exacto: { texto: 'Hola' } = saludo;"} />
 
 ## Ahora lo entiendes
 

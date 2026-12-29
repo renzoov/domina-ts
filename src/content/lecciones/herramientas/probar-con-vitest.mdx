@@ -1,5 +1,5 @@
 ---
-minutos: 10
+minutos: 11
 cabecera: 'Probar con Vitest'
 pregunta: 'Si los tipos están bien, ¿para qué quieres pruebas? ¿Y se puede probar un tipo?'
 resumen: Qué prueban las pruebas que los tipos no ven, cómo escribirlas con Vitest y cómo comprobar los propios tipos.
@@ -129,9 +129,11 @@ Prueba los bordes de esta función. ¿Qué pasa con `rango(3, 1)`?
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2578]} codigo={`const doble = (n: number) => n * 2;\n\n// @ts-expect-error: no acepta textos\ndoble(4);`}>
-  <p>Prometiste un error, y no lo hay. Es lo que quieres: si alguien afloja el tipo, esta prueba lo delata.</p>
-</Codigo>
+Una prueba que dice «esto no debe compilar», y sí compila:
+
+<Codigo espera={[2578]} codigo={`const doble = (n: number) => n * 2;\n\n// @ts-expect-error: no acepta textos\ndoble(4);`} />
+
+<PorQue mensaje={"Este `@ts-expect-error` no se usa."} porque={"El comentario es una apuesta: «en la línea siguiente hay un error». `doble(4)` está bien escrito, así que has perdido la apuesta, y te lo dice.\n\nEso es lo que lo convierte en una prueba. Si mañana alguien cambia el parámetro a `any`, `doble('4')` dejaría de fallar, y este aviso aparecería para contártelo."} arregla={"Prueba el caso que de verdad debe fallar:"} codigo={"const doble = (n: number) => n * 2;\n\n// @ts-expect-error: no acepta textos\ndoble('4');"} />
 
 ## Ahora lo entiendes
 

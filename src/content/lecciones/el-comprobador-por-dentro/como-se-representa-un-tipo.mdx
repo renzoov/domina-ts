@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 10
 pregunta: 'Escribes `"si" | "no"` y el error dice `"no" | "si"`. ¿Quién le ha dado la vuelta?'
 resumen: Qué guarda el compilador de cada tipo, por qué hay uno solo de cada unión y cómo simplifica lo que escribes antes de usarlo.
 ejercicios:
@@ -151,9 +151,11 @@ La fábrica de uniones, en pequeño:
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[2322]} codigo={`interface Gato { clase: 'gato' }\ninterface Perro { clase: 'perro' }\n\nconst mascota: Gato & Perro = { clase: 'gato' };`}>
-  <p>Escribiste <code>Gato & Perro</code> y el mensaje habla de <code>never</code>. Al construirlo, el compilador vio que <code>clase</code> tendría que ser dos textos a la vez, y lo redujo. La última línea del mensaje lo cuenta.</p>
-</Codigo>
+Una mascota que tiene que ser gato y perro a la vez:
+
+<Codigo espera={[2322]} codigo={`interface Gato { clase: 'gato' }\ninterface Perro { clase: 'perro' }\n\nconst mascota: Gato & Perro = { clase: 'gato' };`} />
+
+<PorQue mensaje={"`string` no cabe en `never`."} porque={"Escribiste `Gato & Perro`, y el mensaje habla de `never`. Al construir el tipo, el compilador vio que `clase` tendría que ser dos textos distintos al mismo tiempo. Eso es imposible, y lo guardó como lo que es: un tipo sin ningún valor.\n\nEl mensaje enseña lo **guardado**, no lo que tecleaste."} arregla={"Seguramente querías «gato **o** perro»:"} codigo={"interface Gato { clase: 'gato' }\ninterface Perro { clase: 'perro' }\n\nconst mascota: Gato | Perro = { clase: 'gato' };"} />
 
 ## Ahora lo entiendes
 

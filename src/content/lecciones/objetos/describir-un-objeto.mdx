@@ -1,5 +1,5 @@
 ---
-minutos: 9
+minutos: 11
 cabecera: 'Describir un objeto'
 pregunta: 'Una función recibe `usuario`. ¿Qué lleva dentro? En JavaScript hay que ir a mirarlo.'
 resumen: Cómo describir la forma de un objeto en TypeScript, con propiedades, objetos dentro de objetos y métodos.
@@ -129,6 +129,12 @@ interface Usuario { nombre: string; direccion: Direccion }
 
 Una función dentro de un objeto se escribe con paréntesis: `saludar(): string`. Se lee «`saludar`, sin parámetros, devuelve un texto».
 
+### Un tipo es un acuerdo
+
+La interfaz funciona en dos direcciones. A quien **escribe** la función le asegura que `producto.precio` estará ahí y será un número. A quien la **usa** le dice qué tiene que mandar.
+
+Si alguien cambia `precio` por `importe` en la interfaz, se subrayan todos los sitios que seguían usando el nombre viejo. Ese aviso es la razón para escribirla.
+
 ### Lo que se deduce, no se escribe
 
 `const taza = { nombre: 'Taza', precio: 8 }` ya tiene tipo. Escribe la interfaz cuando otra parte del programa necesite saber qué esperar: los parámetros, sobre todo.
@@ -147,9 +153,11 @@ Toca `direccion` y `saludar`. Borra `edad` del objeto y mira qué mensaje sale y
 
 ## ¿Por qué no compila?
 
-<Codigo espera={[18046]} codigo={`function precio(producto: unknown) {\n  return producto.precio;\n}`}>
-  <p>«<code>producto</code> es <code>unknown</code>»: no se sabe qué es, así que no se puede entrar. Describe lo que esperas: <code>{'producto: { precio: number }'}</code>.</p>
-</Codigo>
+La función solo quiere leer el precio del producto que recibe:
+
+<Codigo espera={[18046]} codigo={`function precio(producto: unknown) {\n  return producto.precio;\n}`} />
+
+<PorQue mensaje={"`producto` es de tipo `unknown`."} porque={"`unknown` quiere decir «puede ser cualquier cosa»: un producto, un número o nada. Si fuera `null`, leer `.precio` rompería el programa.\n\nEl compilador no te deja entrar en algo que no conoce. Y no es que el objeto esté mal: es que **nadie le ha dicho** cómo es."} arregla={"Describe lo que la función necesita. No hace falta poner todo lo que tiene un producto, solo lo que vas a usar:"} codigo={"function precio(producto: { precio: number }) {\n  return producto.precio;\n}\nprecio({ precio: 8 });"} />
 
 ## Ahora lo entiendes
 
