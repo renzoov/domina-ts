@@ -1,0 +1,173 @@
+---
+minutos: 9
+pregunta: 'Escribes `"si" | "no"` y el error dice `"no" | "si"`. ¿Quién le ha dado la vuelta?'
+resumen: Qué guarda el compilador de cada tipo, por qué hay uno solo de cada unión y cómo simplifica lo que escribes antes de usarlo.
+ejercicios:
+  - id: simplifica
+    tipo: compilador
+    enunciado: 'El checker simplifica antes de guardar. ¿Qué queda?'
+    codigo: |-
+      type A = 'si' | 'no' | string;
+      type B = string & number;
+      declare const a: A;
+      declare const b: B;
+    preguntas:
+      - { nombre: a, vez: 1, opciones: ['string', "'si' | 'no' | string", "'si' | 'no'"] }
+      - { nombre: b, vez: 1, opciones: ['string & number', 'never', 'string | number'] }
+    bien: 'Los textos sueltos ya estaban en `string`. Y nada es texto y número a la vez.'
+    mal: 'Piensa en conjuntos: ¿qué añade `si` a todos los textos?'
+  - id: mismo
+    tipo: opciones
+    enunciado: '`type A = 1 | 2` y `type B = 2 | 1`. Por dentro, ¿cuántas uniones hay?'
+    opciones: ['Una', 'Dos iguales', 'Dos distintas']
+    correcta: 0
+    bien: 'Se ordena por número interno y se busca si ya existe.'
+    mal: 'El orden en que las escribes no significa nada.'
+  - id: union
+    tipo: compila
+    enunciado: 'Escribe `union`: recibe nombres de tipos y devuelve uno solo, sin repetidos, sin `never` y en orden alfabético, unidos por ` | `. Si no queda nada, `never`.'
+    inicio: |-
+      function union(...tipos) {
+        return tipos.join(' | ');
+      }
+    solucion: |-
+      function union(...tipos: string[]): string {
+        const quedan = new Set(tipos.filter((t) => t !== 'never'));
+        return [...quedan].sort().join(' | ') || 'never';
+      }
+    prueba: |-
+      const r: string = union('si', 'no', 'si', 'never');
+      console.log(r);
+      console.log(union('never'), union(), union('a', 'b') === union('b', 'a'));
+    salida: "no | si\nnever never true"
+    pistas:
+      - 'Un `Set` quita los repetidos.'
+      - '`never` es el conjunto vacío: unirlo no añade nada.'
+      - 'Un texto vacío es falso: `|| ''never''`.'
+    bien: 'Al ordenar siempre igual, dos uniones iguales dan el mismo resultado.'
+    mal: 'Prueba a quedarte sin ninguno.'
+---
+
+export const FORMAS = `export let a: 'si' | 'no';
+export let b: 'no' | 'si';
+export let c: 'si' | string;
+export let d: string;
+export let e: string & number;
+export let f: { x: number };
+export let g: { x: number };`;
+export const VER = `import { API, TypeFlags } from 'typescript/sync';
+
+const api = new API();
+const foto = api.createSnapshot({
+  createPrograms: [{ rootFiles: ['formas.ts'], compilerOptions: { strict: true } }],
+});
+const { program, checker } = foto.getProjects()[0]!;
+const archivo = checker.getSymbolAtLocation(program.getSourceFile('formas.ts')!)!;
+
+for (const s of checker.getExportsOfModule(archivo)) {
+  const t = checker.getTypeOfSymbol(s);
+  console.log(s.name, 'número', t.id, TypeFlags[t.flags], checker.typeToString(t));
+}
+api.close();`;
+export const MINI = `interface Tipo { id: number; nombre: string; de?: Tipo[] }
+
+let siguiente = 1;
+const crea = (nombre: string, de?: Tipo[]): Tipo => ({ id: siguiente++, nombre, de });
+
+const si = crea("'si'"), no = crea("'no'"), quiza = crea("'quiza'");
+
+const hechas = new Map<string, Tipo>();
+function union(...tipos: Tipo[]): Tipo {
+  // Aplanar, quitar repetidos y ordenar por número
+  const de = [...new Set(tipos.flatMap((t) => t.de ?? [t]))].sort((a, b) => a.id - b.id);
+  if (de.length === 1) return de[0]!;
+  const clave = de.map((t) => t.id).join();
+  let ya = hechas.get(clave);
+  if (!ya) hechas.set(clave, (ya = crea(de.map((t) => t.nombre).join(' | '), de)));
+  return ya;
+}
+
+const a = union(si, no);
+const b = union(no, si);
+console.log(a.nombre, '· el mismo objeto:', a === b);
+console.log(union(quiza, b, si).nombre);
+console.log(union(si, si).nombre);`;
+
+## Míralo
+
+Le preguntamos al compilador qué guarda de cada uno de estos tipos:
+
+<Proyecto titulo="El carné de cada tipo" oculta={['package.json', 'tsconfig.json']} archivos={{ 'package.json': '{ "type": "module" }', 'tsconfig.json': '{ "compilerOptions": { "module": "nodenext", "types": ["node"], "noEmit": true } }', 'formas.ts': FORMAS, 'ver.ts': VER }} enlaza={['typescript=ts7', '@types/node']} corre="ver.ts" abre="formas.ts" calla dice="`a` y `b` llevan **el mismo número**: son un solo tipo. `c` y `d`, también. Y `f` y `g`, que se escriben igual, son dos." />
+
+## Pruébalo
+
+<Prueba titulo="Lo que escribes y lo que queda" mira="x" opciones={[
+  { v: 'Unión', codigo: `declare const x: 'si' | 'no' | 'si';`, dice: 'Sin repetidos.' },
+  { v: 'Con string', codigo: `declare const x: 'si' | 'no' | string;`, dice: '`string` ya los contiene. Los dos textos se pierden, y con ellos las sugerencias del editor.' },
+  { v: 'Imposible', codigo: `declare const x: string & number;`, dice: 'Ningún valor cumple las dos cosas: `never`.' },
+  { v: 'Con never', codigo: `declare const x: number | never;`, dice: 'Unir con el vacío no añade nada.' },
+]} />
+
+## La idea
+
+Para el compilador, un tipo es un objeto normal y corriente, con unas pocas propiedades:
+
+| Guarda | Para qué |
+|---|---|
+| Un número | Distinguirlo de los demás |
+| Sus marcas (*flags*) | Saber de qué clase es: `String`, `Union`, `Object`… |
+| Su símbolo | Encontrar sus propiedades |
+| Lo suyo | Una unión, sus partes; un literal, su valor |
+
+### Uno solo de cada
+
+Comparar dos uniones de cien textos sería lento. Así que, antes de crear una, el compilador aplana, quita repetidos, **ordena por número** y mira si ya la tiene. Si la tiene, devuelve la misma.
+
+A partir de ahí, saber si dos uniones son iguales es comparar dos números.
+
+Eso responde a la pregunta del principio. El mensaje no enseña lo que escribiste, sino lo que se guardó, y en su orden.
+
+### Los objetos no se juntan
+
+`{ x: number }` escrito dos veces son dos tipos distintos. Encajan entre sí porque se **comparan** pieza a pieza, no porque sean el mismo. Esa comparación cuesta, y la verás en la cuarta lección.
+
+### El nombre es un adorno
+
+Cuando escribes `type Respuesta = 'si' | 'no'`, el tipo guarda además el alias, para poder enseñártelo en los mensajes. No cambia nada más. Una `interface`, en cambio, es un tipo con nombre propio.
+
+### Dos versiones de un literal
+
+El `'si'` de `const r = 'si'` es *fresco*: recién escrito. Si pasa a un `let`, se ensancha a `string`. El de `as const` no lo es, y no se ensancha. Son dos objetos distintos que se ven igual:
+
+<Codigo espera={[2322]} codigo={`const fresco = 'si';\nconst fijo = 'si' as const;\n\nlet a = fresco;\nlet b = fijo;\na = 'no';\nb = 'no';`}>
+  <p><code>a</code> es <code>string</code>; <code>b</code> sigue siendo <code>"si"</code>.</p>
+</Codigo>
+
+## El código
+
+La fábrica de uniones, en pequeño:
+
+<Editor archivo="union.ts" codigo={MINI} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={`interface Gato { clase: 'gato' }\ninterface Perro { clase: 'perro' }\n\nconst mascota: Gato & Perro = { clase: 'gato' };`}>
+  <p>Escribiste <code>Gato & Perro</code> y el mensaje habla de <code>never</code>. Al construirlo, el compilador vio que <code>clase</code> tendría que ser dos textos a la vez, y lo redujo. La última línea del mensaje lo cuenta.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Nadie le dio la vuelta: la unión se guarda ordenada por número interno, no por cómo la escribiste. A cambio, hay una sola, y compararla es instantáneo.
+
+<Resumen>
+
+## En resumen
+
+- Un tipo es un objeto con número y marcas.
+- De cada unión hay una sola, ordenada.
+- Antes de guardar, se simplifica.
+- Dos objetos iguales son dos tipos que encajan.
+
+<Esquema slot="dibujo" pares={[["`'a' | 'b' | 'a'`", "`'a' | 'b'`"], ["`'a' | string`", '`string`'], ['`string & number`', '`never`']]} />
+
+</Resumen>

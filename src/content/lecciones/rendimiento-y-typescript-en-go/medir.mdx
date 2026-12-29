@@ -1,0 +1,197 @@
+---
+minutos: 9
+cabecera: 'Medir: `--extendedDiagnostics` y trazas'
+pregunta: 'El proyecto tarda cuarenta segundos en comprobarse. ¿Por qué archivo empiezas a mirar?'
+resumen: Cómo leer el informe de tiempos de TypeScript, cómo encontrar el archivo y la línea culpables con una traza y qué arreglar primero.
+ejercicios:
+  - id: lee
+    tipo: opciones
+    enunciado: '¿Qué harías primero?'
+    texto: |-
+      Files:            4210
+      Lines:         1893044
+      Types:           61022
+      Parse time:     9.121s
+      Bind time:      1.480s
+      Check time:     1.904s
+      Total time:    12.733s
+    opciones: ['Simplificar los tipos', 'Mirar por qué entran tantos archivos', 'Añadir más checkers']
+    correcta: 1
+    bien: 'Casi todo el tiempo se va en leer. Los tipos no son el problema.'
+    mal: '¿Cuál de los tiempos es el grande?'
+  - id: orden
+    tipo: ordena
+    enunciado: 'Ordena la investigación.'
+    pasos: ['Medir con `--extendedDiagnostics`', 'Ver qué fase se lleva el tiempo', 'Sacar una traza con `--generateTrace`', 'Cambiar una sola cosa', 'Volver a medir']
+    bien: 'Una cosa cada vez, y con números antes y después.'
+    mal: 'La traza ayuda cuando ya sabes que el problema es comprobar.'
+  - id: informe
+    tipo: compila
+    enunciado: 'Escribe `masLenta`: recibe el informe y devuelve el nombre de la fase que más tarda, sin contar `Total`. Si no hay ninguna, `null`.'
+    inicio: |-
+      function masLenta(informe) {
+        return informe.split('\n')[0];
+      }
+    solucion: |-
+      function masLenta(informe: string): string | null {
+        let fase: string | null = null;
+        let max = -1;
+        for (const [, nombre, segundos] of informe.matchAll(/^(\w+) time:\s+([\d.]+)s$/gm)) {
+          if (!nombre || nombre === 'Total') continue;
+          if (Number(segundos) > max) {
+            max = Number(segundos);
+            fase = nombre;
+          }
+        }
+        return fase;
+      }
+    prueba: |-
+      const r: string | null = masLenta(`Files:             291
+      Types:           38818
+      Parse time:     0.053s
+      Check time:     1.152s
+      Total time:     1.226s`);
+      console.log(r, masLenta('Files: 3'));
+    salida: 'Check null'
+    pistas:
+      - '`matchAll` con `/^(\w+) time:\s+([\d.]+)s$/gm` da una coincidencia por cada fase.'
+      - 'Cada coincidencia trae el texto entero, el nombre y los segundos.'
+      - 'Sáltate `Total` y guarda la mayor.'
+    bien: 'Un informe que se lee solo. Buena idea para la integración continua.'
+    mal: '`Total` siempre es la más larga: no cuenta.'
+---
+
+export const INFORME = `Files:             291
+Lines:           60216
+Identifiers:     54424
+Symbols:         65780
+Types:           38818
+Instantiations:  47412
+Memory used:    45501K
+Config time:    0.004s
+Parse time:     0.053s
+Bind time:      0.015s
+Check time:     0.152s
+Total time:     0.226s`;
+export const TRAZA = `interface Suceso { nombre: string; archivo: string; ms: number }
+
+// Lo que hay dentro de una traza, resumido
+const traza: Suceso[] = [
+  { nombre: 'checkSourceFile', archivo: 'sucesos.ts', ms: 5530 },
+  { nombre: 'checkSourceFile', archivo: 'lib.dom.d.ts', ms: 186 },
+  { nombre: 'checkExpression', archivo: 'sucesos.ts', ms: 83 },
+  { nombre: 'checkSourceFile', archivo: 'carrito.ts', ms: 9 },
+  { nombre: 'createSourceFile', archivo: 'sucesos.ts', ms: 2 },
+];
+
+const total = traza
+  .filter((s) => s.nombre === 'checkSourceFile')
+  .sort((a, b) => b.ms - a.ms);
+const suma = total.reduce((n, s) => n + s.ms, 0);
+
+for (const s of total) {
+  const parte = Math.round((s.ms / suma) * 100);
+  console.log(\`\${String(parte).padStart(3)} %  \${s.archivo}\`);
+}`;
+
+## Míralo
+
+`npx tsc --extendedDiagnostics`, en un proyecto de doscientos archivos pequeños. Recórrelo:
+
+<Recorre texto titulo="Leer el informe" codigo={INFORME} pasos={[
+  { l: 1, dice: '291 archivos, y tú tienes 201. Los otros son los que describen JavaScript y el navegador.' },
+  { l: 5, dice: 'Tipos creados. Si se dispara sin que haya crecido tu código, hay un tipo caro.' },
+  { l: 6, dice: 'Genéricos rellenados. Si es de millones, busca recursión o tipos mapeados sobre algo enorme.' },
+  { l: 9, dice: 'Leer y hacer los árboles. Si es lo que más tarda, el problema es **cuántos** archivos entran.' },
+  { l: 11, dice: 'Comprobar. Si es lo que más tarda, el problema está en los **tipos**.' },
+]} />
+
+## Pruébalo
+
+El mismo proyecto y la misma orden, con una sola opción más, `--skipLibCheck`:
+
+| | Normal | Con `skipLibCheck` |
+|---|---|---|
+| Tipos | 38.818 | 4.623 |
+| Comprobar | 0,152 s | 0,013 s |
+| Total | 0,226 s | 0,083 s |
+
+No revisa los `.d.ts` por dentro, ni los de tus dependencias. Los sigue **usando** para comprobar tu código. Casi todos los proyectos la llevan. A cambio, no te enterarás si dos librerías se contradicen.
+
+## La idea
+
+### Primero, ¿qué fase?
+
+| Lo que más tarda | Mira |
+|---|---|
+| `Config` o `Parse` | Qué archivos entran: `include`, `types`, carpetas de más |
+| `Check` | Los tipos |
+| `Emit` | El `target` y los `.d.ts` |
+
+Para saber por qué está un archivo dentro, `--explainFiles` lo dice de cada uno. Más de una vez aparece una carpeta `dist` o un paquete entero que nadie usa.
+
+### Después, ¿qué archivo?
+
+```txt
+npx tsc --noEmit --incremental false --generateTrace traza
+```
+
+Crea una carpeta con lo que hizo el compilador, momento a momento:
+
+- `trace.json`: qué hizo y cuánto tardó. Se abre en [ui.perfetto.dev](https://ui.perfetto.dev), arrastrando el archivo. No sale de tu navegador.
+- `types_0.json`, `types_1.json`…: los tipos que creó cada trabajador.
+- `legend.json`: qué archivo va con cuál.
+
+Verás barras. Busca las largas:
+
+- **`checkSourceFile`**: cuánto costó cada archivo.
+- **`checkExpression`** y **`checkVariableDeclaration`**: qué trozo de él. Traen `pos` y `end`, la posición en el texto.
+- **`structuredTypeRelatedTo`**: dos tipos grandes que se comparan.
+
+### Un caso real
+
+Es la traza de la unión de 1500 variantes de la lección anterior. Las primeras líneas, ordenadas por tiempo:
+
+```txt
+5530 ms  checkSourceFile   sucesos.ts
+ 186 ms  checkSourceFile   lib.dom.d.ts
+  83 ms  checkExpression   sucesos.ts, 62803 a 62820
+  41 ms  checkExpression   sucesos.ts, 69486 a 69503
+```
+
+Un archivo se lleva el 97 %. Y dentro no hay **una** expresión lenta, sino cientos parecidas: los `if`. Eso ya te dice qué cambiar.
+
+### Cuando mides
+
+- Repite dos o tres veces. La primera es más lenta, porque lee del disco.
+- `--singleThreaded` da números más fáciles de comparar entre sí.
+- Fíjate en **tipos** e **instanciaciones** además de en los segundos: no dependen de lo ocupado que esté tu ordenador.
+
+## El código
+
+De una traza, lo que interesa es quién se lleva la mayor parte:
+
+<Editor archivo="traza.ts" codigo={TRAZA} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2589]} codigo={`type Gira<T> = T extends string ? Gira<\`\${T}!\`> : never;\n\ntype Fin = Gira<'hola'>;`}>
+  <p>«Es demasiado profunda y puede ser infinita». Es la alarma más clara de que un tipo cuesta demasiado: el compilador ha puesto el límite por ti. Aquí siempre hay un texto, así que nunca para.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Por ninguno todavía. Primero pregunta **qué fase** se lleva los cuarenta segundos. Si es comprobar, saca una traza y ordena por archivo. Casi siempre hay uno o dos que cuestan más que todos los demás juntos.
+
+<Resumen>
+
+## En resumen
+
+- `--extendedDiagnostics` dice qué fase tarda.
+- `--generateTrace` dice qué archivo y qué trozo.
+- `skipLibCheck` ahorra revisar los `.d.ts`.
+- Cambia una cosa y vuelve a medir.
+
+<Esquema slot="dibujo" camino={['¿Qué fase?', '¿Qué archivo?', '¿Qué trozo?', 'Un cambio', 'Medir otra vez']} />
+
+</Resumen>

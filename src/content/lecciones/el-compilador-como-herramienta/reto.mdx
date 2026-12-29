@@ -1,0 +1,109 @@
+---
+minutos: 18
+cabecera: 'Reto: el compilador como herramienta'
+pregunta: 'Has llegado al último Reto. ¿Te atreves a escribir la herramienta que revise el código de los demás?'
+resumen: Reto de la sección 24 y cierre de la ruta 3. Elige la herramienta adecuada y escribe un linter con reglas, tipos y avisos ordenados.
+ejercicios:
+  - { id: coincide, tipo: opciones, enunciado: 'El editor marca un error y `npx tsc` no. ¿Qué miras primero?', opciones: ['Si usan la misma versión y el mismo `tsconfig`', 'Si el código está bien', 'Si hay que reinstalar el sistema'], correcta: 0, bien: 'Es el mismo compilador: lo distinto es lo que mira.', mal: 'Los dos preguntan al mismo programa.' }
+  - { id: tipos, tipo: opciones, enunciado: 'Una regla: «no compares con `==` un número y un texto». ¿Qué necesita?', opciones: ['Solo el texto', 'Solo el árbol', 'El árbol y el checker'], correcta: 2, bien: 'El árbol encuentra el `==`; el checker dice qué hay a cada lado.', mal: '`a == b`: ¿qué son `a` y `b`?' }
+  - { id: mapa, tipo: opciones, enunciado: 'Un *content mapper* traduce bien, pero no entrega el mapa. ¿Qué falla?', opciones: ['No se encuentran los errores', 'Los errores no saben a qué parte del archivo original señalar', 'El programa no se ejecuta'], correcta: 1, bien: 'Comprobar sabe. Volver, no.', mal: '¿Para qué servían esas posiciones?' }
+  - id: detective
+    tipo: detective
+    enunciado: 'Un buscador de `any` que siempre encuentra cero. ¿En qué línea se queda corto?'
+    codigo: |-
+      interface Nodo { clase: string; hijos: Nodo[] }
+      const arbol: Nodo = { clase: 'archivo', hijos: [{ clase: 'funcion', hijos: [{ clase: 'any', hijos: [] }] }] };
+
+      function cuenta(n: Nodo): number {
+        const aqui = n.clase === 'any' ? 1 : 0;
+        return aqui + n.hijos.filter((h) => h.clase === 'any').length;
+      }
+
+      console.log(cuenta(arbol));
+    linea: 6
+    salida: '0'
+    bien: 'Mira a los hijos, pero no baja a los nietos. Faltaba llamarse a sí misma.'
+    mal: 'El `any` está dentro de la función, que está dentro del archivo.'
+  - id: linter
+    tipo: compila
+    enunciado: 'Escribe `revisa(arbol, reglas)`. Cada regla dice qué `clase` mira y `comprueba` el nodo: devuelve un aviso o `undefined`. Recorre todo el árbol y devuelve los avisos como `línea: aviso (regla)`, ordenados por línea y, en la misma, por el nombre de la regla. Una regla que se rompe **no** para a las demás: su aviso es `falló`.'
+    inicio: |-
+      interface Nodo { clase: string; linea: number; texto: string; hijos: Nodo[] }
+
+      function revisa(arbol, reglas) {
+        return [];
+      }
+    solucion: |-
+      interface Nodo { clase: string; linea: number; texto: string; hijos: Nodo[] }
+      interface Regla { clase: string; comprueba: (nodo: Nodo) => string | undefined }
+
+      function revisa(arbol: Nodo, reglas: Readonly<Record<string, Regla>>): string[] {
+        const avisos: { linea: number; regla: string; texto: string }[] = [];
+
+        function mira(nodo: Nodo, regla: Regla): string | undefined {
+          try {
+            return regla.comprueba(nodo);
+          } catch {
+            return 'falló';
+          }
+        }
+        function visita(nodo: Nodo) {
+          for (const [nombre, regla] of Object.entries(reglas)) {
+            if (regla.clase !== nodo.clase) continue;
+            const texto = mira(nodo, regla);
+            if (texto !== undefined) avisos.push({ linea: nodo.linea, regla: nombre, texto });
+          }
+          nodo.hijos.forEach(visita);
+        }
+
+        visita(arbol);
+        return avisos
+          .sort((a, b) => a.linea - b.linea || a.regla.localeCompare(b.regla))
+          .map((a) => `${a.linea}: ${a.texto} (${a.regla})`);
+      }
+    prueba: |-
+      const n = (clase: string, linea: number, texto: string, ...hijos: Nodo[]): Nodo => ({ clase, linea, texto, hijos });
+      const arbol = n('archivo', 1, '',
+        n('funcion', 5, 'x', n('tipo', 5, 'any'), n('tipo', 6, 'string')),
+        n('variable', 2, 'var', n('tipo', 2, 'any')));
+      const r: string[] = revisa(arbol, {
+        'sin-any': { clase: 'tipo', comprueba: (t) => (t.texto === 'any' ? 'usa unknown' : undefined) },
+        'nombre-claro': { clase: 'funcion', comprueba: (f) => (f.texto.length < 3 ? `«${f.texto}» es corto` : undefined) },
+        rota: { clase: 'variable', comprueba: () => { throw new Error('ups'); } },
+      });
+      console.log(r.join('\n'));
+      console.log(revisa(arbol, {}).length);
+    salida: "2: falló (rota)\n2: usa unknown (sin-any)\n5: «x» es corto (nombre-claro)\n5: usa unknown (sin-any)\n0"
+    pistas:
+      - 'Empieza por el tipo `Regla`: una `clase` y una función `comprueba` que recibe un `Nodo`.'
+      - 'Una función interna `visita` recorre el árbol: prueba las reglas de esa clase y sigue con los hijos.'
+      - 'Guarda los avisos como objetos, con su línea y su regla. El texto se monta al final, después de ordenar.'
+      - 'Envuelve solo la llamada a `comprueba` en un `try`.'
+      - 'Para ordenar por dos cosas: `a.linea - b.linea || a.regla.localeCompare(b.regla)`.'
+    bien: 'Un linter de verdad: reglas sueltas, un solo recorrido y ninguna regla capaz de estropear a las demás. Has terminado las tres rutas.'
+    mal: 'Revisa el orden de los avisos y qué pasa cuando una regla lanza un error.'
+---
+
+## Cómo va este Reto
+
+Tres decisiones sobre qué herramienta usar, un buscador que no busca bastante y, para cerrar el curso, un linter completo.
+
+## Lo que ya sabes
+
+- Qué se dicen tu editor y TypeScript.
+- Preguntarle por un tipo desde tu código.
+- Recorrer un árbol y encontrar patrones.
+- Dar tipos a archivos que no son TypeScript.
+- Llevar el compilador a una página.
+
+<Resumen>
+
+## Has terminado
+
+**Has completado las tres rutas.** Empezaste anotando un `string` y acabas de escribir una herramienta que revisa código.
+
+Lo que queda es usarlo. Coge un proyecto tuyo, enciende `strict` y lee los errores de abajo arriba. Ahora sabes de dónde sale cada uno.
+
+<Esquema slot="dibujo" camino={['El lenguaje', 'El día a día', 'Por dentro', 'Tu próximo proyecto']} />
+
+</Resumen>

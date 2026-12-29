@@ -1,0 +1,33 @@
+---
+// Carrera de compilación: cada cohete tarda lo que tardó de verdad, a otra escala.
+import { enLinea } from '../../util/pinta';
+interface Props { titulo: string; pistas: { n: string; /** Segundos medidos */ s: number; /** Trabajadores a la vez */ hilos: number }[]; dice: string; fuente?: string }
+const { titulo, pistas, dice, fuente } = Astro.props, max = Math.max(...pistas.map((p) => p.s));
+const num = (n: number) => String(n).replace('.', ',');
+---
+<div class="panel" data-carrera>
+  <div class="cab"><b set:html={enLinea(titulo)} /></div>
+  <ul class="crr">{pistas.map((p) => <li data-s={p.s / max}>
+    <p><b set:html={enLinea(p.n)} /><span>{num(p.s)} s</span></p>
+    <div class="crr-p" aria-hidden="true">{Array.from({ length: p.hilos }, () => <i><svg viewBox="0 0 44 24"><path d="M9 12 0 7v10z" fill="#ffb03b" /><path d="M16 6 8 0v7zM16 18l-8 6v-7z" fill="#ff8440" /><path d="M9 6h20c7 0 12 3 15 6-3 3-8 6-15 6H9z" fill="#fff" /><circle cx="30" cy="12" r="3" fill="#2f7fc4" /></svg></i>)}</div>
+  </li>)}</ul>
+  <p class="di" set:html={enLinea(dice)} />
+  {fuente && <p class="di crr-f" set:html={enLinea(fuente)} />}
+  <div class="bts"><button type="button" class="bt" data-corre>Empezar la carrera</button></div>
+</div>
+<script>
+  import { quieto, todos, uno } from '../../guiones/comun';
+  const TOTAL = 9000;
+  todos('[data-carrera]').forEach((c) => {
+    const b = uno<HTMLButtonElement>('[data-corre]', c), ls = todos('li', c); let vivas: Animation[] = [];
+    if (quieto) { b.hidden = true; return; }
+    b.onclick = () => {
+      vivas.forEach((a) => a.cancel()); ls.forEach((l) => l.classList.remove('fin')); c.classList.add('va');
+      vivas = ls.flatMap((l) => todos('i', l).map((i) => { const a = i.animate([{ left: '0%', transform: 'none' }, { left: '100%', transform: 'translateX(-100%)' }], { duration: Math.max(+l.dataset.s! * TOTAL, 60), easing: 'linear', fill: 'both' }); a.onfinish = () => l.classList.add('fin'); return a; }));
+      b.textContent = 'Otra vez';
+    };
+  });
+</script>
+<style is:global>
+  .prosa .crr{list-style:none;margin:0;padding:18px;display:grid;gap:18px;border-top:1px solid var(--borde)}.crr p{display:flex;justify-content:space-between;gap:12px;margin:0 0 6px}.crr p span{font:700 16px var(--fm);color:var(--a2);white-space:nowrap}.va .crr p span{opacity:.25;transition:opacity .3s}.va .crr .fin p span{opacity:1}.crr-p{display:grid;gap:3px;padding:6px 0;border-block:2px dotted var(--borde);border-right:4px solid var(--a2)}.crr-p i{position:relative;display:block;width:44px;left:100%;transform:translateX(-100%)}.crr-p svg{display:block;width:44px}.prosa .crr-f{padding-top:0;font-size:15px;color:var(--texto2)}
+</style>

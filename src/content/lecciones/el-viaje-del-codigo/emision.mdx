@@ -1,0 +1,160 @@
+---
+minutos: 8
+cabecera: 'Emisión: el último paso'
+pregunta: 'Escribes tres líneas con `async` y el `.js` tiene veinte. ¿De dónde han salido?'
+resumen: Cómo se escribe el JavaScript a partir del árbol, qué cambia el `target`, y por qué los `.d.ts` pueden necesitar al checker.
+ejercicios:
+  - id: target
+    tipo: opciones
+    enunciado: 'Con `"target": "esnext"`, ¿qué hace la emisión con un `async`?'
+    opciones: ['Lo traduce a promesas', 'Lo deja como está', 'Da un error']
+    correcta: 1
+    bien: 'Solo traduce lo que el destino no entiende.'
+    mal: '¿Entiende `async` un navegador actual?'
+  - id: dts
+    tipo: opciones
+    enunciado: '¿Qué archivo puede necesitar al checker para escribirse?'
+    opciones: ['El `.js`', 'El `.d.ts`', 'El `.js.map`']
+    correcta: 1
+    bien: 'Si no escribiste el tipo de lo que exportas, alguien tiene que calcularlo.'
+    mal: '¿En cuál de los tres hay tipos?'
+  - id: imprime
+    tipo: compila
+    enunciado: 'Escribe `imprime`: convierte este árbol en JavaScript. Los tipos no se escriben.'
+    inicio: |-
+      type Nodo =
+        | { clase: 'const'; nombre: string; tipo?: string; valor: Nodo }
+        | { clase: 'llama'; quien: string; con: Nodo[] }
+        | { clase: 'num'; valor: number };
+
+      function imprime(n) {
+        return '';
+      }
+    solucion: |-
+      type Nodo =
+        | { clase: 'const'; nombre: string; tipo?: string; valor: Nodo }
+        | { clase: 'llama'; quien: string; con: Nodo[] }
+        | { clase: 'num'; valor: number };
+
+      function imprime(n: Nodo): string {
+        switch (n.clase) {
+          case 'const': return `const ${n.nombre} = ${imprime(n.valor)};`;
+          case 'llama': return `${n.quien}(${n.con.map(imprime).join(', ')})`;
+          case 'num': return String(n.valor);
+        }
+      }
+    prueba: |-
+      const s: string = imprime({
+        clase: 'const', nombre: 'total', tipo: 'number',
+        valor: { clase: 'llama', quien: 'suma', con: [{ clase: 'num', valor: 8 }, { clase: 'llama', quien: 'iva', con: [{ clase: 'num', valor: 2 }] }] },
+      });
+      console.log(s);
+    salida: 'const total = suma(8, iva(2));'
+    pistas:
+      - 'Un `switch` sobre `n.clase`. Cada caso devuelve un texto.'
+      - 'Lo que va dentro se imprime con la misma función: `imprime(n.valor)`.'
+      - 'Los argumentos: `n.con.map(imprime).join('', '')`.'
+    bien: 'El `tipo` estaba en el árbol y no lo has escrito. Eso es «borrar los tipos».'
+    mal: 'El resultado lleva punto y coma, y comas entre los argumentos.'
+---
+
+export const SRC = "export async function lee(url?: string) {\n  return url?.trim();\n}";
+export const TC = (t) => `{\n  "compilerOptions": {\n    "target": "${t}",\n    "module": "esnext",\n    "declaration": true,\n    "sourceMap": true\n  }\n}`;
+export const MINI = `type Linea = { hace: 'tipo' | 'codigo'; texto: string };
+
+const arbol: Linea[] = [
+  { hace: 'tipo', texto: 'interface Libro { titulo: string }' },
+  { hace: 'codigo', texto: 'export const saluda = (nombre) => nombre?.trim();' },
+];
+
+// Una transformación por cada novedad que el destino no entiende
+const cambios = [
+  { desde: 2020, aplica: (t: string) => t.replace(/(\\w+)\\?\\.(\\w+\\(\\))/g, '($1 == null ? void 0 : $1.$2)') },
+  { desde: 2015, aplica: (t: string) => t.replace('const', 'var') },
+];
+
+function emite(destino: number) {
+  return arbol
+    .filter((l) => l.hace === 'codigo')
+    .map((l) => cambios.filter((c) => c.desde > destino).reduce((t, c) => c.aplica(t), l.texto))
+    .join('\\n');
+}
+
+console.log('2024:', emite(2024));
+console.log('2016:', emite(2016));`;
+
+## Míralo
+
+El mismo archivo, para dos destinos. Abre `app.js` en cada uno:
+
+<Proyecto titulo="Tres líneas de TypeScript" archivos={{ 'app.ts': SRC }} casos={[
+  { v: 'es2016', archivos: { 'tsconfig.json': TC('es2016') }, sale: ['app.js', 'app.d.ts', 'app.js.map'], abre: 'app.js', dice: 'En 2016 no había `async` ni `?.`. Los escribe con lo que sí había.' },
+  { v: 'esnext', archivos: { 'tsconfig.json': TC('esnext') }, sale: ['app.js', 'app.d.ts', 'app.js.map'], abre: 'app.js', dice: 'El destino lo entiende todo. Solo faltan los tipos.' },
+]} />
+
+## Pruébalo
+
+Lado a lado: qué sobrevive y qué no.
+
+<Viaje titulo="Lo que llega al final" codigo={"interface Libro { titulo: string }\n\nexport const aura: Libro = { titulo: 'Aura' };\nexport const corto = (l: Libro) => l.titulo.slice(0, 3);"} dice={{
+  arbol: 'El árbol completo, con la interfaz y las anotaciones.',
+  salida: 'En el `.js` no hay rastro de `Libro`. En el `.d.ts` no hay rastro de `slice`, y sí aparece un `string` que nunca escribiste.',
+}} />
+
+## La idea
+
+Para escribir el JavaScript no se recorta tu texto. Se **transforma el árbol** y luego se imprime el resultado.
+
+### Primero, transformar
+
+Cada transformación hace una sola cosa, una detrás de otra:
+
+1. Quitar los tipos.
+2. Traducir lo que es solo de TypeScript: `enum`, `namespace`.
+3. Traducir lo que el `target` no entiende.
+4. Convertir los módulos, si hace falta.
+
+Con un `target` moderno, la tercera casi no trabaja. Por eso el `.js` se parece tanto a lo que escribiste.
+
+### Después, imprimir
+
+Se recorre el árbol y se escribe. Los espacios y saltos de línea los pone el impresor a su manera: el código queda bien, y no idéntico. A la vez apunta de dónde viene cada trozo. Eso es el *source map*.
+
+### El `.d.ts` es distinto
+
+El `.js` sale de un solo archivo, sin mirar los demás. El `.d.ts` cuenta los **tipos** de lo que exportas. Si no escribiste lo que devuelve una función, hay que preguntárselo al checker, y el checker quizá tenga que abrir otros diez archivos.
+
+Con `isolatedDeclarations`, que viste en la sección 16, te obliga a escribirlos. A cambio, cualquier herramienta puede crear los `.d.ts` archivo por archivo, y a la vez.
+
+### Comprobar no es condición
+
+La emisión no espera a que todo esté bien. Con `noEmitOnError`, sí:
+
+<Proyecto titulo="Todo o nada" archivos={{ 'app.ts': "export const paginas: number = 'muchas';", 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "noEmitOnError": true\n  }\n}' }} espera={[2322]} dice="Esta vez no aparece ningún `app.js`." />
+
+## El código
+
+Una emisión pequeña, con una transformación por cada novedad:
+
+<Editor archivo="emite.ts" codigo={MINI} />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Un tipo que nadie escribió" archivos={{ 'dado.ts': 'export function dado() {\n  return Math.ceil(Math.random() * 6);\n}', 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "declaration": true,\n    "isolatedDeclarations": true\n  }\n}' }} espera={[9013]} dice="«No se puede deducir el tipo de la expresión». Con esa opción, el `.d.ts` se escribe sin llamar al checker, así que tienes que poner tú `: number`." />
+
+## Ahora lo entiendes
+
+De traducir. El `target` pedía un JavaScript sin `async`, y la emisión añadió una función que lo imita. Con un destino moderno, tres líneas siguen siendo tres.
+
+<Resumen>
+
+## En resumen
+
+- Se transforma el árbol y luego se imprime.
+- El `target` decide cuánto se traduce.
+- El `.js` no necesita al checker; el `.d.ts`, a veces.
+- `noEmitOnError` une comprobar y escribir.
+
+<Esquema slot="dibujo" pares={[['`.js`', 'Lo que se ejecuta'], ['`.d.ts`', 'Los tipos'], ['`.js.map`', 'De dónde viene']]} />
+
+</Resumen>

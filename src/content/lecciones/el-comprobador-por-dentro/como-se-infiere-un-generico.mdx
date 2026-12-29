@@ -1,0 +1,164 @@
+---
+minutos: 9
+cabecera: 'Cómo se infiere un genérico'
+pregunta: 'Cambias de sitio dos propiedades de un objeto y deja de compilar. ¿Desde cuándo importa el orden?'
+resumen: Cómo reúne TypeScript los candidatos para T, cómo elige entre ellos y por qué las funciones flecha se dejan para el final.
+ejercicios:
+  - id: candidatos
+    tipo: compilador
+    enunciado: '¿Con qué se llena `T`?'
+    codigo: |-
+      declare function primero<T>(lista: T[]): T;
+      const a = primero([1, 'dos']);
+      declare function nada<T>(): T;
+      const b = nada();
+    preguntas:
+      - { nombre: a, vez: 1, opciones: ['string | number', 'number', 'unknown'] }
+      - { nombre: b, vez: 1, opciones: ['never', 'unknown', 'any'] }
+    bien: 'La lista ya era de dos cosas. Y sin ninguna pista, `unknown`.'
+    mal: '¿Qué tipo tiene `[1, ''dos'']` por sí solo?'
+  - id: primero
+    tipo: opciones
+    enunciado: '`par(1, ''a'')` falla. ¿Por qué no une los dos tipos?'
+    codigo: |-
+      declare function par<T>(a: T, b: T): T;
+      par(1, 'a');
+    espera: [2345]
+    opciones: ['Porque dos candidatos tan distintos casi siempre son un error', 'Porque `T` no puede ser una unión', 'Porque falta `extends`']
+    correcta: 0
+    bien: 'Si lo quieres de verdad, escribe `par<string | number>(1, ''a'')`.'
+    mal: '`T` puede ser lo que quieras. La cuestión es si lo ha elegido él.'
+  - id: orden
+    tipo: compila
+    enunciado: 'Haz que `T` se deduzca **solo** de `opciones`, para que un valor por defecto que no esté en la lista sea un error.'
+    inicio: |-
+      function elige(opciones, porDefecto) {
+        return opciones[0] ?? porDefecto;
+      }
+    solucion: |-
+      function elige<T extends string>(opciones: readonly T[], porDefecto: NoInfer<T>): T {
+        return opciones[0] ?? porDefecto;
+      }
+    prueba: |-
+      const r: 'claro' | 'oscuro' = elige(['claro', 'oscuro'], 'oscuro');
+      // @ts-expect-error: no está en la lista
+      elige(['claro', 'oscuro'], 'azul');
+      console.log(r);
+    salida: 'claro'
+    pistas:
+      - '`T extends string` conserva los textos exactos.'
+      - 'Ahora los dos parámetros proponen candidatos, y `azul` se une a los demás.'
+      - '`NoInfer<T>` saca a un parámetro de la votación.'
+    bien: 'La lista vota; el valor por defecto solo se comprueba.'
+    mal: 'Si `azul` cuela, es que también ha votado.'
+---
+
+export const ARMA = `declare function crea<T>(o: {
+  datos: () => T;
+  usa: (t: T) => void;
+}): T;
+`;
+export const MINI = `type Forma = string | { lista: Forma };
+
+// Compara lo que pide la función con lo que le das, y apunta qué cae en T
+function reune(pide: Forma, das: Forma, votos: string[]): string[] {
+  if (pide === 'T') votos.push(typeof das === 'string' ? das : 'una lista');
+  else if (typeof pide === 'object' && typeof das === 'object') reune(pide.lista, das.lista, votos);
+  return votos;
+}
+
+function infiere(pide: Forma[], das: Forma[]) {
+  const votos = pide.flatMap((p, i) => reune(p, das[i] ?? 'unknown', []));
+  const distintos = [...new Set(votos)];
+  if (!distintos.length) return 'unknown';
+  if (distintos.length > 1) console.log('  no coinciden:', distintos.join(' y '));
+  return distintos[0]; // gana el primero
+}
+
+console.log('T =', infiere([{ lista: 'T' }], [{ lista: 'number' }]));
+console.log('T =', infiere(['T', { lista: 'T' }], ['number', { lista: 'number' }]));
+console.log('T =', infiere(['T', 'T'], ['number', 'string']));
+console.log('T =', infiere(['string'], ['string']));`;
+
+## Míralo
+
+El mismo objeto, con sus dos propiedades en distinto orden:
+
+<Prueba titulo="El orden de las propiedades" opciones={[
+  { v: 'datos, usa', codigo: `${ARMA}\ncrea({\n  datos: () => 'hola',\n  usa: (t) => { t.trim(); },\n});`, dice: 'Primero sabe que `T` es `string`. Cuando llega a `usa`, ya puede decirte qué es `t`.' },
+  { v: 'usa, datos', espera: [], codigo: `${ARMA}\ncrea({\n  usa: (t) => { t.trim(); },\n  datos: () => 'hola',\n});`, dice: '`datos` no tiene parámetros sin tipo, así que se mira antes aunque esté después.' },
+  { v: 'con parámetro', espera: [18046], codigo: `${ARMA.replace('() => T', '(n: number) => T')}\ncrea({\n  usa: (t) => { t.trim(); },\n  datos: (n) => 'hola' + n,\n});`, dice: 'Ahora las dos esperan su turno, y va antes la que está antes. Al llegar a `usa`, nadie ha dicho qué es `T`.' },
+]} />
+
+## Pruébalo
+
+<Prueba titulo="¿Qué es `T`?" mira="r" opciones={[
+  { v: 'Un voto', codigo: `declare function caja<T>(valor: T): { valor: T };\nconst r = caja(8);`, dice: 'Un solo candidato. Como `T` va dentro de un objeto que se puede cambiar, `8` se ensancha a `number`.' },
+  { v: 'Sin ensanchar', codigo: `declare function igual<T>(valor: T): T;\nconst r = igual(8);`, dice: 'Aquí `T` se devuelve tal cual, y se queda con el valor exacto.' },
+  { v: 'Dos iguales', codigo: `declare function par<T>(a: T, b: T): T[];\nconst r = par(8, 12);`, dice: 'Dos candidatos de la misma familia: `number`.' },
+  { v: 'Por el destino', codigo: `declare function nueva<T>(): T[];\nconst r: string[] = nueva();`, dice: 'Ningún argumento. Lo deduce de **dónde lo guardas**.' },
+  { v: 'Nada', codigo: `declare function nueva<T>(): T[];\nconst r = nueva();`, dice: 'Ni un voto: `unknown`.' },
+]} />
+
+## La idea
+
+Cuando llamas a una función genérica, el checker pone lo que pide al lado de lo que le das y mira qué cae en el hueco:
+
+| Pide | Le das | `T` recibe |
+|---|---|---|
+| `T` | `8` | `8` |
+| `T[]` | `string[]` | `string` |
+| `Promise<T>` | `Promise<Libro>` | `Libro` |
+| `(x: number) => T` | `(x) => x > 2` | `boolean` |
+
+Cada hallazgo es un **candidato**. Puede haber varios, ninguno o uno repetido.
+
+### Elegir entre candidatos
+
+1. Si todos son literales de la misma familia, se quedan en unión o se ensanchan, según cómo se use `T`.
+2. Si uno contiene a los demás, gana ese.
+3. Si no se parecen, gana el primero, y el resto dará error al comprobarse.
+
+El tercer punto sorprende. Podría hacer `string | number` y callarse. Pero dos candidatos tan distintos suelen ser un despiste, y prefiere avisarte.
+
+### Después, comprobar
+
+Inferir es solo **proponer**. Con `T` decidido, se comprueba la llamada como si la hubieras escrito tú, y también que cumpla el `extends`. Los errores salen aquí, y por eso hablan de `1` cuando tú nunca escribiste un tipo.
+
+### Las flechas esperan
+
+En `(t) => t.trim()`, el tipo de `t` depende de `T`, y no al revés. Por eso los argumentos se miran en dos turnos:
+
+1. Los que no dependen de nadie: valores, y funciones con sus parámetros anotados o sin parámetros.
+2. Las funciones con parámetros sin tipo, **de izquierda a derecha**.
+
+Cuando una del segundo turno necesita `T`, se queda con lo que haya hasta ese momento. Si aún no hay nada, `unknown`. Es lo que viste al principio.
+
+## El código
+
+Reunir votos y quedarse con el primero:
+
+<Editor archivo="infiere.ts" codigo={MINI} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2345]} codigo={`declare function guarda<T>(lista: T[], valor: T): void;\ndeclare const precios: number[];\n\nguarda(precios, '8');`}>
+  <p>El primer candidato es <code>number</code>, de la lista. El texto no encaja con lo ya elegido. El mensaje culpa al segundo argumento, aunque quizá el equivocado sea el primero.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Desde que hay dos funciones esperando su turno. Se miran de izquierda a derecha, así que **pon primero la que produce el dato y después la que lo usa**. O anota un parámetro, `(n: number) => …`, y pasará al primer turno.
+
+<Resumen>
+
+## En resumen
+
+- Cada argumento propone candidatos para `T`.
+- Si no se parecen, gana el primero.
+- Las flechas sin anotar van al final, en orden.
+- Sin candidatos, `unknown`.
+
+<Esquema slot="dibujo" camino={['Reunir candidatos', 'Elegir uno', 'Flechas pendientes', 'Comprobar la llamada']} />
+
+</Resumen>

@@ -1,0 +1,220 @@
+---
+minutos: 9
+cabecera: '*Content mappers*: tipos en Vue, Astro y CSS'
+pregunta: 'Importas una hoja de estilos y escribes mal una clase. ¿Puede TypeScript avisarte de un error en un archivo que no entiende?'
+resumen: Qué es un content mapper, cómo traduce archivos que no son TypeScript, y un ejemplo completo que da tipos a un CSS.
+ejercicios:
+  - id: que
+    tipo: opciones
+    enunciado: '¿Qué hace un *content mapper*?'
+    opciones: ['Enseña a TypeScript la sintaxis de CSS', 'Le entrega una versión en TypeScript de un archivo que no lo es', 'Convierte tu proyecto a otro lenguaje']
+    correcta: 1
+    bien: 'TypeScript solo sabe TypeScript. Alguien traduce.'
+    mal: 'El compilador sigue sin saber qué es un `.css`.'
+  - id: permiso
+    tipo: opciones
+    enunciado: '¿Por qué hay que añadir `--runExternalCode`?'
+    opciones: ['Para que vaya más rápido', 'Porque se ejecuta un programa de un paquete, y debes permitirlo tú', 'Porque es experimental']
+    correcta: 1
+    bien: 'Comprobar tipos nunca había ejecutado código ajeno.'
+    mal: '¿Qué pasaría si clonas un proyecto que no conoces y ejecutas `tsc`?'
+  - id: traduce
+    tipo: compila
+    enunciado: 'Escribe `traduce` para archivos `clave=valor`. Devuelve TypeScript con una constante por línea; las vacías y las que empiezan por `#` se saltan. Lo que sea un número, sin comillas.'
+    inicio: |-
+      function traduce(texto) {
+        return texto;
+      }
+    solucion: |-
+      function traduce(texto: string): string {
+        return texto
+          .split('\n')
+          .filter((l) => l.includes('=') && !l.startsWith('#'))
+          .map((l) => {
+            const corte = l.indexOf('=');
+            const clave = l.slice(0, corte), valor = l.slice(corte + 1);
+            const escrito = /^\d+(\.\d+)?$/.test(valor) ? valor : JSON.stringify(valor);
+            return `export const ${clave} = ${escrito};`;
+          })
+          .join('\n');
+      }
+    prueba: |-
+      const r: string = traduce("# ajustes\nPUERTO=8080\n\nURL=https://x.dev?a=1\nNOTA=");
+      console.log(r);
+    salida: "export const PUERTO = 8080;\nexport const URL = \"https://x.dev?a=1\";\nexport const NOTA = \"\";"
+    pistas:
+      - 'Separa por líneas y quita las que no sirven.'
+      - 'El valor puede llevar otro `=`: corta solo por el primero, con `indexOf`.'
+      - '`JSON.stringify` pone las comillas y protege lo que haga falta.'
+    bien: 'Con esto y un mapa de posiciones tendrías un *content mapper* para tus `.env`.'
+    mal: 'Fíjate en la dirección: tiene dos signos de igual.'
+---
+
+export const MANIFIESTO = `{
+  "name": "css-tipos",
+  "version": "1.0.0",
+  "type": "module",
+  "typescript": {
+    "contentMapper": {
+      "exec": ["node", "traductor.js"],
+      "extensions": [".css"]
+    }
+  }
+}`;
+export const TRADUCTOR = `// De CSS a TypeScript, apuntando de dónde sale cada nombre
+function traduce(css) {
+  let text = 'declare const clases: {\\n';
+  const mappings = [];
+  for (const m of css.matchAll(/\\.([a-z][\\w]*)/gi)) {
+    text += '  readonly ';
+    // [dónde está aquí, cuánto mide, dónde estaba, cuánto medía, 0 = es idéntico]
+    mappings.push([text.length, m[1].length, m.index + 1, m[1].length, 0]);
+    text += m[1] + ': string;\\n';
+  }
+  text += '};\\nexport default clases;\\n';
+  return { text, extension: '.ts', mappings };
+}
+
+// Las cuatro preguntas que hace TypeScript
+const responde = {
+  initialize: () => ({ positionEncoding: 'utf-16', diagnosticSource: 'css-tipos' }),
+  openProject: () => ({}),
+  transform: ({ content }) => traduce(content),
+  closeProject: () => null,
+};
+
+// Llegan por la entrada, con el mismo sobre que en el LSP
+let datos = Buffer.alloc(0);
+process.stdin.on('data', (trozo) => {
+  datos = Buffer.concat([datos, trozo]);
+  for (let corte; (corte = datos.indexOf('\\r\\n\\r\\n')) >= 0;) {
+    const largo = Number(/Content-Length: (\\d+)/i.exec(datos.toString('utf8', 0, corte))[1]);
+    if (datos.length < corte + 4 + largo) return;
+    const { id, method, params } = JSON.parse(datos.toString('utf8', corte + 4, corte + 4 + largo));
+    datos = datos.subarray(corte + 4 + largo);
+    const json = JSON.stringify({ jsonrpc: '2.0', id, result: responde[method](params) });
+    process.stdout.write(\`Content-Length: \${Buffer.byteLength(json)}\\r\\n\\r\\n\${json}\`);
+  }
+});`;
+export const TC = `{
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "noEmit": true
+  },
+  "contentMappers": [{ "package": "css-tipos" }],
+  "files": ["app.ts"]
+}`;
+export const FS = { 'app.ts': "import clases from './estilos.css';\n\nconsole.log(clases.boton);\nconsole.log(clases.botno);", 'estilos.css': '.boton { color: orange }\n.aviso { color: tomato }', 'tsconfig.json': TC, 'node_modules/css-tipos/package.json': MANIFIESTO, 'node_modules/css-tipos/traductor.js': TRADUCTOR };
+export const MAPA = `const css = '.boton { color: orange }\\n.aviso { color: tomato }';
+
+interface Tramo { aqui: number; largo: number; alli: number }
+let texto = 'declare const clases: {\\n';
+const mapa: Tramo[] = [];
+for (const m of css.matchAll(/\\.([a-z]\\w*)/gi)) {
+  const nombre = m[1]!;
+  texto += '  readonly ';
+  mapa.push({ aqui: texto.length, largo: nombre.length, alli: m.index + 1 });
+  texto += \`\${nombre}: string;\\n\`;
+}
+texto += '};';
+console.log(texto);
+
+// Ctrl y clic en «aviso»: ¿en qué parte del CSS está?
+function vuelve(pos: number): number | undefined {
+  const t = mapa.find((x) => pos >= x.aqui && pos < x.aqui + x.largo);
+  return t && t.alli + (pos - t.aqui);
+}
+const pos = texto.indexOf('aviso');
+const alli = vuelve(pos);
+console.log(pos, '→', alli, alli !== undefined && css.slice(alli, alli + 5));
+console.log(vuelve(0));`;
+
+## Míralo
+
+Un `.css` normal y una clase mal escrita en el `.ts`. En medio, un paquete de cuarenta líneas:
+
+<Proyecto titulo="TypeScript lee un CSS" archivos={FS} casos={[
+  { v: 'Con permiso', args: ['--runExternalCode'], espera: [2551], abre: 'app.ts', dice: 'Conoce las clases del CSS, y hasta te sugiere la buena.' },
+  { v: 'Sin permiso', espera: [18068], abre: 'tsconfig.json', dice: 'El `tsconfig` pide un traductor. Sin tu permiso, no se ejecuta.' },
+]} />
+
+## Pruébalo
+
+Sigue el viaje del CSS. Es el código del traductor, paso a paso:
+
+<Recorre texto titulo="De `estilos.css` a TypeScript" codigo={"1  tsc        →  css-tipos   initialize\n2  tsc        →  css-tipos   openProject\n3  tsc        →  css-tipos   transform  «.boton { color: orange } …»\n4  css-tipos  →  tsc         «declare const clases: { readonly boton: string; … }»\n5  tsc        →  css-tipos   closeProject"} pasos={[
+  { l: 1, dice: '`tsc` pone en marcha el programa que dice `exec` y se presentan.' },
+  { l: 2, dice: 'Le cuenta qué proyecto es y con qué opciones.' },
+  { l: 3, dice: 'Encuentra `import … from "./estilos.css"` y le manda el contenido.' },
+  { l: 4, dice: 'Recibe TypeScript, con un mapa de qué viene de dónde. Desde aquí hace lo de siempre: escáner, parser, binder y checker.' },
+  { l: 5, dice: 'Se despiden.' },
+]} />
+
+## La idea
+
+TypeScript solo entiende TypeScript. Pero mucho código vive en archivos que **llevan** TypeScript dentro, o que se pueden describir con él: `.vue`, `.astro`, `.svelte`, `.mdx`, `.css`.
+
+Hasta la 7.1, cada herramienta traía su propia versión de `tsc`: `vue-tsc`, `astro check`, `svelte-check`. Funcionaban por dentro del compilador, y con el cambio a Go se quedaron sin suelo.
+
+Un *content mapper* es la solución oficial: un programa que **traduce**. TypeScript le da un archivo y recibe dos cosas.
+
+### El texto
+
+TypeScript normal y corriente. Nunca se guarda en el disco ni se ejecuta: solo sirve para comprobar.
+
+### El mapa
+
+Qué trozo del texto inventado viene de qué trozo del original. Sin él, los errores señalarían un archivo que no existe. Con él, el subrayado cae en tu `.vue`, y «ir a la definición» te lleva a la clase del CSS.
+
+Es la misma idea del *source map*, en la otra dirección.
+
+### En tu proyecto
+
+Se escribe en el `tsconfig`, **fuera** de `compilerOptions`:
+
+```json
+{
+  "compilerOptions": { "strict": true },
+  "contentMappers": [
+    { "package": "@vue/content-mapper" }
+  ]
+}
+```
+
+Y se comprueba con `npx tsc --runExternalCode`. En VS Code, te pedirá permiso para esa carpeta.
+
+### Los que hay
+
+Vue, Astro, Svelte, MDX, Ember y CSS Modules tienen el suyo, algunos todavía en pruebas. Mira la página de tu herramienta antes de cambiar: `vue-tsc` y `astro check` siguen funcionando con la 6.
+
+### ¿Y no bastaba con un `.d.ts`?
+
+En la sección 15 escribiste `declare module '*.css'`. Dice que todos los CSS son iguales: cualquier clase vale. Aquí cada archivo tiene **su** tipo.
+
+## El código
+
+La mitad interesante, sin mensajes: traducir y saber volver.
+
+<Editor archivo="mapa.ts" codigo={MAPA} />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Sin traductor" archivos={{ 'app.ts': "import clases from './estilos.css';\n\nconsole.log(clases.boton);", 'estilos.css': '.boton { color: orange }', 'tsconfig.json': TC.replace('  "contentMappers": [{ "package": "css-tipos" }],\n', '') }} espera={[2307]} dice="El archivo **está ahí**. Lo que no encuentra es a nadie que le diga qué tipos tiene." />
+
+## Ahora lo entiendes
+
+Sí, si alguien se lo traduce. El traductor convierte el CSS en un objeto con sus clases, TypeScript comprueba tu código contra él, y el mapa devuelve cada error a su sitio.
+
+<Resumen>
+
+## En resumen
+
+- Un *content mapper* traduce un archivo a TypeScript.
+- Entrega el texto y un mapa para volver.
+- Se declara en el `tsconfig` y se permite a mano.
+- Sustituye a los `tsc` de cada herramienta.
+
+<Esquema slot="dibujo" camino={['`estilos.css`', 'Traductor', 'TypeScript y mapa', 'El error, en su sitio']} />
+
+</Resumen>

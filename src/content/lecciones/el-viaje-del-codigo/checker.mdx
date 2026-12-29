@@ -1,0 +1,193 @@
+---
+minutos: 9
+cabecera: 'El *checker*: el corazón'
+pregunta: 'Escribes una función que se llama a sí misma y TypeScript dice que no sabe qué devuelve. ¿No era capaz de deducirlo todo?'
+resumen: Las dos preguntas que responde el checker, por qué calcula los tipos solo cuando los necesita y qué pasa cuando una respuesta depende de sí misma.
+ejercicios:
+  - id: tipos
+    tipo: compilador
+    enunciado: 'Nadie ha escrito los tipos. ¿Qué calcula el checker?'
+    codigo: |-
+      const precios = [8, 12];
+      const caro = precios.find((p) => p > 10);
+      const texto = `${caro}`;
+    preguntas:
+      - { nombre: caro, vez: 1, opciones: ['number', 'number | undefined', '12'] }
+      - { nombre: texto, vez: 1, opciones: ['string', "'12'", 'string | undefined'] }
+    bien: '`find` puede no encontrar nada; una plantilla siempre da un texto.'
+    mal: 'El checker no ejecuta: no sabe que el 12 está ahí.'
+  - id: perezoso
+    tipo: opciones
+    enunciado: 'Pasas el ratón por una variable. ¿Qué tipos calcula el checker?'
+    opciones: ['Los de todo el proyecto', 'El de esa variable y los que hagan falta para saberlo', 'Los del archivo entero']
+    correcta: 1
+    bien: 'Por eso responde al momento, aunque el proyecto sea enorme.'
+    mal: 'Si calculara todo, el editor tardaría lo mismo que `tsc`.'
+  - id: circulo
+    tipo: compila
+    enunciado: 'El checker no puede deducir lo que devuelve. Ayúdale, sin cambiar lo que hace.'
+    inicio: |-
+      function factorial(n: number) {
+        return n <= 1 ? 1 : n * factorial(n - 1);
+      }
+    solucion: |-
+      function factorial(n: number): number {
+        return n <= 1 ? 1 : n * factorial(n - 1);
+      }
+    prueba: |-
+      const r: number = factorial(5);
+      console.log(r);
+    salida: '120'
+    pistas:
+      - 'Para saber qué devuelve, tiene que saber qué devuelve. Rompe el círculo.'
+      - 'Escribe el tipo de retorno detrás del paréntesis.'
+    bien: 'Con el retorno escrito, ya no tiene que mirar dentro.'
+    mal: 'El error habla del tipo de retorno.'
+  - id: mini
+    tipo: compila
+    enunciado: 'Escribe `tipoDe` para este árbol. Un `num` es `numero` y un `txt` es `texto`. Una `suma` de dos números es `numero`; si hay algún texto, `texto`.'
+    inicio: |-
+      type Nodo =
+        | { clase: 'num'; valor: number }
+        | { clase: 'txt'; valor: string }
+        | { clase: 'suma'; izq: Nodo; der: Nodo };
+
+      function tipoDe(n) {
+        return 'numero';
+      }
+    solucion: |-
+      type Nodo =
+        | { clase: 'num'; valor: number }
+        | { clase: 'txt'; valor: string }
+        | { clase: 'suma'; izq: Nodo; der: Nodo };
+
+      function tipoDe(n: Nodo): 'numero' | 'texto' {
+        switch (n.clase) {
+          case 'num': return 'numero';
+          case 'txt': return 'texto';
+          case 'suma':
+            return tipoDe(n.izq) === 'numero' && tipoDe(n.der) === 'numero' ? 'numero' : 'texto';
+        }
+      }
+    prueba: |-
+      const uno: Nodo = { clase: 'num', valor: 1 }, a: Nodo = { clase: 'txt', valor: 'a' };
+      const dos: Nodo = { clase: 'suma', izq: uno, der: uno };
+      const t: 'numero' | 'texto' = tipoDe(dos);
+      console.log(t, tipoDe({ clase: 'suma', izq: dos, der: a }), tipoDe(a));
+    salida: 'numero texto texto'
+    pistas:
+      - 'Un `switch` sobre `n.clase`, con un `return` en cada caso.'
+      - 'Para la suma, pregunta el tipo de cada lado con la misma función.'
+      - 'Anota el retorno: esta función también se llama a sí misma.'
+    bien: 'De dentro hacia fuera, como el de verdad.'
+    mal: 'Prueba con una suma dentro de otra.'
+---
+
+export const CADENA = `export const precios = [8, 12];
+const media = (precios[0] + precios[1]) / 2;
+const texto = 'Media: ' + media;`;
+export const MINI = `type Tipo = 'number' | 'string';
+type Nodo = { nombre: string } | { valor: number | string } | { op: '*' | '+'; a: Nodo; b: Nodo };
+
+const programa: Record<string, Nodo> = {
+  total: { op: '*', a: { nombre: 'precio' }, b: { valor: 2 } },
+  precio: { op: '+', a: { valor: 8 }, b: { nombre: 'envio' } },
+  envio: { valor: 'gratis' },
+  sinUsar: { op: '*', a: { valor: 'a' }, b: { valor: 'b' } },
+};
+
+const guardados = new Map<string, Tipo>();
+function tipoDe(n: Nodo): Tipo {
+  if ('valor' in n) return typeof n.valor === 'number' ? 'number' : 'string';
+  if ('nombre' in n) {
+    const ya = guardados.get(n.nombre);
+    if (ya) return ya;
+    console.log('Calculo', n.nombre);
+    const t = tipoDe(programa[n.nombre]!);
+    guardados.set(n.nombre, t);
+    return t;
+  }
+  const a = tipoDe(n.a), b = tipoDe(n.b);
+  if (n.op === '+') return a === 'number' && b === 'number' ? 'number' : 'string';
+  if (a !== 'number' || b !== 'number') console.log(\`Error: \${a} * \${b}\`);
+  return 'number';
+}
+
+console.log('total:', tipoDe({ nombre: 'total' }));`;
+
+## Míralo
+
+Sin una sola anotación, el checker suele saberlo todo. Hasta que no:
+
+<Codigo espera={[7023]} codigo={`function cuentaAtras(n: number) {\n  return n === 0 ? 0 : cuentaAtras(n - 1);\n}`}>
+  <p>«Tiene implícitamente el tipo <code>any</code>, porque aparece en una de las expresiones que devuelve». A ti te parece evidente que es un número.</p>
+</Codigo>
+
+## Pruébalo
+
+El orden de la tabla es el orden en que se resuelve: primero lo de dentro.
+
+<Viaje titulo="Los tipos, de dentro hacia fuera" codigo={CADENA} dice={{
+  arbol: 'La división está arriba y las sumas, debajo. Para saber el tipo de arriba hay que conocer los de abajo.',
+  tipos: '`8` y `12` dan `number[]`. Un elemento da `number`. La división, `number`. Y texto más número, `string`. Cada respuesta se apoya en las anteriores.',
+}} />
+
+## La idea
+
+El checker es, con diferencia, la parte más grande del compilador. Y casi todo lo que hace responde a dos preguntas:
+
+1. **¿Qué tipo tiene esto?** Un nombre, una llamada, una operación.
+2. **¿Cabe este tipo en aquel?** Al asignar, al pasar un argumento, al devolver.
+
+Los errores que empiezan por 2 salen de un «no» a la segunda, o de no poder contestar a la primera.
+
+### Calcula solo lo que le piden
+
+No recorre tu proyecto apuntando el tipo de todo. Espera a que alguien pregunte. Para saber qué es `total`, mira su valor; ahí aparece `precio`, y va a por él. Y lo que calcula **lo guarda**, para no repetirlo.
+
+Por eso el editor contesta al instante en un proyecto de miles de archivos. `tsc` sí lo pregunta todo, y por eso tarda más.
+
+### Cuando la respuesta depende de sí misma
+
+Vuelve al ejemplo del principio. Para saber qué devuelve `cuentaAtras` hay que saber qué devuelve `cuentaAtras`. Es un círculo. El checker lo detecta, se rinde y lo dice.
+
+No es un fallo tuyo: es que la respuesta tiene que venir de fuera. Se rompe **escribiendo el tipo**. Así ya no necesita mirar dentro para contestar.
+
+### No ejecuta nada
+
+`precios.find((p) => p > 10)` encuentra el 12. Tú lo ves; el checker, no. Él solo sabe que `find` devuelve un elemento o `undefined`. Trabaja con tipos, nunca con valores.
+
+## El código
+
+Un checker que calcula cuando le preguntan. Fíjate en que `sinUsar` está mal y no se queja: nadie ha preguntado por él.
+
+<Editor archivo="checker.ts" codigo={MINI} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2363]} codigo={`const precio = 8;\nconst cantidad = '2';\nconst total = precio * cantidad;`}>
+  <p>«El lado derecho de una operación aritmética debe ser <code>any</code>, <code>number</code>, <code>bigint</code> o un <code>enum</code>». Al ejecutar daría 16. El checker sabe multiplicar, y prefiere que lo digas tú: <code>Number(cantidad)</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Deduce todo lo que se apoya en algo que ya sabe. Una función recursiva se apoya en sí misma. Escribe lo que devuelve y el círculo desaparece:
+
+```ts
+function cuentaAtras(n: number): number {
+  return n === 0 ? 0 : cuentaAtras(n - 1);
+}
+```
+
+<Resumen>
+
+## En resumen
+
+- Dos preguntas: qué tipo es, y si cabe.
+- Calcula cuando le preguntan, y lo guarda.
+- Un círculo se rompe con una anotación.
+- Trabaja con tipos, no con valores.
+
+<Esquema slot="dibujo" dos={[['¿Qué tipo es?', 'Nombres', 'Llamadas', 'Operaciones'], ['¿Cabe?', 'Asignar', 'Pasar', 'Devolver']]} />
+
+</Resumen>

@@ -1,0 +1,172 @@
+---
+minutos: 9
+cabecera: 'Escáner y parser'
+pregunta: 'Pones el resultado en la línea de abajo y la función devuelve `undefined`. ¿Quién ha puesto ahí un punto y coma?'
+resumen: Cómo el escáner corta el texto en piezas, cómo el parser construye el árbol y por qué tu editor sigue funcionando con el código a medias.
+ejercicios:
+  - id: pieza
+    tipo: opciones
+    enunciado: 'El escáner recibe `precio*2`. ¿Cuántas piezas entrega?'
+    opciones: ['1', '3', '8']
+    correcta: 1
+    bien: '`precio`, `*` y `2`. No hacen falta espacios.'
+    mal: 'No cuenta letras ni palabras separadas por espacios.'
+  - id: dentro
+    tipo: opciones
+    enunciado: 'En el árbol de `a + b * c`, ¿qué hay a la derecha del `+`?'
+    opciones: ['`b`', 'La multiplicación entera, `b * c`', '`c`']
+    correcta: 1
+    bien: 'La multiplicación va más adentro. Así se calcula antes, sin paréntesis.'
+    mal: '¿Qué se calcula primero?'
+  - id: escaner
+    tipo: compila
+    enunciado: 'Escribe `piezas`: corta un texto en palabras, números y signos sueltos, sin los espacios. Cada pieza lleva su `clase`: `palabra`, `numero` o `signo`.'
+    inicio: |-
+      function piezas(texto) {
+        return texto.split(' ');
+      }
+    solucion: |-
+      interface Pieza { clase: 'palabra' | 'numero' | 'signo'; texto: string }
+
+      function piezas(texto: string): Pieza[] {
+        const trozos = texto.match(/[a-z]+|\d+|[^\s\w]/gi) ?? [];
+        return trozos.map((t) => ({
+          clase: /^\d/.test(t) ? 'numero' : /^[a-z]/i.test(t) ? 'palabra' : 'signo',
+          texto: t,
+        }));
+      }
+    prueba: |-
+      const ps = piezas('let total=precio * 21;');
+      const c: 'palabra' | 'numero' | 'signo' = ps[0].clase;
+      console.log(ps.map((p) => p.texto).join(' '));
+      console.log(c, ps[2].clase, ps[5].clase, piezas('').length);
+    salida: "let total = precio * 21 ;\npalabra signo numero 0"
+    pistas:
+      - 'Describe primero la pieza: `clase` es una unión de tres textos.'
+      - '`match` con la marca `g` da todos los trozos, o `null` si no hay ninguno: `?? []`.'
+      - '`/[a-z]+|\d+|[^\s\w]/gi`: letras seguidas, cifras seguidas o un signo.'
+    bien: 'Un escáner de tres clases. El de TypeScript tiene cientos, y la misma idea.'
+    mal: '¿Qué pasa con `total=precio`, que no tiene espacios?'
+---
+
+export const MAL = `function total() {
+  return
+    8 * 2;
+}
+
+console.log(total());`;
+export const BIEN = `function total() {
+  return (
+    8 * 2
+  );
+}
+
+console.log(total());`;
+export const PARSER = `type Nodo = number | { op: '+' | '*'; izq: Nodo; der: Nodo };
+
+function arbol(texto: string): Nodo {
+  const piezas = texto.match(/\\d+|[+*]/g) ?? [];
+  let i = 0;
+  const numero = (): Nodo => Number(piezas[i++]);
+
+  // Primero se juntan los productos...
+  function producto(): Nodo {
+    let izq = numero();
+    while (piezas[i] === '*') { i++; izq = { op: '*', izq, der: numero() }; }
+    return izq;
+  }
+  // ...y después se suman
+  let izq = producto();
+  while (piezas[i] === '+') { i++; izq = { op: '+', izq, der: producto() }; }
+  return izq;
+}
+
+function calcula(n: Nodo): number {
+  if (typeof n === 'number') return n;
+  const a = calcula(n.izq), b = calcula(n.der);
+  return n.op === '+' ? a + b : a * b;
+}
+
+console.log(JSON.stringify(arbol('2 + 3 * 4')));
+console.log(calcula(arbol('2 + 3 * 4')));`;
+
+## Míralo
+
+Compila sin un solo aviso:
+
+<Prueba titulo="El `return` y su valor" corre opciones={[
+  { v: 'En otra línea', codigo: MAL, dice: 'Devuelve `undefined`. El `8 * 2` está ahí, pero fuera del `return`.' },
+  { v: 'Con paréntesis', codigo: BIEN, dice: 'El paréntesis abierto obliga a seguir leyendo.' },
+]} />
+
+## Pruébalo
+
+Mira la misma función por dentro. Busca el `ReturnStatement` en el árbol:
+
+<Viaje titulo="Lo que entendió el parser" codigo={'function total() {\n  return\n    8 * 2;\n}'} dice={{
+  piezas: 'El escáner no ve nada raro. Pero apunta que hay un salto de línea después de `return`.',
+  arbol: '`ReturnStatement` está **vacío**. El `8 * 2` es otra instrucción, a su lado: `ExpressionStatement`. El parser terminó el `return` en cuanto vio el salto de línea.',
+}} />
+
+## La idea
+
+### El escáner: de letras a piezas
+
+Lee de izquierda a derecha y va cortando. Cada pieza, o *token*, tiene una clase, un texto y una posición. Los espacios y los comentarios no son piezas, aunque recuerda dónde estaban.
+
+No entiende nada de lo que lee. Para él, `const const = = 5` son cinco piezas perfectas.
+
+### El parser: de piezas a árbol
+
+Sabe qué puede ir detrás de qué. Al ver `const` espera un nombre; después, quizá, dos puntos y un tipo; después, `=` y un valor. Con eso construye el **árbol de sintaxis** o AST.
+
+El árbol guarda lo que el texto solo insinúa. En `2 + 3 * 4`, la multiplicación queda **dentro** de la suma, y por eso se calcula antes.
+
+### El punto y coma que no escribiste
+
+JavaScript permite omitirlo, y el parser lo coloca siguiendo unas reglas. Una de ellas dice que detrás de `return` no puede haber un salto de línea. Si lo hay, la instrucción se acaba ahí.
+
+No es de TypeScript: es de JavaScript desde siempre. Y el checker no protesta, porque la función devuelve `undefined` y a nadie le ha dicho otra cosa. Si anotas el retorno, sí avisa.
+
+### Un árbol aunque esté roto
+
+Mientras escribes, tu código está mal casi todo el tiempo: falta una llave, un nombre a medias. Aun así el editor te da sugerencias. Es porque el parser **no se detiene** en el primer error: pone un hueco, apunta el fallo y sigue.
+
+Por eso una sola llave olvidada puede dar un error al final del archivo, lejos de donde falta.
+
+### Dónde se usa este árbol
+
+Los linters, Prettier y los empaquetadores hacen estas dos etapas con sus propias piezas. No necesitan más para saber que sobra un `var` o para ordenar los espacios.
+
+## El código
+
+Un parser de sumas y productos. El truco está en que la suma pide **productos**, no números:
+
+<Editor archivo="parser.ts" codigo={PARSER} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[1005]} codigo={`console.log('hola';`}>
+  <p>«Se esperaba <code>)</code>». Fíjate en dónde está el subrayado: en el punto y coma. El parser señala el sitio donde <strong>ya no pudo seguir</strong>, no el sitio donde falta algo. Si no ves nada raro en la línea marcada, mira justo antes.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+El parser. Vio un salto de línea detrás de `return` y cerró la instrucción. Empieza el valor en la misma línea, o abre un paréntesis. Y si anotas lo que devuelve, el checker te cubre:
+
+<Codigo espera={[2322]} codigo={`function total(): number {\n  return\n    8 * 2;\n}`}>
+  <p>Ahora sí hay una promesa que comparar: dijiste <code>number</code> y devuelves <code>undefined</code>.</p>
+</Codigo>
+
+<Resumen>
+
+## En resumen
+
+- El escáner corta; el parser agrupa.
+- El árbol dice qué va dentro de qué.
+- El parser sigue aunque encuentre errores.
+- Detrás de `return`, el valor va en la misma línea.
+
+<Esquema slot="dibujo" camino={['`2 + 3 * 4`', '`2` `+` `3` `*` `4`', 'suma(2, producto(3, 4))']} />
+
+</Resumen>

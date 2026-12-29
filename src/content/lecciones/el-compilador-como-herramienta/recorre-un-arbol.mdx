@@ -1,0 +1,188 @@
+---
+minutos: 10
+cabecera: 'Recorre un árbol: tu primer analizador'
+pregunta: 'Quieres encontrar todos los `any` del proyecto. Buscas la palabra y sale hasta en los comentarios. ¿Cómo se busca de verdad?'
+resumen: Cómo recorrer el árbol de sintaxis con la API de TypeScript 7.1 para encontrar patrones, y cuándo hace falta preguntar además por los tipos.
+ejercicios:
+  - id: texto
+    tipo: opciones
+    enunciado: 'Buscas llamadas a `eval` con el buscador de texto. ¿Qué se cuela?'
+    opciones: ['Nada', '`// no uses eval()` y `medieval()`', 'Solo las de otros archivos']
+    correcta: 1
+    bien: 'El texto no distingue una llamada de una palabra.'
+    mal: '¿Sabe el buscador qué es un comentario?'
+  - id: tipos
+    tipo: opciones
+    enunciado: '¿Cuál de estas reglas necesita además al checker?'
+    opciones: ['Nada de `var`', 'Ninguna función de más de 50 líneas', 'Ninguna promesa sin `await`']
+    correcta: 2
+    bien: 'Para saber si algo es una promesa hay que conocer su tipo.'
+    mal: '¿Cuál no se puede ver solo mirando cómo está escrito?'
+  - id: recorre
+    tipo: compila
+    enunciado: 'Escribe `busca`: recorre un árbol entero y devuelve los nodos que cumplen la condición, en orden de lectura.'
+    inicio: |-
+      interface Nodo { clase: string; linea: number; hijos: Nodo[] }
+
+      function busca(nodo, cumple) {
+        return nodo.hijos.filter(cumple);
+      }
+    solucion: |-
+      interface Nodo { clase: string; linea: number; hijos: Nodo[] }
+
+      function busca(nodo: Nodo, cumple: (n: Nodo) => boolean): Nodo[] {
+        const aqui = cumple(nodo) ? [nodo] : [];
+        return [...aqui, ...nodo.hijos.flatMap((h) => busca(h, cumple))];
+      }
+    prueba: |-
+      const n = (clase: string, linea: number, ...hijos: Nodo[]): Nodo => ({ clase, linea, hijos });
+      const arbol = n('any', 1, n('funcion', 2, n('any', 3), n('bloque', 4, n('any', 5))), n('const', 6));
+      const r: Nodo[] = busca(arbol, (x) => x.clase === 'any');
+      console.log(r.map((x) => x.linea).join(), busca(arbol, () => false).length, busca(arbol, () => true).length);
+    salida: '1,3,5 0 6'
+    pistas:
+      - 'Mira primero el propio nodo: también puede cumplir.'
+      - 'Después, lo mismo con cada hijo. `flatMap` junta las listas.'
+    bien: 'Cualquier linter empieza por esta función.'
+    mal: '¿Encuentras el que está dentro de un bloque, dentro de una función?'
+---
+
+export const PKG = '{ "type": "module" }';
+export const TC = '{ "compilerOptions": { "module": "nodenext", "types": ["node"], "noEmit": true }, "files": ["buscador.ts"] }';
+export const VICTIMA = `// any: no lo uses nunca
+function lee(dato: any) {
+  return dato as string;
+}
+const compania = 'any company';
+const lista = [1, 2] as const;
+const pronto = lee(compania)!;`;
+export const BUSCADOR = `import { API } from 'typescript/sync';
+import { SyntaxKind, type Node } from 'typescript/ast';
+import { isAsExpression, isNonNullExpression } from 'typescript/ast/is';
+
+const api = new API();
+const programa = api.createProgram(['app.ts'], { strict: true });
+const archivo = programa.getSourceFile('app.ts')!;
+
+const avisa = (nodo: Node, texto: string) => {
+  const { line } = archivo.getLineAndCharacterOfPosition(nodo.getStart(archivo));
+  console.log(\`app.ts:\${line + 1}  \${texto}  \${nodo.getText(archivo)}\`);
+};
+
+function visita(nodo: Node) {
+  if (nodo.kind === SyntaxKind.AnyKeyword) avisa(nodo, 'any');
+  if (isAsExpression(nodo) && nodo.type.getText(archivo) !== 'const') avisa(nodo, 'as');
+  if (isNonNullExpression(nodo)) avisa(nodo, '!');
+  nodo.forEachChild(visita);
+}
+visita(archivo);
+api.close();`;
+export const CON_TIPOS = `import { API } from 'typescript/sync';
+import type { Node } from 'typescript/ast';
+import { isCallExpression, isExpressionStatement } from 'typescript/ast/is';
+
+const api = new API();
+const foto = api.createSnapshot({
+  createPrograms: [{ rootFiles: ['app.ts'], compilerOptions: { strict: true } }],
+});
+const { program, checker } = foto.getProjects()[0]!;
+const archivo = program.getSourceFile('app.ts')!;
+
+function visita(nodo: Node) {
+  // Una llamada suelta, sin guardar ni esperar
+  if (isExpressionStatement(nodo) && isCallExpression(nodo.expression)) {
+    const tipo = checker.typeToString(checker.getTypeAtLocation(nodo.expression)!);
+    if (tipo.startsWith('Promise<')) console.log('Sin await:', nodo.getText(archivo), '→', tipo);
+  }
+  nodo.forEachChild(visita);
+}
+visita(archivo);
+api.close();`;
+export const JUGUETE = `interface Nodo { clase: string; texto?: string; hijos?: Nodo[] }
+interface Regla { nombre: string; mira: Record<string, (n: Nodo) => string | undefined> }
+
+const reglas: Regla[] = [
+  { nombre: 'sin-any', mira: { AnyKeyword: () => 'usa unknown' } },
+  { nombre: 'sin-var', mira: { Variable: (n) => (n.texto === 'var' ? 'usa const' : undefined) } },
+];
+
+const arbol: Nodo = { clase: 'Archivo', hijos: [
+  { clase: 'Variable', texto: 'var', hijos: [{ clase: 'AnyKeyword' }] },
+  { clase: 'Variable', texto: 'const', hijos: [{ clase: 'NumberKeyword' }] },
+] };
+
+// Un solo recorrido para todas las reglas
+function visita(n: Nodo) {
+  for (const { nombre, mira } of reglas) {
+    const aviso = mira[n.clase]?.(n);
+    if (aviso) console.log(\`\${nombre}: \${aviso}\`);
+  }
+  n.hijos?.forEach(visita);
+}
+visita(arbol);`;
+
+## Míralo
+
+Este archivo dice «any» cuatro veces en su texto. Solo una es un tipo:
+
+<Proyecto titulo="Un buscador de tipos que mienten" oculta={['package.json', 'tsconfig.json']} archivos={{ 'package.json': PKG, 'tsconfig.json': TC, 'app.ts': VICTIMA, 'buscador.ts': BUSCADOR }} enlaza={['typescript=ts7', '@types/node']} corre="buscador.ts" abre="app.ts" calla dice="No se ha confundido con el comentario, ni con el «any» de `company`. Y ha dejado pasar `as const`, que no promete nada." />
+
+## Pruébalo
+
+El mismo archivo, como lo ve el buscador:
+
+<Viaje titulo="Texto y árbol" codigo={"// any: no lo uses nunca\nfunction lee(dato: any) {\n  return dato as string;\n}"} dice={{
+  texto: 'Dos veces la palabra.',
+  arbol: 'Un solo `AnyKeyword`. El comentario no está en el árbol. Y el `as` tiene su propia clase, `AsExpression`: es fácil de encontrar.',
+}} />
+
+## La idea
+
+Un analizador es una función que **visita** cada nodo, mira si le interesa y sigue por sus hijos. Las tres piezas:
+
+1. **`nodo.kind`**, o las funciones `is…`, dicen qué clase de nodo es. Después de `isAsExpression(nodo)`, TypeScript ya sabe que tiene `expression` y `type`: son guardas, como las de la sección 5.
+2. **`nodo.forEachChild(visita)`** baja a los hijos. Si se te olvida, solo mirarás la primera capa.
+3. **`nodo.getText(archivo)`** y `getStart` te devuelven al texto, para decir dónde.
+
+### ¿Cómo sé cómo se llama un nodo?
+
+No hace falta saberlos de memoria. Escribe un ejemplo pequeño e imprime su árbol, o usa el gráfico de arriba como referencia. Suelen llamarse como lo que son, en inglés: `IfStatement`, `CallExpression`, `ArrowFunction`.
+
+### Cuando el árbol no basta
+
+El árbol dice **cómo está escrito**. Para saber **qué es**, pregunta al checker. ¿Es una promesa `guarda()`? Escrito, no se distingue de cualquier otra llamada:
+
+<Proyecto titulo="Promesas olvidadas" oculta={['package.json', 'tsconfig.json']} archivos={{ 'package.json': PKG, 'tsconfig.json': TC, 'app.ts': "async function guarda(texto: string) {\n  return texto.length;\n}\nfunction pinta(texto: string) {\n  return texto.length;\n}\n\npinta('a');\nguarda('b');\nawait guarda('c');\n\nexport {};", 'buscador.ts': CON_TIPOS }} enlaza={['typescript=ts7', '@types/node']} corre="buscador.ts" abre="app.ts" calla dice="Tres llamadas sueltas y un solo aviso. Es, en pequeño, la regla `no-floating-promises` de la sección 19." />
+
+Las reglas de árbol son rapidísimas, porque no necesitan los demás archivos. Las que usan tipos cuestan lo mismo que comprobar el proyecto.
+
+### ¿Escribir la tuya o usar un linter?
+
+Para una regla de tu equipo, un linter ya te da los avisos en el editor, los arreglos y la forma de callarlo en una línea. La API directa es mejor para lo que **no** es un aviso: contar, hacer un informe, generar documentación o preparar una migración grande.
+
+## El código
+
+Así funciona un linter por dentro: muchas reglas y **un** solo recorrido.
+
+<Editor archivo="linter.ts" codigo={JUGUETE} />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Un nodo cualquiera" oculta={['package.json', 'tsconfig.json']} archivos={{ 'package.json': PKG, 'tsconfig.json': TC, 'buscador.ts': "import type { Node } from 'typescript/ast';\n\nexport function nombre(nodo: Node) {\n  return nodo.expression;\n}" }} enlaza={['typescript=ts7', '@types/node']} espera={[2339]} dice="No todos los nodos tienen `expression`. Pregunta antes qué es, con `isCallExpression(nodo)`, y dentro del `if` ya estará." />
+
+## Ahora lo entiendes
+
+En el árbol. Ahí un `any` que es un tipo es un nodo de una clase concreta, y el de un comentario no existe.
+
+<Resumen>
+
+## En resumen
+
+- Visitar, mirar y bajar a los hijos.
+- Las funciones `is…` son guardas de tipo.
+- El árbol dice cómo está escrito; el checker, qué es.
+- Para avisos en el equipo, mejor un linter.
+
+<Esquema slot="dibujo" camino={['Un nodo', '¿Me interesa?', 'Avisar', 'Sus hijos, igual']} />
+
+</Resumen>

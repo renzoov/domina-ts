@@ -1,0 +1,41 @@
+---
+// Grafo de flujo de control: por dónde puede pasar el programa y qué tipo tiene la variable en cada punto. El tipo lo da el compilador.
+import { enLinea, escapar, pinta, porLineas } from '../../util/pinta';
+import { revisa, tipoDe } from '../../util/revisa';
+interface Punto { id: string; /** Lo que se lee en la caja */ t: string; /** Columna: 0, 1 o 2 (1 es el centro) */ x: number; y: number; /** Línea del código */ l: number; /** Qué aparición de la variable se mira */ vez?: number; /** De dónde llega; con «sí» o «no» si es una rama */ de?: [string, string?][]; dice: string }
+interface Props { titulo: string; codigo: string; mira: string; espera?: number[]; puntos: Punto[] }
+const { titulo, codigo, mira, espera, puntos } = Astro.props, r = await revisa(codigo, { espera, donde: titulo });
+const AN = 150, AL = 56, PASO = 104, X = [80, 180, 280], alto = Math.max(...puntos.map((p) => p.y)) * PASO + AL + 12;
+const ps = puntos.map((p) => ({ ...p, cx: X[p.x], cy: p.y * PASO + 6 + AL / 2, tipo: p.vez ? tipoDe(r, mira, p.vez).tipo.replace(/"/g, "'") : '' }));
+const de = (id: string) => { const p = ps.find((q) => q.id === id); if (!p) throw new Error(`Flujo «${titulo}»: no hay punto ${id}`); return p; };
+const flechas = ps.flatMap((p) => (p.de ?? []).map(([id, s]) => { const a = de(id), y1 = a.cy + AL / 2, y2 = p.cy - AL / 2 - 7, m = y2 - 16; return { a: id, b: p.id, s, d: a.cx === p.cx ? `M${a.cx} ${y1}V${y2}` : `M${a.cx} ${y1}V${m}H${p.cx}V${y2}`, x: a.cx === p.cx ? a.cx + 8 : p.x === 1 ? a.cx + (p.cx < a.cx ? -8 : 8) : p.cx + (p.cx < a.cx ? 8 : -8), fin: a.cx !== p.cx && (p.x === 1 ? p.cx < a.cx : p.cx > a.cx), y: a.cx === p.cx ? y1 + 17 : m - 6 }; }));
+const vs = ps.map((p) => ({ id: p.id, l: p.l, tipo: p.tipo, dice: enLinea(p.dice) }));
+---
+<div class="panel" data-flujo={JSON.stringify(vs)}>
+  <div class="cab"><b set:html={enLinea(titulo)} /><span data-cual></span></div>
+  <div class="flu">
+    <pre class="cod lineas" tabindex="0"><code set:html={porLineas(pinta(codigo, { errores: r.errores }))} /></pre>
+    <svg viewBox={`0 0 360 ${alto}`} role="img" aria-label={`Grafo: ${titulo.replace(/`/g, '')}`}>
+      {flechas.map((f) => <g data-f={`${f.a}>${f.b}`}><path d={f.d} /><path class="pun" d={`M${de(f.b).cx - 6} ${de(f.b).cy - AL / 2 - 9}h12l-6 8z`} />{f.s && <text class="r" x={f.x} y={f.y} text-anchor={f.fin ? 'end' : 'start'}>{f.s}</text>}</g>)}
+      {ps.map((p) => <g data-p={p.id}><rect x={p.cx - AN / 2} y={p.cy - AL / 2} width={AN} height={AL} rx="14" /><text x={p.cx} y={p.tipo ? p.cy - 6 : p.cy + 5} text-anchor="middle" set:html={escapar(p.t)} />{p.tipo && <text class="t" x={p.cx} y={p.cy + 16} text-anchor="middle" textLength={p.tipo.length * 7.9 > AN - 12 ? AN - 12 : undefined} lengthAdjust="spacingAndGlyphs" set:html={escapar(p.tipo)} />}</g>)}
+    </svg>
+  </div>
+  <div aria-live="polite"><p class="queda"><span>{mira}:</span> <b data-q></b></p><p class="di" data-dice></p></div>
+  <div class="bts"><button type="button" class="bt d" data-m>Anterior</button><button type="button" class="bt" data-m>Siguiente</button><button type="button" class="bt d" data-m>Reproducir</button></div>
+</div>
+<script>
+  import { pasos, todos, uno } from '../../guiones/comun';
+  todos('[data-flujo]').forEach((c) => {
+    const vs = JSON.parse(c.dataset.flujo!) as { id: string; l: number; tipo: string; dice: string }[], ls = todos('.l', c), gs = [...c.querySelectorAll<SVGGElement>('[data-p]')], fs = [...c.querySelectorAll<SVGGElement>('[data-f]')];
+    pasos(c, vs.length, (n) => {
+      const v = vs[n], ya = vs.slice(0, n + 1).map((x) => x.id);
+      gs.forEach((g) => { g.classList.toggle('on', g.dataset.p === v.id); g.classList.toggle('tras', ya.includes(g.dataset.p!)); });
+      fs.forEach((f) => { const [a, b] = f.dataset.f!.split('>'); f.classList.toggle('on', b === v.id); f.classList.toggle('tras', ya.includes(a) && ya.includes(b)); });
+      ls.forEach((l, i) => l.classList.toggle('on', i === v.l - 1)); uno('[data-q]', c).textContent = v.tipo || '—'; uno('[data-dice]', c).innerHTML = v.dice;
+    }, { cada: 4000 });
+  });
+</script>
+<style is:global>
+  .flu{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr));align-items:start;border-top:1px solid var(--borde)}.flu .cod{height:100%}.flu svg{display:block;width:100%;max-width:440px;margin:0 auto;padding:14px;height:auto}.flu rect{fill:var(--pan);stroke:var(--borde);stroke-width:2;transition:.3s}.flu text{font:700 14px var(--fm);fill:var(--texto2);transition:.3s}.flu .t{font-size:13px;fill:#8f97c4}.flu .r{font:700 13px var(--ft,inherit)}.flu path{fill:none;stroke:var(--borde);stroke-width:3;transition:.3s}.flu .pun{fill:var(--borde);stroke:none}
+  .flu .tras rect{stroke:var(--a3)}.flu .tras text{fill:var(--texto)}.flu .tras .t{fill:var(--a3)}.flu .tras path{stroke:var(--a3)}.flu .tras .pun{fill:var(--a3);stroke:none}.flu .on rect{stroke:var(--a2);stroke-width:4}.flu .on .t{fill:var(--a2)}.flu .on path{stroke:var(--a2)}.flu .on .pun{fill:var(--a2);stroke:none}
+</style>

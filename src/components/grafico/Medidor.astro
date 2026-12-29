@@ -1,0 +1,29 @@
+---
+// Cuánto trabajo da un tipo: los tipos que tiene que crear el compilador, medidos con --extendedDiagnostics en un solo hilo.
+import { enLinea, pinta } from '../../util/pinta';
+import { compila, proyecto, subraya } from '../../util/proyecto';
+interface Props { titulo: string; casos: { v: string; codigo: string; espera?: number[]; dice: string }[]; /** Qué se cuenta */ cuenta?: 'Types' | 'Instantiations' }
+const { titulo, casos, cuenta = 'Types' } = Astro.props;
+const args = ['--extendedDiagnostics', '--singleThreaded'], base = { 'tsconfig.json': '{ "compilerOptions": { "module": "esnext", "target": "esnext", "noEmit": true, "types": [] } }' };
+const lee = (t: string) => { const m = t.match(new RegExp(`^${cuenta}:\\s+(\\d+)`, 'm')); if (!m) throw new Error(`Medidor: no sale ${cuenta}\n${t}`); return +m[1]; };
+const cero = lee((await compila({ archivos: { ...base, 'app.ts': 'export {};' }, args })).salida);
+const vs = await Promise.all(casos.map(async (c) => { const codigo = c.codigo, r = await proyecto({ archivos: { ...base, 'app.ts': `${codigo}\nexport {};` }, args }, c.espera ?? [], `Medidor «${c.v}»`); return { ...c, errores: subraya(r.salida, 'app.ts', codigo), n: Math.max(0, lee(r.salida) - cero) }; }));
+const max = Math.max(...vs.map((v) => v.n), 1), num = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
+---
+<div class="panel" data-medidor>
+  <div class="cab"><b set:html={enLinea(titulo)} /></div>
+  <div class="seg pad" role="group" aria-label="Elige un tipo">{vs.map((c, i) => <button type="button" aria-pressed={i === 0 ? 'true' : 'false'}>{c.v}</button>)}</div>
+  <div aria-live="polite">{vs.map((c, i) => <div data-caso hidden={i > 0}>
+    <pre class="cod" tabindex="0"><code set:html={pinta(c.codigo, { errores: c.errores })} /></pre>
+    <div class="med"><p><b>{num(c.n)}</b> <span>{cuenta === 'Types' ? 'tipos creados' : 'instanciaciones'}</span></p><div class="med-b" aria-hidden="true"><i style={`--w:${Math.max(1, (c.n / max) * 100)}%`}></i></div></div>
+    {c.errores.length > 0 && <div class="es">{c.errores.map((e) => <p class="fm" lang="en">{e.texto}</p>)}</div>}
+    <p class="di" set:html={enLinea(c.dice)} />
+  </div>)}</div>
+</div>
+<script>
+  import { marca, todos } from '../../guiones/comun';
+  todos('[data-medidor]').forEach((c) => { const bs = todos('.seg button', c), hs = todos('[data-caso]', c); bs.forEach((b, i) => { b.onclick = () => { marca(bs, i); hs.forEach((h, k) => { h.hidden = k !== i; }); }; }); });
+</script>
+<style is:global>
+  .med{padding:14px 18px;border-top:1px solid var(--borde);display:grid;gap:8px}.med p{margin:0}.med b{font:800 1.7rem var(--fm);color:var(--a2)}.med span{color:var(--texto2)}.med-b{height:16px;border-radius:4px 16px 16px 4px;background:var(--codf);overflow:hidden}.med-b i{display:block;height:100%;width:var(--w);border-radius:inherit;background:linear-gradient(90deg,var(--a3),var(--a2) 60%,var(--a1));animation:med .7s ease-out}@keyframes med{from{width:0}}@media(prefers-reduced-motion:reduce){.med-b i{animation:none}}
+</style>

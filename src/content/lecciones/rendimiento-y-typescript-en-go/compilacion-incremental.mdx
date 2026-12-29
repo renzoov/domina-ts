@@ -1,0 +1,169 @@
+---
+minutos: 8
+pregunta: 'Cambias un número en un archivo que importan otros doscientos. ¿Hay que volver a comprobar los doscientos?'
+resumen: Qué guarda TypeScript en el tsbuildinfo, por qué importa más la firma que el contenido y cuándo conviene borrarlo.
+ejercicios:
+  - id: firma
+    tipo: opciones
+    enunciado: 'Doscientos archivos importan `iva`. ¿Qué cambio obliga a revisarlos?'
+    codigo: 'export const iva = (n: number): number => n * 1.21;'
+    opciones: ['Poner `1.10`', 'Renombrar `n` por `base` dentro de una variable local', 'Que devuelva `string`']
+    correcta: 2
+    bien: 'Los demás solo ven los tipos de lo exportado.'
+    mal: '¿Qué ven los demás archivos de esta función?'
+  - id: raro
+    tipo: opciones
+    enunciado: 'En tu ordenador compila; en uno recién clonado, no. ¿Qué pruebas primero?'
+    opciones: ['Borrar el `.tsbuildinfo` y repetir', 'Reinstalar el editor', 'Quitar `strict`']
+    correcta: 0
+    bien: 'Así compruebas desde cero, como el otro.'
+    mal: '¿Qué tiene tu ordenador que el otro no?'
+  - id: afectados
+    tipo: compila
+    enunciado: 'Escribe `afectados`: dado quién importa a quién y un archivo cambiado, la lista de los que dependen de él, directa o indirectamente, en orden alfabético. Puede haber círculos.'
+    inicio: |-
+      function afectados(importa, cambiado) {
+        return Object.keys(importa);
+      }
+    solucion: |-
+      function afectados(importa: Readonly<Record<string, readonly string[]>>, cambiado: string): string[] {
+        const vistos = new Set<string>();
+        const pendientes = [cambiado];
+        for (const actual of pendientes) {
+          for (const [archivo, deps] of Object.entries(importa)) {
+            if (deps.includes(actual) && !vistos.has(archivo) && archivo !== cambiado) {
+              vistos.add(archivo);
+              pendientes.push(archivo);
+            }
+          }
+        }
+        return [...vistos].sort();
+      }
+    prueba: |-
+      const importa = { 'total.ts': ['iva.ts'], 'app.ts': ['total.ts', 'hola.ts'], 'iva.ts': [], 'hola.ts': [], 'a.ts': ['b.ts'], 'b.ts': ['a.ts'] } as const;
+      const r: string[] = afectados(importa, 'iva.ts');
+      console.log(r.join(), afectados(importa, 'app.ts').length, afectados(importa, 'a.ts').join());
+    salida: 'app.ts,total.ts 0 b.ts'
+    pistas:
+      - 'Empieza con una lista de pendientes que solo tiene el cambiado.'
+      - 'Para cada pendiente, busca quién lo importa y añádelo si no estaba.'
+      - 'Un `Set` con los ya vistos evita dar vueltas en los círculos.'
+    bien: 'Es lo que hace el compilador, con una diferencia: él se detiene si la firma no ha cambiado.'
+    mal: '¿Llegas a los que dependen de uno que depende?'
+---
+
+export const TC = `{
+  "compilerOptions": {
+    "module": "esnext",
+    "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "cache/app.tsbuildinfo"
+  }
+}`;
+export const MINI = `interface Archivo { texto: string; importa: string[] }
+
+const firma = (texto: string) => texto.split('=>')[0]!; // lo que ven los demás
+let guardado = new Map<string, { texto: string; firma: string }>();
+
+function comprueba(proyecto: Record<string, Archivo>) {
+  const cambianDeFirma = new Set<string>(), revisados: string[] = [];
+  for (const [nombre, { texto, importa }] of Object.entries(proyecto)) {
+    const antes = guardado.get(nombre);
+    if (antes?.texto === texto && !importa.some((i) => cambianDeFirma.has(i))) continue;
+    revisados.push(nombre);
+    if (antes?.firma !== firma(texto)) cambianDeFirma.add(nombre);
+  }
+  guardado = new Map(Object.entries(proyecto).map(([k, { texto }]) => [k, { texto, firma: firma(texto) }]));
+  console.log(revisados.join(', ') || '(nada)');
+}
+
+const iva = (texto: string) => ({
+  'iva.ts': { texto, importa: [] },
+  'total.ts': { texto: 'iva(100)', importa: ['iva.ts'] },
+  'hola.ts': { texto: "'hola'", importa: [] },
+});
+
+comprueba(iva('(n: number) => n * 1.21'));
+comprueba(iva('(n: number) => n * 1.21'));
+comprueba(iva('(n: number) => n * 1.10'));
+comprueba(iva('(n: number, tasa: number) => n * tasa'));`;
+
+## Míralo
+
+Un proyecto real: `iva.ts` y doscientos archivos que lo importan. Con `incremental`, después de la primera vez, se midió cuántos tipos crea cada nueva comprobación:
+
+| Qué se cambia | Tipos creados |
+|---|---|
+| Nada | 85 |
+| `n * 1.15` por `n * 1.16` | 90 |
+| Un parámetro nuevo | 4.308 |
+
+En el segundo caso revisa **un** archivo. En el tercero, los doscientos uno.
+
+## Pruébalo
+
+La memoria se guarda en un archivo. Ábrelo:
+
+<Proyecto titulo="Lo que recuerda" archivos={{ 'tsconfig.json': TC, 'iva.ts': 'export const iva = (n: number) => n * 1.21;', 'total.ts': "import { iva } from './iva';\n\nexport const total = iva(100);" }} abre="tsconfig.json" sale={['cache/app.tsbuildinfo']} dice="Es un JSON en una sola línea. Tiene la lista de archivos, una huella de cada uno, quién importa a quién y los errores pendientes, si los hay." />
+
+## La idea
+
+Comprobar todo cada vez es un desperdicio: casi nada ha cambiado. Con `"incremental": true`, al terminar se apunta lo necesario para la siguiente:
+
+- La **huella** del contenido de cada archivo.
+- La huella de su **firma**: los tipos de lo que exporta, o sea, su `.d.ts`.
+- Quién importa a quién.
+- Los errores que había.
+
+### La regla
+
+La próxima vez:
+
+1. ¿Tiene la misma huella? No se toca.
+2. ¿Ha cambiado? Se comprueba ese archivo.
+3. ¿Ha cambiado además su **firma**? Entonces, también los que lo importan. Y si cambia la de alguno de ellos, los siguientes.
+
+Cambiar `1.21` por `1.10` no cambia la firma: sigue siendo `(n: number) => number`. Los otros doscientos no pueden notarlo.
+
+### Por qué conviene escribir los retornos
+
+Si no anotas lo que devuelve una función, su firma depende de lo de dentro. Un cambio inocente puede cambiarla sin que lo notes y arrastrar a medio proyecto. Con el retorno escrito, la firma **no se mueve** hasta que tú lo decidas.
+
+### No es solo para `tsc`
+
+- `--watch` y el editor usan la misma idea, en memoria.
+- `--build` la lleva puesta: entre proyectos, compara los `.d.ts`.
+- En la integración continua se puede guardar el `.tsbuildinfo` de una vez para otra.
+
+### Cuidado con
+
+- **No lo subas al repositorio.** Va en `.gitignore`.
+- Si cambias de versión de TypeScript o de opciones, se descarta solo.
+- Si alguna vez ves algo imposible, bórralo y repite. No se pierde nada.
+
+## El código
+
+La regla entera, con tres archivos:
+
+<Editor archivo="incremental.ts" codigo={MINI} />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Un proyecto dentro de otro" archivos={{ 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "esnext",\n    "composite": true,\n    "incremental": false\n  }\n}', 'app.ts': 'export const listo = true;' }} espera={[6379]} dice="Un proyecto `composite` está hecho para que otros dependan de él, y sin memoria no puede saber si ha cambiado. Quita `incremental`: con `composite` ya va incluido." />
+
+## Ahora lo entiendes
+
+No. Solo si cambia lo que ellos **ven**: la firma. Un número dentro de la función no la cambia, así que se revisa un archivo y se da por bueno el resto.
+
+<Resumen>
+
+## En resumen
+
+- El `.tsbuildinfo` recuerda huellas y firmas.
+- Si la firma no cambia, los demás no se revisan.
+- Anotar los retornos fija la firma.
+- Ante la duda, se borra sin miedo.
+
+<Esquema slot="dibujo" dos={[['Cambia por dentro', 'Se revisa 1'], ['Cambia la firma', 'Y los que lo importan']]} />
+
+</Resumen>

@@ -1,0 +1,149 @@
+---
+minutos: 9
+pregunta: 'Una sola línea obliga al compilador a crear cuatrocientos mil tipos. ¿Cuál?'
+resumen: Qué tipos cuestan de verdad en TypeScript, medidos con el compilador, y cómo escribir lo mismo sin pagar tanto.
+ejercicios:
+  - id: producto
+    tipo: opciones
+    enunciado: '¿Cuántos textos distintos describe este tipo?'
+    codigo: |-
+      type Letra = 'a' | 'b' | 'c' | 'd' | 'e';
+      type Clave = `${Letra}${Letra}${Letra}`;
+    opciones: ['15', '125', '243']
+    correcta: 1
+    bien: '5 × 5 × 5. Cada hueco multiplica.'
+    mal: 'No se suman: cada letra se combina con todas las demás.'
+  - id: mejor
+    tipo: opciones
+    enunciado: 'Una función distingue 300 variantes de una unión. ¿Qué le cuesta menos al checker?'
+    opciones: ['300 `if` seguidos', 'Un `switch`']
+    correcta: 1
+    bien: 'Cada `if` recalcula lo que queda de la unión. El `switch` va directo a la variante.'
+    mal: 'Después de cada `if`, ¿qué tipo tiene la variable en el siguiente?'
+  - id: texto
+    tipo: tipos
+    enunciado: 'Escribe `Hora` para textos como `09:30`, sin enumerarlos todos: basta con que haya un número a cada lado de los dos puntos.'
+    inicio: 'type Hora = string;'
+    solucion: 'type Hora = `${number}:${number}`;'
+    pruebas:
+      - { si: "'09:30' extends Hora ? 'si' : 'no'", da: "'si'" }
+      - { si: "'mañana' extends Hora ? 'si' : 'no'", da: "'no'" }
+      - { si: "'9:' extends Hora ? 'si' : 'no'", da: "'no'" }
+    pistas:
+      - 'Una plantilla de literales admite `${number}` dentro.'
+      - 'Un número, dos puntos y otro número.'
+    bien: 'Un solo tipo en lugar de miles. Que la hora exista lo comprueba tu código.'
+    mal: 'Usa las comillas invertidas y dos huecos.'
+---
+
+export const DIGITO = 'type Digito = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;\n';
+export const CUENTA = `const opciones = 1500;
+const comprobaciones = 300;
+
+// Con if, cada línea empieza por descartar lo que ya se miró
+let conIf = 0;
+for (let i = 0; i < comprobaciones; i++) conIf += opciones - i;
+
+// Con switch, cada caso va directo a su variante
+const conSwitch = opciones + comprobaciones;
+
+console.log('if:    ', conIf, 'variantes miradas');
+console.log('switch:', conSwitch);
+console.log('unas', Math.round(conIf / conSwitch), 'veces más');`;
+
+## Míralo
+
+Es esta. El contador lo pone el compilador al construir esta web:
+
+<Medidor titulo="Contar con tipos" casos={[
+  { v: 'Hasta 900', codigo: `type Lista<N extends number, L extends 0[] = []> =\n  L['length'] extends N ? L : Lista<N, [...L, 0]>;\n\ntype Total = Lista<900>['length'];\nconst t: Total = 900;`, dice: 'Para llegar a 900 construye una lista de uno, otra de dos, otra de tres… y las guarda todas.' },
+  { v: 'Escrito', codigo: `type Total = 900;\nconst t: Total = 900;`, dice: 'El mismo resultado.' },
+]} />
+
+## Pruébalo
+
+Un código hecho de cifras, descrito de cuatro maneras:
+
+<Medidor titulo="Cada hueco multiplica" casos={[
+  { v: '2 cifras', codigo: `${DIGITO}type Codigo = \`\${Digito}\${Digito}\`;\nconst c: Codigo = '07';`, dice: 'Cien textos posibles, y cien tipos.' },
+  { v: '4 cifras', codigo: `${DIGITO}type Codigo = \`\${Digito}\${Digito}\${Digito}\${Digito}\`;\nconst c: Codigo = '0712';`, dice: 'Dos huecos más, y cien veces más trabajo.' },
+  { v: '5 cifras', espera: [2590], codigo: `${DIGITO}type Codigo = \`\${Digito}\${Digito}\${Digito}\${Digito}\${Digito}\`;\nconst c: Codigo = '07123';`, dice: 'Cien mil. El compilador se niega antes de empezar.' },
+  { v: 'Con number', codigo: `type Codigo = \`\${number}\`;\nconst c: Codigo = '07123';`, dice: 'Menos preciso, y gratis. Las cinco cifras las comprueba una expresión regular.' },
+]} />
+
+## La idea
+
+La mayoría de los tipos no cuesta nada. Una interfaz de cien propiedades es barata. Lo caro es lo que **se multiplica**, y suele ser una de estas cuatro cosas.
+
+### 1. Combinaciones
+
+Plantillas de literales y uniones que se cruzan. Lo acabas de ver: el tamaño crece con cada hueco.
+
+### 2. Recursión
+
+Cada vuelta crea tipos nuevos que se quedan guardados. Diez vueltas no son nada. Novecientas, sí.
+
+### 3. Transformar tipos enormes
+
+Un `Fijo<T>` que baja por todas las propiedades es inofensivo con tus datos. Con un elemento del DOM recorre medio navegador:
+
+<Medidor titulo="Bajar hasta el fondo" cuenta="Instantiations" casos={[
+  { v: 'Todo', espera: [5114], codigo: `type Fijo<T> = T extends object\n  ? { readonly [K in keyof T]: Fijo<T[K]> }\n  : T;\n\nfunction mira(d: Fijo<Document>) {}\nmira(document);`, dice: 'De `Document` se llega a todo lo demás. Y además se rinde.' },
+  { v: 'Un nivel', codigo: `function mira(d: Readonly<Document>) {}\nmira(document);`, dice: 'Casi siempre es lo que querías.' },
+]} />
+
+Una **instanciación** es rellenar un genérico con tipos concretos. Es la otra cifra que conviene mirar.
+
+### 4. Estrechar uniones muy grandes
+
+Con una unión de 1500 variantes, trescientos `if` seguidos sobre ella, medidos en un ordenador normal:
+
+| Escrito con | Comprobación |
+|---|---|
+| `if (e.tipo === 'e0') return …` | 5,6 s |
+| `switch (e.tipo)` | 0,17 s |
+
+Después de cada `if`, el checker calcula la unión que queda. En el siguiente, camina hacia atrás y vuelve a empezar. El `switch` mira el texto y va a su variante.
+
+### Lo que casi nunca es el problema
+
+- La longitud de los nombres, los comentarios o las interfaces largas.
+- Un `Pick` o un `Partial` sueltos.
+- Tener muchos archivos pequeños.
+
+### Costumbres que ayudan
+
+- **`interface A extends B`** mejor que `A & B`, cuando valen las dos. La interfaz se resuelve una vez y se guarda; además, si algo choca, te lo dice ahí mismo.
+- **Escribe el retorno** de las funciones exportadas con tipos complicados.
+- **Ponle nombre** a los condicionales. Un alias se guarda; el mismo condicional escrito cinco veces, se calcula cinco veces.
+
+Y antes de cambiar nada, **mide**. Es la próxima lección.
+
+## El código
+
+La cuenta de por qué los `if` pierden:
+
+<Editor archivo="cuenta.ts" codigo={CUENTA} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2590]} codigo={`${DIGITO}type Par = \`\${Digito}\${Digito}\`;\ntype Fecha = \`\${Par}\${Par}-\${Par}-\${Par}\`;`}>
+  <p>«Produce una unión demasiado compleja para representarla». Son cien millones de textos. Una fecha no se comprueba con una lista de todas las fechas.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+La que cuenta hasta 900 con tipos. No parece peligrosa porque es corta, pero cada paso deja un tipo guardado, y cada tipo, más largo que el anterior.
+
+<Resumen>
+
+## En resumen
+
+- Cuesta lo que se multiplica.
+- Cuidado con plantillas, recursión y tipos del DOM.
+- Con uniones grandes, `switch` y no `if`.
+- Un tipo menos preciso puede ser mejor.
+
+<Esquema slot="dibujo" mal dos={[['Caro', 'Combinar', 'Repetir', 'Bajar sin fin'], ['Barato', 'Interfaces', 'Alias', '`switch`']]} />
+
+</Resumen>

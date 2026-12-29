@@ -58,6 +58,12 @@ export async function crear(modulo: WebAssembly.Module) {
     (function visita(n: any) { if (BUCLES.has(n.kind)) pon.push([n.statement.end, 1, '}'], [n.statement.getStart(raiz), 0, '{__g();']); n.forEachChild(visita); })(raiz);
     return pon.sort((a, b) => b[0] - a[0] || a[1] - b[1]).reduce((o, [i, , t]) => o.slice(0, i) + t + o.slice(i), js);
   }
-  return { revisar, conGuardas };
+  /** Abre el compilador por dentro: `f` recibe el programa, su comprobador y el árbol. Lo usan los gráficos de la ruta 3. */
+  function mirar<T>(codigo: string, f: (x: { p: any; ch: any; sf: any; api: any }) => T, opciones: Record<string, unknown> = {}): T {
+    (transport as any).setFile(RUTA, codigo);
+    const foto = api.createSnapshot({ fileNotifications: { changed: [RUTA] }, createPrograms: [{ rootFiles: [RUTA], compilerOptions: { ...BASE, ...opciones } }] });
+    try { const p = foto.operation.createdPrograms[0]; return f({ p, ch: foto.getProjects()[0].checker, sf: p.getSourceFile(RUTA), api }); } finally { foto.dispose?.(); }
+  }
+  return { revisar, conGuardas, mirar };
 }
 export type Motor = Awaited<ReturnType<typeof crear>>;

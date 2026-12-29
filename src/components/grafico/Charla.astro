@@ -1,0 +1,33 @@
+---
+// La conversación entre el editor y el servidor del lenguaje. Las respuestas son las del servidor de TypeScript 7.
+import { enLinea, pinta, pintaJson } from '../../util/pinta';
+import { conversa, type Turno } from '../../util/servidor';
+interface Props { titulo: string; codigo: string; turnos: (Turno & { /** Qué haces tú */ haces: string; /** El trozo de la respuesta que interesa: `items.0.label` */ mira?: string; /** Cuántas cosas de la lista se enseñan */ solo?: number; dice: string })[] }
+const { titulo, codigo, turnos } = Astro.props;
+const rs = await conversa(codigo, turnos.map(({ metodo, params, aviso }) => ({ metodo, params, aviso })));
+const corto = (v: unknown) => JSON.stringify(v, null, 2).replace(/\{\s+"line": (\d+),\s+"character": (\d+)\s+\}/g, '{ "line": $1, "character": $2 }').replaceAll('file:///proyecto/', '');
+const vs = turnos.map((t, i) => {
+  let r: any = rs[i]; if (t.mira) for (const k of t.mira.split('.')) r = r?.[k];
+  if (!t.aviso && (r === undefined || r === null || (Array.isArray(r) && !r.length))) throw new Error(`Charla «${titulo}»: ${t.metodo} no devuelve nada en ${t.mira ?? 'result'}\n${JSON.stringify(rs[i])}`);
+  if (t.solo && Array.isArray(r)) r = r.slice(0, t.solo);
+  return { ...t, pide: corto({ method: t.metodo, ...(t.params && { params: t.params }) }), r: t.aviso ? '' : corto(r) };
+});
+---
+<div class="panel" data-charla>
+  <div class="cab"><b set:html={enLinea(titulo)} /><span data-cual></span></div>
+  <pre class="cod" tabindex="0"><code set:html={pinta(codigo)} /></pre>
+  <div aria-live="polite">{vs.map((v, i) => <div data-caso hidden={i > 0}>
+    <p class="cha-t" set:html={enLinea(v.haces)} />
+    <div class="cha"><div class="ed"><b>Editor</b><pre tabindex="0"><code set:html={pintaJson(v.pide)} /></pre></div><div class="se"><b>Servidor</b>{v.r ? <pre tabindex="0"><code set:html={pintaJson(v.r)} /></pre> : <p>Es un aviso: no hay respuesta.</p>}</div></div>
+    <p class="di" set:html={enLinea(v.dice)} />
+  </div>)}</div>
+  <div class="bts"><button type="button" class="bt d" data-m>Anterior</button><button type="button" class="bt" data-m>Siguiente</button><button type="button" class="bt d" data-m>Reproducir</button></div>
+</div>
+<script>
+  import { pasos, todos } from '../../guiones/comun';
+  todos('[data-charla]').forEach((c) => { const hs = todos('[data-caso]', c); pasos(c, hs.length, (n) => hs.forEach((h, i) => { h.hidden = i !== n; }), { cada: 6000 }); });
+</script>
+<style is:global>
+  .prosa .cha-t{margin:0;padding:14px 18px 0;font-weight:700;border-top:1px solid var(--borde)}.cha{display:grid;gap:12px;padding:14px 18px}.cha>div{position:relative;max-width:88%;min-width:0;padding:10px 14px;border:2px solid var(--a3);border-radius:4px 18px 18px 18px;background:var(--codf);animation:cha .35s both}.cha .se{justify-self:end;border-color:var(--a1);border-radius:18px 4px 18px 18px;animation-delay:.35s}.cha b{color:var(--a3)}.cha .se b{color:var(--a1)}.cha pre{margin:4px 0 0;font:14px/1.55 var(--fm);white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto}.cha p{margin:4px 0 0}
+  @keyframes cha{from{opacity:0;transform:translateY(8px)}}@media(prefers-reduced-motion:reduce){.cha>div{animation:none}}@media(max-width:700px){.cha>div{max-width:96%}}
+</style>

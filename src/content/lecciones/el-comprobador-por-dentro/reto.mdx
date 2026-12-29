@@ -1,0 +1,119 @@
+---
+minutos: 17
+cabecera: 'Reto: el comprobador por dentro'
+pregunta: 'Llevas seis lecciones mirando al checker. ¿Puedes escribir uno?'
+resumen: Reto de la sección 22. Predice qué decide el checker en cada caso y escribe tu propia comparación de tipos, con uniones y objetos.
+ejercicios:
+  - { id: unico, tipo: opciones, enunciado: '¿Qué tipo tiene `x`: `declare const x: 1 | 2 | number`?', opciones: ['`1 | 2 | number`', '`number`', '`never`'], correcta: 1, bien: 'Se simplifica antes de guardarse.', mal: '¿Qué añade el 1 a todos los números?' }
+  - id: flujo
+    tipo: compilador
+    enunciado: 'Camina hacia atrás desde cada `v`.'
+    codigo: |-
+      function f(v: string | number | undefined) {
+        if (!v) return v;
+        while (typeof v === 'string') {
+          v = v.length;
+        }
+        return v;
+      }
+    preguntas:
+      - { nombre: v, vez: 3, opciones: ["'' | 0 | undefined", 'undefined', 'string | number | undefined'] }
+      - { nombre: v, vez: 7, opciones: ['number', 'string | number', 'undefined'] }
+    bien: 'Falso también son `""` y `0`. Y del bucle solo se sale con un número.'
+    mal: '¿Qué valores de un texto y de un número son falsos?'
+  - id: sobrecarga
+    tipo: opciones
+    enunciado: '¿Qué firma se usa?'
+    codigo: |-
+      declare function pinta(x: object): 'objeto';
+      declare function pinta(x: number[]): 'lista';
+      const r = pinta([1, 2]);
+    opciones: ['La primera', 'La segunda: es más precisa', 'Da error: valen las dos']
+    correcta: 0
+    bien: 'Una lista es un objeto. Vale, y no sigue buscando.'
+    mal: 'No busca la mejor.'
+  - id: detective
+    tipo: detective
+    enunciado: 'El checker lo dio por bueno. ¿En qué línea se rompe?'
+    codigo: |-
+      const sesion: { usuario: string | null } = { usuario: 'Ana' };
+      const cierra = () => { sesion.usuario = null; };
+
+      if (sesion.usuario) {
+        cierra();
+        console.log(sesion.usuario.toUpperCase());
+      }
+    linea: 6
+    salida: "TypeError: Cannot read properties of null (reading 'toUpperCase')"
+    bien: 'No desconfía de las llamadas. Guardar el valor en una constante lo evita.'
+    mal: 'La culpa es de la llamada; ¿y dónde se nota?'
+  - id: cabe
+    tipo: compila
+    enunciado: 'Escribe `cabe(origen, destino)` con uniones. Reglas: una unión en el origen, caben todas; una unión en el destino, basta una; en los objetos, todas las propiedades del destino; lo básico, solo si es igual.'
+    inicio: |-
+      type Tipo =
+        | { clase: 'basico'; nombre: string }
+        | { clase: 'union'; de: Tipo[] }
+        | { clase: 'objeto'; props: Record<string, Tipo> };
+
+      function cabe(origen, destino) {
+        return false;
+      }
+    solucion: |-
+      type Tipo =
+        | { clase: 'basico'; nombre: string }
+        | { clase: 'union'; de: Tipo[] }
+        | { clase: 'objeto'; props: Record<string, Tipo> };
+
+      function cabe(origen: Tipo, destino: Tipo): boolean {
+        if (origen.clase === 'union') return origen.de.every((t) => cabe(t, destino));
+        if (destino.clase === 'union') return destino.de.some((t) => cabe(origen, t));
+        if (origen.clase === 'basico' && destino.clase === 'basico') return origen.nombre === destino.nombre;
+        if (origen.clase === 'objeto' && destino.clase === 'objeto') {
+          const { props } = origen;
+          return Object.entries(destino.props).every(([clave, pide]) => {
+            const tiene = props[clave];
+            return tiene !== undefined && cabe(tiene, pide);
+          });
+        }
+        return false;
+      }
+    prueba: |-
+      const basico = (nombre: string): Tipo => ({ clase: 'basico', nombre });
+      const union = (...de: Tipo[]): Tipo => ({ clase: 'union', de });
+      const objeto = (props: Record<string, Tipo>): Tipo => ({ clase: 'objeto', props });
+      const texto = basico('string'), numero = basico('number'), nulo = basico('null');
+      const r: boolean = cabe(texto, union(texto, nulo));
+      console.log(r, cabe(union(texto, nulo), texto), cabe(union(texto, nulo), union(nulo, numero, texto)));
+      const libro = objeto({ titulo: texto, paginas: numero });
+      console.log(cabe(libro, objeto({ paginas: union(numero, nulo) })), cabe(objeto({ titulo: texto }), libro), cabe(union(), libro));
+    salida: "true false true\ntrue false true"
+    pistas:
+      - 'Empieza por la unión del **origen**: `origen.de.every(…)`. El orden importa.'
+      - 'Después, la del destino: `destino.de.some(…)`.'
+      - 'Con dos básicos, compara el nombre. Con dos objetos, recorre las propiedades del destino.'
+      - 'Una unión vacía es `never`, y cabe en todo. `every` con una lista vacía ya da `true`.'
+    bien: 'Has escrito el corazón del checker. Y mira el último caso: `never` cabe en todo, sin que nadie lo haya programado.'
+    mal: '¿Cuál de las dos uniones miras primero?'
+---
+
+## Cómo va este Reto
+
+Cuatro decisiones del checker para que las adivines antes que él. Una de ellas la toma mal. Y al final, la pregunta más importante de TypeScript, escrita por ti: ¿cabe este tipo en aquel?
+
+## Lo que ya sabes
+
+- Leer un tipo como lo guarda el compilador.
+- Seguir los caminos de una variable hacia atrás.
+- Saber quién propone `T` y quién gana.
+- Leer un mensaje de abajo arriba.
+
+<Resumen>
+
+## Lo que viene
+
+Ahora sabes todo lo que tiene que hacer. ¿Cuánto tarda? La sección 23 lo mide: qué tipos lo frenan, cómo encontrarlos y por qué se reescribió entero en otro lenguaje.
+
+<Esquema slot="dibujo" pares={[['¿Qué tipo es?', 'Grafo e inferencia'], ['¿Cabe?', 'Comparación'], ['¿Cuál uso?', 'Sobrecargas'], ['¿Por qué no?', 'Mensaje']]} />
+
+</Resumen>

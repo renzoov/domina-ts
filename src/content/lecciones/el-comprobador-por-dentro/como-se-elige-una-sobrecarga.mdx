@@ -1,0 +1,178 @@
+---
+minutos: 8
+cabecera: 'Cómo se elige una sobrecarga'
+pregunta: 'La función acepta textos. La función acepta números. Le das «texto o número», y dice que no. ¿Por qué?'
+resumen: En qué orden prueba TypeScript las sobrecargas, por qué se queda con la primera que vale y por qué el error habla de la última.
+ejercicios:
+  - id: cual
+    tipo: compilador
+    enunciado: 'El orden decide. ¿Qué devuelve cada una?'
+    codigo: |-
+      declare function mide(x: unknown): 'cualquiera';
+      declare function mide(x: string): 'texto';
+      declare function pesa(x: string): 'texto';
+      declare function pesa(x: unknown): 'cualquiera';
+      const a = mide('hola');
+      const b = pesa('hola');
+    preguntas:
+      - { nombre: a, vez: 1, opciones: ["'cualquiera'", "'texto'", "'cualquiera' | 'texto'"] }
+      - { nombre: b, vez: 1, opciones: ["'cualquiera'", "'texto'", "'cualquiera' | 'texto'"] }
+    bien: 'Gana la primera que vale, no la más precisa.'
+    mal: 'Empieza por arriba y párate en la primera que acepte un texto.'
+  - id: ultima
+    tipo: opciones
+    enunciado: '`ReturnType` de una función con tres sobrecargas da…'
+    opciones: ['La unión de las tres', 'La primera', 'La última']
+    correcta: 2
+    bien: 'Por eso la más general se pone al final.'
+    mal: 'No tiene argumentos con los que elegir.'
+  - id: une
+    tipo: compila
+    enunciado: 'Cambia las dos sobrecargas por **una sola** firma que acepte también la unión. El resultado es el mismo.'
+    inicio: |-
+      function largo(x: string): number;
+      function largo(x: unknown[]): number;
+      function largo(x: string | unknown[]) {
+        return x.length;
+      }
+    solucion: |-
+      function largo(x: string | unknown[]): number {
+        return x.length;
+      }
+    prueba: |-
+      const cosas: (string | number[])[] = ['hola', [1, 2]];
+      const r: number[] = cosas.map((c) => largo(c));
+      console.log(r.join());
+    salida: '4,2'
+    pistas:
+      - 'La firma de la implementación no la ve quien llama. Solo cuentan las de arriba.'
+      - 'Las dos devuelven lo mismo, así que no hacen falta dos.'
+    bien: 'Si lo que devuelve no cambia, una unión es mejor que dos sobrecargas.'
+    mal: 'Quien llama tiene un «texto o lista», y ninguna sobrecarga pide eso.'
+---
+
+export const DOS = `declare function busca(id: number): { id: number };
+declare function busca(texto: string): string[];
+`;
+export const MINI = `interface Firma { pide: string[]; da: string }
+
+const firmas: Firma[] = [
+  { pide: ['number'], da: 'Libro' },
+  { pide: ['string'], da: 'Libro[]' },
+  { pide: ['string', 'number'], da: 'Libro[]' },
+];
+
+const cabe = (tipo: string, en: string) =>
+  tipo.split(' | ').every((t) => en.split(' | ').includes(t));
+
+function elige(args: string[]): string {
+  // 1. Descartar por número de argumentos
+  const posibles = firmas.filter((f) => f.pide.length === args.length);
+  if (!posibles.length) return \`error: ninguna acepta \${args.length} argumentos\`;
+  // 2. La primera en la que quepan todos
+  const buena = posibles.find((f) => args.every((a, i) => cabe(a, f.pide[i]!)));
+  if (buena) return buena.da;
+  // 3. Si no hay, se explica por qué falló la última
+  return \`error: «\${args}» no cabe en «\${posibles.at(-1)!.pide}»\`;
+}
+
+console.log(elige(['number']));
+console.log(elige(['string', 'number']));
+console.log(elige(['string | number']));
+console.log(elige([]));`;
+
+## Míralo
+
+Acepta números y acepta textos. Pero no «uno de los dos»:
+
+<Codigo espera={[2769]} codigo={`${DOS}\ndeclare const clave: string | number;\nbusca(clave);`}>
+  <p>«Ninguna sobrecarga coincide». Y para explicarlo, te habla solo de <strong>la última</strong>.</p>
+</Codigo>
+
+## Pruébalo
+
+<Prueba titulo="¿Cuál elige?" mira="r" opciones={[
+  { v: 'Un número', codigo: `${DOS}const r = busca(8);`, dice: 'Encaja la primera. Las demás ni se miran.' },
+  { v: 'Un texto', codigo: `${DOS}const r = busca('aura');`, dice: 'La primera no; la segunda sí.' },
+  { v: 'La general, arriba', codigo: `declare function lee(x: unknown): 'general';\ndeclare function lee(x: string): 'texto';\nconst r = lee('aura');`, dice: 'Un texto cabe en `unknown`. La segunda **no se usará nunca**, y nadie te avisa.' },
+  { v: 'La general, abajo', codigo: `declare function lee(x: string): 'texto';\ndeclare function lee(x: unknown): 'general';\nconst r = lee('aura');`, dice: 'De más concreta a más general. Así sí.' },
+]} />
+
+## La idea
+
+Al llamar a una función con varias firmas, el checker hace esto:
+
+1. **Descarta** las que no admiten ese número de argumentos.
+2. Prueba las que quedan **de arriba abajo**.
+3. Se queda con la **primera** en la que cabe todo.
+
+No busca la mejor. No compara unas con otras. La primera que vale, gana. Si son genéricas, infiere `T` en cada intento.
+
+En realidad da dos pasadas: una más exigente, donde los argumentos tienen que ser subtipos, y otra normal. Se nota pocas veces, casi siempre con `any`.
+
+### Por qué no parte la unión
+
+Con `string | number` podría probar con `string`, después con `number`, y unir los resultados. No lo hace. Con dos argumentos de cinco opciones serían veinticinco intentos, por cada llamada.
+
+Cada firma se prueba con el argumento **entero**. Y `string | number` no cabe en `number` ni cabe en `string`.
+
+### Por qué te habla de la última
+
+Cuando fallan todas, alguna tiene que salir en el mensaje. Se elige la última, porque la costumbre es poner ahí la más general. Si tu error de verdad está en la primera, el mensaje despista.
+
+Truco: para ver el error que te interesa, comenta un momento las demás.
+
+### Los tipos también miran la última
+
+`ReturnType` y `Parameters` no tienen argumentos con los que elegir. Toman la última firma:
+
+```ts
+declare function lee(x: string): 'texto';
+declare function lee(x: number): 'numero';
+
+type Da = ReturnType<typeof lee>; // 'numero'
+```
+
+### Mejor, si se puede, sin sobrecargas
+
+- ¿Devuelven lo mismo? Una unión en el parámetro.
+- ¿El resultado depende de la entrada? Un genérico.
+- ¿Son dos formas de llamar de verdad distintas? Entonces sí.
+
+## El código
+
+El algoritmo entero cabe en tres pasos:
+
+<Editor archivo="elige.ts" codigo={MINI} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2394]} codigo={`function dobla(x: string): string;\nfunction dobla(x: number): number;\nfunction dobla(x: string) {\n  return x + x;\n}`}>
+  <p>«Esta sobrecarga no es compatible con la implementación». La función de verdad tiene que poder con <strong>todas</strong> las firmas que prometes. Aquí prometes números y solo aceptas textos.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Porque prueba cada firma con el argumento entero, y «texto o número» no cabe en ninguna. Se arregla estrechando antes de llamar, o con una firma más que acepte la unión:
+
+```ts
+declare function busca(id: number): { id: number };
+declare function busca(texto: string): string[];
+declare function busca(clave: string | number): { id: number } | string[];
+
+declare const clave: string | number;
+const r = busca(clave);
+```
+
+<Resumen>
+
+## En resumen
+
+- Se prueban de arriba abajo; gana la primera.
+- De más concreta a más general.
+- Una unión no se reparte entre firmas.
+- El error y `ReturnType` miran la última.
+
+<Esquema slot="dibujo" camino={['¿Cuántos argumentos?', '¿Cabe en la 1.ª?', '¿Cabe en la 2.ª?', 'Error sobre la última']} />
+
+</Resumen>

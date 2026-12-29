@@ -1,0 +1,167 @@
+---
+minutos: 8
+cabecera: 'El *binder*: de quién es cada nombre'
+pregunta: 'Hay dos variables `nombre` en el archivo. Renombras una y la otra ni se mueve. ¿Cómo sabe cuál es cuál?'
+resumen: Qué es un símbolo, cómo se buscan los nombres de dentro hacia fuera y por qué dos interfaces iguales se juntan y dos alias no.
+ejercicios:
+  - id: sombra
+    tipo: compilador
+    enunciado: 'Hay dos nombres `dato`. ¿Qué tipo tiene cada uno?'
+    codigo: |-
+      const dato = 'fuera';
+      function mira(dato: number) {
+        console.log(dato);
+      }
+      console.log(dato);
+    preguntas:
+      - { nombre: dato, vez: 3, opciones: ["'fuera'", 'number', 'string'] }
+      - { nombre: dato, vez: 4, opciones: ["'fuera'", 'number', 'undefined'] }
+    bien: 'Dentro manda el parámetro. Fuera, la constante.'
+    mal: 'Busca la declaración más cercana, de dentro hacia fuera.'
+  - id: junta
+    tipo: opciones
+    enunciado: 'Declaras `interface Libro` dos veces en el mismo archivo. ¿Cuántos símbolos hay?'
+    opciones: ['Dos, y un error', 'Uno, con dos declaraciones', 'Uno: la segunda se ignora']
+    correcta: 1
+    bien: 'Por eso se suman sus propiedades.'
+    mal: 'Recuerda la fusión de declaraciones.'
+  - id: busca
+    tipo: compila
+    enunciado: 'Escribe `busca`: mira si el ámbito tiene el nombre; si no, pregunta al de fuera, y así hasta el final. Devuelve lo que encuentre, o `undefined`.'
+    inicio: |-
+      interface Ambito { nombres: Map<string, string>; fuera?: Ambito }
+
+      function busca(ambito, nombre) {
+        return ambito.nombres.get(nombre);
+      }
+    solucion: |-
+      interface Ambito { nombres: Map<string, string>; fuera?: Ambito }
+
+      function busca(ambito: Ambito | undefined, nombre: string): string | undefined {
+        if (!ambito) return undefined;
+        return ambito.nombres.get(nombre) ?? busca(ambito.fuera, nombre);
+      }
+    prueba: |-
+      const archivo: Ambito = { nombres: new Map([['nombre', 'constante'], ['saluda', 'función']]) };
+      const funcion: Ambito = { nombres: new Map([['nombre', 'parámetro']]), fuera: archivo };
+      const bloque: Ambito = { nombres: new Map(), fuera: funcion };
+      const r: string | undefined = busca(bloque, 'nombre');
+      console.log(r, busca(bloque, 'saluda'), busca(archivo, 'nombre'), busca(bloque, 'nada'));
+    salida: 'parámetro función constante undefined'
+    pistas:
+      - 'Es una función que se llama a sí misma con el ámbito de fuera.'
+      - '`fuera` puede no existir: el parámetro es `Ambito | undefined`.'
+      - '`ambito.nombres.get(nombre) ?? busca(ambito.fuera, nombre)`'
+    bien: 'Así se resuelve cada nombre de tu código.'
+    mal: 'Tiene que subir todos los niveles que haga falta, no solo uno.'
+---
+
+export const DOS = `const nombre = 'Ana';
+
+export function saluda(nombre: string) {
+  const texto = \`Hola, \${nombre}\`;
+  return texto;
+}
+
+saluda(nombre);`;
+export const MINI = `type Clase = 'const' | 'interface';
+interface Simbolo { nombre: string; clase: Clase; declaraciones: number[] }
+
+const lineas = [
+  'interface Libro',
+  'const total',
+  'interface Libro',
+  'const total',
+];
+
+const tabla = new Map<string, Simbolo>();
+lineas.forEach((linea, i) => {
+  const [clase, nombre] = linea.split(' ') as [Clase, string];
+  const ya = tabla.get(nombre);
+  if (!ya) tabla.set(nombre, { nombre, clase, declaraciones: [i + 1] });
+  else if (clase === 'interface') ya.declaraciones.push(i + 1);
+  else console.log(\`Línea \${i + 1}: «\${nombre}» ya existe\`);
+});
+
+for (const s of tabla.values()) console.log(s.nombre, s.declaraciones);`;
+
+## Míralo
+
+Escribir dos veces lo mismo a veces suma y a veces falla:
+
+<Prueba titulo="Dos veces `Libro`" opciones={[
+  { v: 'interface', codigo: `interface Libro { titulo: string }\ninterface Libro { paginas: number }\n\nconst aura: Libro = { titulo: 'Aura', paginas: 62 };`, dice: 'Un solo nombre con dos declaraciones. Se juntan.' },
+  { v: 'type', espera: [2300, 2300], codigo: `type Libro = { titulo: string };\ntype Libro = { paginas: number };`, dice: 'Un alias es **una** definición. La segunda choca.' },
+  { v: 'type y const', codigo: `type Libro = { titulo: string };\nconst Libro = { titulo: 'Aura' };\n\nconst copia: Libro = Libro;`, dice: 'No chocan: uno es un tipo y el otro, un valor. El mismo nombre guarda las dos cosas.' },
+]} />
+
+## Pruébalo
+
+Dos `nombre` en el mismo archivo. En la etapa «Binder», son dos filas:
+
+<Viaje titulo="Quién es quién" codigo={DOS} dice={{
+  arbol: 'En el árbol, los dos se escriben igual: `Identifier nombre`. Todavía no se distinguen.',
+  nombres: 'Ahora sí. Uno vive en el archivo y otro, en `saluda`. Cada uso está contado con el suyo.',
+}} />
+
+## La idea
+
+El árbol sabe que ahí pone `nombre`. No sabe **cuál**. De eso se ocupa el *binder*: recorre el árbol y crea un **símbolo** por cada cosa que tiene nombre.
+
+Un símbolo guarda poco: el nombre, qué clase de cosa es y dónde está declarada. Aún no hay tipos.
+
+### Un ámbito dentro de otro
+
+Cada archivo, función y bloque tiene su propia lista de nombres. Para saber a quién te refieres se mira en la más cercana y, si no está, en la de fuera:
+
+1. El bloque.
+2. La función.
+3. El archivo.
+4. Los globales: `console`, `document`, `Array`…
+
+La primera que aparece gana. Si no aparece en ninguna, sale el error 2304: «no se encuentra el nombre».
+
+### Una declaración o varias
+
+Las interfaces, los `namespace` y las sobrecargas pueden tener **varias** declaraciones para el mismo símbolo. Eso es la fusión que usaste para aumentar módulos. `const`, `let`, `class` y `type` solo admiten una.
+
+Y como un símbolo separa el lado de los tipos del de los valores, `type Libro` y `const Libro` conviven.
+
+### Lo que hace posible
+
+- **Renombrar.** Cambia los usos de **ese** símbolo, no todos los textos iguales.
+- **Ir a la definición.** El símbolo sabe dónde se declaró.
+- **Buscar referencias.** Todos los sitios que llevan al mismo símbolo.
+
+### Y una cosa más
+
+De paso, el *binder* apunta por dónde puede ir el programa: qué hay después de cada `if`, cada `return` y cada bucle. Lo aprovecha el checker para estrechar tipos. Lo verás en la sección 22.
+
+## El código
+
+Un *binder* con dos reglas: las interfaces se juntan y las constantes no.
+
+<Editor archivo="binder.ts" codigo={MINI} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2451, 2451]} codigo={`const total = 8;\nconst total = 12;`}>
+  <p>«No se puede volver a declarar». Señala <strong>las dos</strong> líneas: para el compilador, ninguna es más culpable que la otra.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Porque no compara textos, sino símbolos. Aunque se escriban igual, cada `nombre` lleva al suyo, y al renombrar solo cambian los que llevan al mismo.
+
+<Resumen>
+
+## En resumen
+
+- Un símbolo es un nombre con sus declaraciones.
+- Se busca de dentro hacia fuera.
+- Las interfaces se juntan; los alias, no.
+- Renombrar e ir a la definición usan símbolos.
+
+<Esquema slot="dibujo" cajas={['Globales', 'Archivo · `nombre`', 'Función · `nombre`', 'Bloque']} />
+
+</Resumen>

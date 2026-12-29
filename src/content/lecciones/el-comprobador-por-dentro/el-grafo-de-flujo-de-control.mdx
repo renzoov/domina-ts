@@ -1,0 +1,197 @@
+---
+minutos: 10
+cabecera: 'El grafo de flujo de control'
+pregunta: 'La misma variable tiene cuatro tipos distintos en siete líneas. ¿Dónde está apuntado eso?'
+resumen: Cómo recorre TypeScript los caminos de tu código hacia atrás para saber el tipo en cada punto, y por qué a veces olvida lo que ya comprobaste.
+ejercicios:
+  - id: caminos
+    tipo: compilador
+    enunciado: 'Sigue los caminos. ¿Qué tipo llega a cada punto?'
+    codigo: |-
+      function f(x: string | number | null) {
+        if (x === null) x = 0;
+        console.log(x);
+        if (typeof x === 'string') return;
+        console.log(x);
+      }
+    preguntas:
+      - { nombre: x, vez: 4, opciones: ['string | number', 'string | number | null', 'number'] }
+      - { nombre: x, vez: 6, opciones: ['string | number', 'number', 'number | null'] }
+    bien: 'El `null` se convirtió en un número, y el texto se fue con el `return`.'
+    mal: 'En cada punto, ¿de dónde se puede venir?'
+  - id: funcion
+    tipo: opciones
+    enunciado: 'Dentro de una función que se ejecuta más tarde, `x` vuelve a poder ser `null`. ¿Por qué?'
+    codigo: |-
+      let x: string | null = 'hola';
+      if (x) {
+        setTimeout(() => { console.log(x.length); });
+      }
+      x = null;
+    espera: [18047]
+    opciones: ['Es un fallo del compilador', 'La función es otro grafo: no sabe cuándo se ejecuta', 'Falta un `await`']
+    correcta: 1
+    bien: 'Y tiene razón: cuando se ejecute, `x` ya será `null`.'
+    mal: 'Mira la última línea. ¿Qué pasa antes, eso o la función?'
+  - id: arregla
+    tipo: compila
+    enunciado: 'Haz que compile sin cambiar lo que hace. `usuario` puede cambiar más adelante.'
+    inicio: |-
+      let usuario: { nombre: string } | null = { nombre: 'Ana' };
+
+      function prepara(): (() => string) | null {
+        if (!usuario) return null;
+        return () => `Hola, ${usuario.nombre}`;
+      }
+    solucion: |-
+      let usuario: { nombre: string } | null = { nombre: 'Ana' };
+
+      function prepara(): (() => string) | null {
+        const actual = usuario;
+        if (!actual) return null;
+        return () => `Hola, ${actual.nombre}`;
+      }
+    prueba: |-
+      const saluda = prepara();
+      usuario = null;
+      console.log(saluda?.());
+      console.log(prepara());
+    salida: "Hola, Ana\nnull"
+    pistas:
+      - 'Lo que puede cambiar no conserva su tipo dentro de otra función.'
+      - 'Una `const` no puede cambiar. Copia el valor antes de comprobarlo.'
+    bien: 'Una constante no cambia, así que lo comprobado vale también dentro.'
+    mal: 'Cuando se llame a `saluda`, `usuario` ya será `null`.'
+---
+
+export const CODIGO = `function muestra(dato: string | number | null) {
+  if (dato === null) {
+    return 'nada';
+  }
+  if (typeof dato === 'string') {
+    dato = dato.length;
+  }
+  return dato;
+}`;
+export const BUCLE = `let clave: string | number | boolean = 'a';
+for (let i = 0; i < 3; i++) {
+  console.log(clave);
+  clave = i;
+}`;
+export const MINI = `type Punto =
+  | { hace: 'inicio'; tipos: string[] }
+  | { hace: 'quita' | 'deja'; tipo: string; antes: Punto }
+  | { hace: 'asigna'; tipo: string }
+  | { hace: 'junta'; de: Punto[] };
+
+// Se pregunta en un punto y se camina hacia atrás
+function tipoEn(p: Punto): string[] {
+  switch (p.hace) {
+    case 'inicio': return p.tipos;
+    case 'asigna': return [p.tipo];
+    case 'quita': return tipoEn(p.antes).filter((t) => t !== p.tipo);
+    case 'deja': return tipoEn(p.antes).filter((t) => t === p.tipo);
+    case 'junta': return [...new Set(p.de.flatMap(tipoEn))];
+  }
+}
+
+const inicio: Punto = { hace: 'inicio', tipos: ['string', 'number', 'null'] };
+const sinNull: Punto = { hace: 'quita', tipo: 'null', antes: inicio };
+const esTexto: Punto = { hace: 'deja', tipo: 'string', antes: sinNull };
+const noTexto: Punto = { hace: 'quita', tipo: 'string', antes: sinNull };
+const asignado: Punto = { hace: 'asigna', tipo: 'number' };
+const final: Punto = { hace: 'junta', de: [asignado, noTexto] };
+
+console.log('tras el primer if:', tipoEn(sinNull).join(' | '));
+console.log('dentro del segundo:', tipoEn(esTexto).join(' | '));
+console.log('al final:', tipoEn(final).join(' | '));`;
+
+## Míralo
+
+`dato` empieza pudiendo ser tres cosas y termina siendo una. No hay ni una anotación por el camino:
+
+<Prueba titulo="¿Qué es `dato` al final?" opciones={[
+  { v: 'Entero', codigo: `${CODIGO}\n\nconst r: 'nada' | number = muestra('hola');`, dice: 'El retorno es `"nada" | number`. Ni texto, ni `null`.' },
+  { v: 'Sin la asignación', espera: [2322], codigo: `${CODIGO.replace('dato = dato.length;', 'console.log(dato.length);')}\n\nconst r: 'nada' | number = muestra('hola');`, dice: 'Una línea distinta en medio, y el tipo del final cambia.' },
+]} />
+
+## Pruébalo
+
+Este es el mapa que usa el compilador. Recórrelo:
+
+<Flujo titulo="Los caminos de `muestra`" codigo={CODIGO} mira="dato" puntos={[
+  { id: 'inicio', t: 'Entrada', x: 1, y: 0, l: 1, vez: 1, dice: 'Al entrar, puede ser cualquiera de los tres.' },
+  { id: 'nulo', t: '¿es null?', x: 1, y: 1, l: 2, vez: 2, de: [['inicio']], dice: 'La primera pregunta. De aquí salen dos caminos.' },
+  { id: 'nada', t: "return 'nada'", x: 0, y: 2, l: 3, de: [['nulo', 'sí']], dice: 'Este camino **termina**. Lo que venga después no lo cuenta.' },
+  { id: 'texto', t: '¿es string?', x: 2, y: 2, l: 5, vez: 3, de: [['nulo', 'no']], dice: 'Solo se llega aquí por el «no». El `null` ha desaparecido.' },
+  { id: 'cambia', t: 'dato.length', x: 0, y: 3, l: 6, vez: 5, de: [['texto', 'sí']], dice: 'En esta rama es un texto. Justo después se le asigna un número, y su tipo cambia otra vez.' },
+  { id: 'final', t: 'return dato', x: 1, y: 4, l: 8, vez: 6, de: [['cambia'], ['texto', 'no']], dice: 'Se juntan dos caminos: por uno llega el número asignado; por el otro, el que ya lo era. **Se unen** los tipos: `number`.' },
+]} />
+
+## La idea
+
+El *binder* dibujó este mapa al recorrer el árbol. Cada comprobación, asignación, `return` o bucle es un punto, y cada punto sabe **de dónde se llega** a él. Eso es el grafo de flujo de control.
+
+### Se lee hacia atrás
+
+Cuando el checker necesita el tipo de `dato` en la línea 8, no empieza por la línea 1. Empieza **ahí** y camina hacia atrás:
+
+- Una asignación: el tipo es el de lo asignado. Ya no hace falta seguir.
+- Una condición: averigua el tipo de antes y quita lo que no cumple.
+- Una unión de caminos: pregunta por cada uno y junta las respuestas.
+- El principio: el tipo declarado.
+
+Por eso no le importa cuántas variables haya. Solo sigue la que le interesa.
+
+### Los bucles dan la vuelta
+
+Dentro de un bucle se llega desde arriba y desde el final de la vuelta anterior:
+
+<Recorre titulo="Un camino que vuelve" codigo={BUCLE} pasos={[
+  { l: 1, ve: ['clave', 1], dice: 'Se declaran tres opciones, y se asigna un texto.' },
+  { l: 3, ve: ['clave', 2], dice: 'En la primera vuelta es un texto. En las demás, el número de la vuelta anterior. `boolean` no llega nunca.' },
+  { l: 4, dice: 'De aquí se vuelve arriba. Por eso la línea 3 depende de la 4.' },
+]} />
+
+### Lo que olvida
+
+- **Al entrar en otra función.** No sabe cuándo se ejecutará, así que es otro grafo. Si la variable puede cambiar, vuelve al tipo declarado. Con una `const`, o si no se vuelve a asignar, lo conserva.
+- **Al asignar a la variable.** Lo comprobado sobre `caja.valor` se pierde si cambias `caja`.
+
+### Lo que debería olvidar y no olvida
+
+Una llamada a una función podría cambiar una propiedad. TypeScript decide no desconfiar, porque si lo hiciera tendrías que comprobar todo dos veces:
+
+<Prueba titulo="Una promesa rota" corre opciones={[
+  { v: 'Falla', codigo: `const caja: { valor: string | number } = { valor: 8 };\nfunction cambia() { caja.valor = 'ocho'; }\n\nif (typeof caja.valor === 'number') {\n  cambia();\n  console.log(caja.valor.toFixed(2));\n}`, dice: 'Compila y se rompe. Es uno de los huecos conocidos.' },
+  { v: 'Seguro', codigo: `const caja: { valor: string | number } = { valor: 8 };\nfunction cambia() { caja.valor = 'ocho'; }\n\nconst { valor } = caja;\nif (typeof valor === 'number') {\n  cambia();\n  console.log(valor.toFixed(2));\n}`, dice: 'Con una constante, nadie puede cambiarlo por el camino.' },
+]} />
+
+## El código
+
+El mismo mapa, con cuatro reglas y caminando hacia atrás:
+
+<Editor archivo="flujo.ts" codigo={MINI} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2454]} codigo={`function precio(socio: boolean) {\n  let total: number;\n  if (socio) total = 8;\n  return total;\n}`}>
+  <p>«Se usa antes de asignarle un valor». Caminando hacia atrás desde el <code>return</code> hay dos caminos, y por uno de ellos se llega al principio sin encontrar ninguna asignación.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+En un mapa de caminos. El tipo de una variable no es una etiqueta pegada a ella: es la respuesta a «¿de dónde puedo venir hasta aquí?». Y en cada línea la respuesta es otra.
+
+<Resumen>
+
+## En resumen
+
+- Cada punto del código sabe de dónde se llega.
+- El tipo se busca caminando hacia atrás.
+- Donde se juntan caminos, se unen tipos.
+- Otra función es otro mapa: usa `const`.
+
+<Esquema slot="dibujo" pares={[['Asignación', 'Tipo nuevo'], ['Condición', 'Quita opciones'], ['Caminos que se juntan', 'Unión'], ['`return`', 'Fin del camino']]} />
+
+</Resumen>

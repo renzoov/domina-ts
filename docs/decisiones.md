@@ -153,7 +153,7 @@ TypeScript 7.1.2 (`typescript/wasm`) frente a 6.0.3, dentro de un Worker, en Chr
 - [x] **1. Prueba técnica:** motor y ejecución aislada. Hecha el 2026-12-28, con un Android real.
 - [x] **2. Diseño**, por rondas. Cerrado el 2026-12-28.
 - [x] **3. Muestra:** la estructura y las lecciones 5.3, 12.3 y 14.3. Revisada el 2026-12-28.
-- [ ] **4. Rutas 1, 2 y 3**, con revisión del usuario al terminar cada una. Ruta 1 escrita el 2026-12-28 (14 secciones, 111 lecciones y 14 Retos); falta su revisión.
+- [ ] **4. Rutas 1, 2 y 3**, con revisión del usuario al terminar cada una. Ruta 1 escrita el 2026-12-28 (14 secciones, 111 lecciones y 14 Retos), ruta 2 el mismo día (7, 56 y 7) y ruta 3 el 2026-12-29 (4, 21 y 4). Falta la revisión del usuario.
 - [ ] **5. Rayos TS, chuleta y generador de `tsconfig`.**
 - [ ] **6. Proyectos.**
 - [ ] **7. Revisión final y publicación.**
@@ -179,3 +179,12 @@ TypeScript 7.1.2 (`typescript/wasm`) frente a 6.0.3, dentro de un Worker, en Chr
 - **Dependencias de desarrollo:** `@types/react` y `expect-type`, para comprobar los ejemplos de React y de pruebas de tipos.
 - **Resultado de los editores:** al construir se ejecutan con las mismas piezas del navegador que usan los ejemplos (`URL`, `FormData`…). Si falta alguna, la construcción se detiene.
 - **Comprobaciones:** `pruebas/graficos.mjs [ancho]` pulsa los gráficos de la ruta 2; `pruebas/editores.mjs [carpeta]` repite cada editor en el navegador y compara el resultado con el de la construcción.
+
+## Lo que se añadió con la ruta 3
+
+- **Contenido:** secciones 21 a 24, 21 lecciones y un Reto por sección. Con ellas, las 188 lecciones del temario están escritas.
+- **Gráficos:** `Viaje` (piezas, árbol, nombres, tipos y archivos de un código), `Flujo` (grafo de flujo de control), `Medidor` (tipos o instanciaciones que crea un código), `Carrera` (tiempos publicados) y `Charla` (conversación con el servidor del lenguaje). Salvo `Carrera`, todo lo que enseñan sale del compilador al construir.
+- **Piezas:** `mirar` en `src/motor/nucleo.ts` abre el programa y su checker; `src/util/viaje.ts` recoge cada etapa; `src/util/servidor.ts` habla con `tsc --lsp`. En los proyectos, `enlaza` admite otro nombre: `typescript=ts7`.
+- **Medidas escritas a mano:** las tablas de 23.1 (`if` frente a `switch`), 23.2, 23.3 y 23.5 se midieron con la 7.1.2 el 2026-12-29. Si cambia la versión, hay que repetirlas.
+- **Los ejemplos que usan la API cierran con `api.close()`**, y no con `using`, porque Node 22 no lo entiende.
+- **Comprobaciones:** `pruebas/graficos.mjs` pulsa también los gráficos de la ruta 3.

@@ -1,0 +1,80 @@
+---
+minutos: 15
+cabecera: 'Reto: el viaje del código'
+pregunta: '¿Puedes escribir un compilador que quite los tipos? Uno pequeño, pero que funcione.'
+resumen: Reto de la sección 21. Decide qué etapa habla en cada caso y escribe un compilador que borra tipos.
+ejercicios:
+  - { id: etapa, tipo: opciones, enunciado: '`if (a > b { }` da el error 1005. ¿Quién lo dice?', opciones: ['El escáner', 'El parser', 'El checker'], correcta: 1, bien: 'Las piezas existen; lo que falla es cómo se juntan.', mal: 'Falta una pieza para poder cerrar el paréntesis.' }
+  - { id: renombra, tipo: opciones, enunciado: 'Renombras una variable y no cambia un texto que dice lo mismo. ¿Gracias a quién?', opciones: ['Al escáner', 'Al binder', 'A la emisión'], correcta: 1, bien: 'Cambia los usos de un símbolo, no las letras.', mal: '¿Quién sabe de quién es cada nombre?' }
+  - { id: rapido, tipo: opciones, enunciado: 'Un empaquetador convierte mil archivos `.ts` en medio segundo. ¿Qué etapa no hace?', opciones: ['Parser', 'Checker', 'Emisión'], correcta: 1, bien: 'La que más tarda, y la única que lee los tipos.', mal: '¿Cuál es la más lenta?' }
+  - id: detective
+    tipo: detective
+    enunciado: 'Compila sin avisos y escribe `undefined`. ¿Qué línea acaba antes de lo que parece?'
+    codigo: |-
+      const precios = [8, 12];
+
+      function resumen() {
+        return
+          precios.join(' y ');
+      }
+
+      console.log(resumen());
+    linea: 4
+    salida: 'undefined'
+    bien: 'El parser cerró el `return` al final de la línea.'
+    mal: 'Piensa como el parser: ¿dónde termina cada instrucción?'
+  - id: compilador
+    tipo: compila
+    enunciado: 'Escribe `quitaTipos`. Recibe las piezas de varias declaraciones `const` y quita cada tipo: desde los dos puntos hasta el `=`. Los dos puntos **de después** del `=` no son un tipo, y se quedan.'
+    inicio: |-
+      function quitaTipos(piezas) {
+        return piezas.filter((p) => p !== ':');
+      }
+    solucion: |-
+      function quitaTipos(piezas: readonly string[]): string[] {
+        const salida: string[] = [];
+        let zona: 'nombre' | 'tipo' | 'valor' = 'nombre';
+        for (const p of piezas) {
+          if (zona === 'nombre' && p === ':') zona = 'tipo';
+          if (p === '=' && zona !== 'valor') zona = 'valor';
+          if (zona !== 'tipo') salida.push(p);
+          if (p === ';') zona = 'nombre';
+        }
+        return salida;
+      }
+    prueba: |-
+      const corta = (t: string) => t.match(/\w+|'[^']*'|[^\s\w]/g) ?? [];
+      const prueba = (t: string) => { const r: string[] = quitaTipos(corta(t)); console.log(r.join(' ')); };
+      prueba('const a: number = 8;');
+      prueba("const b: string | null = null; const c = { x: 1 };");
+      prueba('const d: number = si ? 1 : 2; const e: string[] = [];');
+    salida: "const a = 8 ;\nconst b = null ; const c = { x : 1 } ;\nconst d = si ? 1 : 2 ; const e = [ ] ;"
+    pistas:
+      - 'Necesitas recordar en qué zona estás: el nombre, el tipo o el valor.'
+      - 'Un `:` en la zona del nombre empieza un tipo. Un `=` lo termina.'
+      - 'En la zona del valor, los dos puntos se copian. El `;` vuelve a empezar.'
+      - 'Solo se guarda la pieza si no estás en la zona del tipo.'
+    bien: 'Un compilador de TypeScript a JavaScript, en doce líneas. Y has notado dónde se complica: por eso existe el árbol.'
+    mal: '¿Se quedan los dos puntos de `{ x: 1 }` y los de `si ? 1 : 2`?'
+---
+
+## Cómo va este Reto
+
+Tres preguntas sobre quién hace qué, una función que acaba antes de tiempo y, al final, tu propio compilador.
+
+## Lo que ya sabes
+
+- Cortar un texto en piezas y darles forma de árbol.
+- Saber de quién es cada nombre.
+- Reconocer qué etapa se queja por el número del error.
+- Separar comprobar de escribir.
+
+<Resumen>
+
+## Lo que viene
+
+El checker ha pasado muy deprisa por esta sección, y es donde ocurre casi todo. La sección 22 se queda dentro: cómo guarda un tipo, cómo sigue tus `if` y cómo decide que algo no encaja.
+
+<Esquema slot="dibujo" camino={['Texto', 'Piezas', 'Árbol', 'Nombres', 'Tipos', '`.js`']} />
+
+</Resumen>

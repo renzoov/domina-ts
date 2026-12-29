@@ -1,0 +1,184 @@
+---
+minutos: 9
+cabecera: 'Cómo se comparan dos tipos'
+pregunta: 'Un árbol que se contiene a sí mismo no tiene fondo. ¿Cómo comprueba TypeScript que dos encajan sin quedarse dando vueltas?'
+resumen: El recorrido que hace el checker para decidir si un tipo cabe en otro, los atajos que usa y cómo resuelve los tipos que se contienen a sí mismos.
+ejercicios:
+  - id: union
+    tipo: opciones
+    enunciado: 'Para que `A | B` quepa en `C`, ¿qué se comprueba?'
+    opciones: ['Que quepa `A` o quepa `B`', 'Que quepan los dos', 'Que `C` sea una unión']
+    correcta: 1
+    bien: 'No se sabe cuál llegará, así que tienen que valer todos.'
+    mal: 'Si llega el que no cabe, ¿qué pasa?'
+  - id: predice
+    tipo: opciones
+    enunciado: '¿Compila la última línea?'
+    codigo: |-
+      interface Caja<T> { leer(): T }
+      declare let textos: Caja<string>;
+      declare let cosas: Caja<string | number>;
+      cosas = textos;
+    opciones: ['Sí: quien espera textos o números acepta una caja que solo da textos', 'No: son tipos distintos']
+    correcta: 0
+    bien: '`T` solo sale, nunca entra. Basta con comparar `string` con `string | number`.'
+    mal: '¿Qué podría darte `textos` que `cosas` no esperara?'
+  - id: cabe
+    tipo: compila
+    enunciado: 'Escribe `cabe`: un objeto cabe en otro si tiene todas las propiedades que se piden y cada una cabe en la suya. Los textos (`numero`, `texto`) solo caben en sí mismos.'
+    inicio: |-
+      type Tipo = string | { [propiedad: string]: Tipo };
+
+      function cabe(origen, destino) {
+        return origen === destino;
+      }
+    solucion: |-
+      type Tipo = string | { [propiedad: string]: Tipo };
+
+      function cabe(origen: Tipo, destino: Tipo): boolean {
+        if (origen === destino) return true;
+        if (typeof origen === 'string' || typeof destino === 'string') return false;
+        return Object.entries(destino).every(([clave, pide]) => {
+          const tiene = origen[clave];
+          return tiene !== undefined && cabe(tiene, pide);
+        });
+      }
+    prueba: |-
+      const libro: Tipo = { titulo: 'texto', autor: { nombre: 'texto', edad: 'numero' } };
+      const b: boolean = cabe(libro, { titulo: 'texto' });
+      console.log(b, cabe({ titulo: 'texto' }, libro));
+      console.log(cabe(libro, { autor: { nombre: 'texto' } }), cabe(libro, { autor: { edad: 'texto' } }), cabe('texto', { a: 'texto' }));
+    salida: "true false\ntrue false false"
+    pistas:
+      - 'Primero el atajo: si son el mismo, cabe.'
+      - 'Si alguno de los dos es un texto y no son iguales, no cabe.'
+      - 'Se recorren las propiedades del **destino**, que es quien pide. Lo que sobra en el origen da igual.'
+    bien: 'Tipado estructural, en siete líneas.'
+    mal: '¿De quién son las propiedades que hay que recorrer?'
+---
+
+export const ARBOL = `interface Carpeta { nombre: string; dentro: Carpeta[] }
+interface Rama { nombre: string; dentro: Rama[] }
+`;
+export const CASI = ARBOL.replace('dentro: Rama[]', 'dentro: Rama[]; tamano: number');
+export const MINI = `type Tipo = 'string' | 'number' | { nombre: string; props: () => Record<string, Tipo> };
+
+const Carpeta: Tipo = { nombre: 'Carpeta', props: () => ({ titulo: 'string', dentro: Carpeta }) };
+const Rama: Tipo = { nombre: 'Rama', props: () => ({ titulo: 'string', dentro: Rama }) };
+const Hoja: Tipo = { nombre: 'Hoja', props: () => ({ titulo: 'number', dentro: Hoja }) };
+
+const enCurso = new Set<string>();
+function cabe(a: Tipo, b: Tipo): boolean {
+  if (a === b) return true;
+  if (typeof a === 'string' || typeof b === 'string') return false;
+  const clave = \`\${a.nombre} → \${b.nombre}\`;
+  if (enCurso.has(clave)) {
+    console.log('  ya la estoy mirando:', clave);
+    return true; // de momento, que sí
+  }
+  enCurso.add(clave);
+  const tiene = a.props();
+  const r = Object.entries(b.props()).every(([k, t]) => k in tiene && cabe(tiene[k]!, t));
+  enCurso.delete(clave);
+  return r;
+}
+
+console.log(cabe(Carpeta, Rama));
+console.log(cabe(Carpeta, Hoja));`;
+
+## Míralo
+
+Dos árboles sin fondo, escritos por separado:
+
+<Prueba titulo="¿Encajan?" opciones={[
+  { v: 'Iguales', codigo: `${ARBOL}\ndeclare const c: Carpeta;\nconst r: Rama = c;`, dice: 'Encajan. Y no ha tardado nada.' },
+  { v: 'Casi', espera: [2741], codigo: `${CASI}\ndeclare const c: Carpeta;\nconst r: Rama = c;`, dice: 'Falta una propiedad en el primer nivel.' },
+]} />
+
+## Pruébalo
+
+Cuando no caben, el mensaje es el **recorrido** que hizo, desde fuera hasta la pieza que falla:
+
+<Prueba titulo="Hasta dónde bajó" opciones={[
+  { v: 'Un nivel', espera: [2322], codigo: `interface Pedido { total: number }\n\nconst p = { total: '8' };\nconst x: Pedido = p;`, dice: 'Bajó un escalón: la propiedad `total`.' },
+  { v: 'Tres niveles', espera: [2322], codigo: `interface Pedido { cliente: { casa: { numero: number } } }\n\nconst p = { cliente: { casa: { numero: '8' } } };\nconst x: Pedido = p;`, dice: 'Bajó tres, y te da el camino entero: `cliente.casa.numero`.' },
+  { v: 'Una función', espera: [2322], codigo: `interface Boton { alPulsar: (veces: number) => void }\n\nconst b = { alPulsar: (texto: string) => {} };\nconst x: Boton = b;`, dice: 'En los parámetros se compara **al revés**: es el botón quien le dará un número a tu función.' },
+]} />
+
+## La idea
+
+`const x: B = a` hace una pregunta: **¿cabe `A` en `B`?** El checker prueba, de lo más barato a lo más caro.
+
+### 1. Los atajos
+
+- ¿Son el mismo tipo? Sí, y se acabó.
+- ¿El destino es `unknown` o `any`? Cabe todo.
+- ¿El origen es `never`? Cabe en todo.
+- ¿Ya comparé estos dos? La respuesta está guardada.
+
+La gran mayoría de las preguntas termina aquí.
+
+### 2. Las uniones
+
+- **Origen** unión: tienen que caber **todas** sus partes.
+- **Destino** unión: basta con que quepa en **una**.
+
+Con intersecciones, justo lo contrario.
+
+### 3. Pieza por pieza
+
+Si son objetos, recorre las propiedades del **destino**, que es quien pide. Para cada una busca la del origen y vuelve a hacer la misma pregunta. Después, las llamadas y los índices.
+
+### Los genéricos tienen su propio atajo
+
+Comparar `Caja<string>` con `Caja<string | number>` propiedad a propiedad sería un derroche: es la misma caja. El checker averigua **una vez** cómo usa `T`, si sale, entra o las dos cosas, y a partir de ahí compara solo los argumentos. Es la varianza de la sección 7, y aquí ves para qué la quiere.
+
+### Suponer que sí
+
+¿Y `Carpeta` con `Rama`? Para saber si caben hay que mirar `dentro`, que son otra vez `Carpeta` y `Rama`. Sin cuidado, no terminaría.
+
+El truco: apunta «estoy comparando estos dos». Si vuelve a encontrarse con la misma pregunta, **supone que sí** y sigue. Si nada más falla, la suposición era correcta. Si algo falla, el resultado es que no.
+
+### Hay más de una vara de medir
+
+La misma maquinaria responde a preguntas un poco distintas:
+
+| Relación | Se usa en |
+|---|---|
+| Idéntico | Volver a declarar una variable |
+| Subtipo | Simplificar ciertas uniones, elegir sobrecargas |
+| Asignable | Casi todo |
+| Comparable | `===`, `switch` y `as` |
+
+La última es la más tolerante. Por eso `as` acepta cosas que una asignación no.
+
+## El código
+
+La comparación que supone que sí:
+
+<Editor archivo="compara.ts" codigo={MINI} />
+
+Si quitas el `if (enCurso.has…)`, no terminará nunca.
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2367]} codigo={`function abre(estado: 'libre' | 'ocupado') {\n  return estado === 'cerrado';\n}`}>
+  <p>«Esta comparación parece no ser intencionada, porque los tipos no coinciden en nada». Es la relación <strong>comparable</strong>: ni siquiera ella encuentra un valor en común.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Apunta lo que está comparando. Si la pregunta se repite, supone que sí y sigue con lo demás. Si nada lo contradice, encajan.
+
+<Resumen>
+
+## En resumen
+
+- Primero los atajos; después, pieza por pieza.
+- Manda el destino: es quien pide.
+- Los genéricos se comparan por sus argumentos.
+- Ante un círculo, supone que sí.
+
+<Esquema slot="dibujo" camino={['¿Son el mismo?', '¿Ya lo comparé?', '¿Uniones?', 'Propiedad a propiedad']} />
+
+</Resumen>

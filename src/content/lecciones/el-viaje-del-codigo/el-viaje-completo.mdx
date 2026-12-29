@@ -1,0 +1,152 @@
+---
+minutos: 9
+pregunta: 'Escribes `tsc` y, un instante después, aparece un `.js`. ¿Qué ha pasado en medio?'
+resumen: Las cinco etapas del compilador de TypeScript, qué produce cada una y por qué un error de tipos no impide crear el JavaScript.
+ejercicios:
+  - id: orden
+    tipo: ordena
+    enunciado: 'Ordena el viaje de un archivo.'
+    pasos: ['El escáner corta el texto en piezas', 'El parser las junta en un árbol', 'El binder apunta a quién pertenece cada nombre', 'El checker calcula y compara tipos', 'La emisión escribe el JavaScript']
+    bien: 'Cada etapa trabaja con lo que dejó la anterior.'
+    mal: 'Para saber de quién es un nombre, primero hay que tener un árbol.'
+  - id: quien
+    tipo: opciones
+    enunciado: '¿Qué etapa se queja de esta línea?'
+    codigo: "const paginas: number = 'muchas';"
+    espera: [2322]
+    opciones: ['El escáner', 'El parser', 'El checker']
+    correcta: 2
+    bien: 'Está bien escrita. Lo que no encaja son los tipos.'
+    mal: 'La frase está bien construida. ¿Quién mira lo que significa?'
+  - id: node
+    tipo: opciones
+    enunciado: '`node app.ts` ejecuta un archivo con errores de tipos. ¿Qué etapa se ha saltado?'
+    opciones: ['El parser', 'El checker', 'Ninguna']
+    correcta: 1
+    bien: 'Lee el archivo, borra los tipos y lo ejecuta. Nadie los comprueba.'
+    mal: 'Para borrar los tipos hay que encontrarlos, pero no hace falta entenderlos.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Un compilador es una cadena de funciones. Escribe `encadena`: recibe tres etapas y devuelve una función que pasa el valor por las tres, en orden.'
+    inicio: |-
+      function encadena(a, b, c) {
+        return (x) => x;
+      }
+    solucion: |-
+      function encadena<A, B, C, D>(a: (x: A) => B, b: (x: B) => C, c: (x: C) => D): (x: A) => D {
+        return (x) => c(b(a(x)));
+      }
+    prueba: |-
+      const compila = encadena(
+        (texto: string) => texto.split(' '),
+        (piezas) => piezas.length,
+        (n) => ({ hecho: n > 2 }),
+      );
+      const r: { hecho: boolean } = compila('const a = 1');
+      console.log(r.hecho);
+    salida: 'true'
+    pistas:
+      - 'Hay cuatro tipos en juego: el que entra, dos intermedios y el que sale.'
+      - '`a` va de `A` a `B`; `b`, de `B` a `C`; `c`, de `C` a `D`.'
+      - '`return (x) => c(b(a(x)));`'
+    bien: 'Lo que sale de una etapa es lo que entra en la siguiente, y el checker lo vigila.'
+    mal: 'El tipo que devuelve cada etapa tiene que ser el que pide la siguiente.'
+---
+
+export const CODIGO = `export function doble(n: number) {
+  return n * 2;
+}
+const total = doble(4);`;
+export const MINI = `// Cada etapa, una función. Lo que sale de una entra en la siguiente.
+const escaner = (texto: string) => texto.match(/\\w+|[^\\s\\w]/g) ?? [];
+
+const quitaTipos = (piezas: string[]) =>
+  piezas.filter((p, i) => p !== ':' && piezas[i - 1] !== ':');
+
+const emite = (piezas: string[]) => piezas.join(' ');
+
+const fuente = 'const precio: number = 8;';
+
+const piezas = escaner(fuente);
+console.log(piezas.length, 'piezas');
+console.log(emite(quitaTipos(piezas)));`;
+
+## Míralo
+
+Hay un error de tipos. Mira qué archivos aparecen de todos modos:
+
+<Proyecto titulo="Con error, y aun así" archivos={{ 'app.ts': "const paginas: number = 'muchas';\nconsole.log(paginas);", 'tsconfig.json': '{\n  "compilerOptions": { "module": "esnext" }\n}' }} espera={[2322]} sale={['app.js']} dice="Se queja, y crea `app.js` igualmente. Quien comprueba y quien escribe el JavaScript no son el mismo." />
+
+## Pruébalo
+
+Sigue estas cuatro líneas de principio a fin. Lo que ves en cada etapa lo ha sacado el compilador, no está escrito a mano:
+
+<Viaje titulo="De texto a JavaScript" codigo={CODIGO} dice={{
+  texto: 'Para ti, una función y una llamada. Para el compilador, de momento, una fila de letras.',
+  piezas: 'El **escáner** corta el texto en piezas. Los espacios desaparecen y cada pieza recibe su clase.',
+  arbol: 'El **parser** descubre qué va dentro de qué. El `return` está en el bloque, y el bloque, en la función.',
+  nombres: 'El **binder** hace la lista de nombres y apunta dónde vive cada uno.',
+  tipos: 'El **checker** calcula el tipo de cada trozo. Nadie escribió que `total` fuera un `number`: lo ha deducido.',
+  salida: 'La **emisión** escribe los archivos. En el `.js` no quedan tipos; en el `.d.ts`, solo quedan tipos.',
+}} />
+
+## La idea
+
+Un compilador es una **cadena**: cada etapa recibe lo que dejó la anterior y lo entrega un poco más elaborado.
+
+| Etapa | Recibe | Entrega |
+|---|---|---|
+| Escáner | Texto | Piezas |
+| Parser | Piezas | Un árbol |
+| Binder | El árbol | Quién es cada nombre |
+| Checker | Árbol y nombres | Tipos y errores |
+| Emisión | El árbol | `.js`, `.d.ts` y mapas |
+
+### Hay dos caminos, no uno
+
+Fíjate en la última fila: la emisión parte del **árbol**, no de los errores. Para escribir el `.js` basta con quitar los tipos, estén bien o mal. Por eso el ejemplo del principio crea su archivo.
+
+Eso explica muchas cosas que ya has visto:
+
+- Node, Vite y esbuild ejecutan TypeScript **sin el checker**. Leen el árbol, borran y siguen.
+- `tsc --noEmit` hace lo contrario: comprueba y no escribe nada.
+- Si quieres que un error impida crear archivos, hay que pedirlo: `noEmitOnError`.
+
+### Dónde se va el tiempo
+
+En casi todos los proyectos, la mayor parte la gasta el **checker**. Leer un archivo es rápido, y cada uno se lee por separado. Comprobarlo obliga a mirar los demás.
+
+### No solo entra tu código
+
+Antes de tu primera línea, el compilador ya ha leído decenas de archivos: los `lib.*.d.ts`, que dicen qué es `Array` o `document`. Hacen el mismo viaje, y no salen al final porque solo tienen tipos.
+
+## El código
+
+Un compilador de juguete, con tres de las cinco etapas:
+
+<Editor archivo="mini.ts" codigo={MINI} />
+
+Cambia `number` por `string[]` y fallará: solo sabe quitar **una** pieza detrás de los dos puntos. Para hacerlo bien hace falta un árbol. Es la próxima lección.
+
+## ¿Por qué no compila?
+
+<Codigo espera={[1109]} codigo={`const total = ;`}>
+  <p>«Se esperaba una expresión». Este error no es de tipos: es del <strong>parser</strong>, que se ha quedado con un hueco en el árbol. Los códigos que empiezan por 1 y tienen cuatro cifras son suyos; los que empiezan por 2, del checker.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+El texto se cortó en piezas, las piezas formaron un árbol, el árbol recibió nombres y tipos, y al final se escribió sin ellos. Cinco etapas, y solo una se ocupa de tus errores de tipos.
+
+<Resumen>
+
+## En resumen
+
+- El compilador es una cadena de cinco etapas.
+- El checker encuentra los errores de tipos.
+- La emisión no lo necesita para crear el `.js`.
+- Node y los empaquetadores se saltan el checker.
+
+<Esquema slot="dibujo" camino={['Escáner · piezas', 'Parser · árbol', 'Binder · nombres', 'Checker · tipos', 'Emisión · archivos']} />
+
+</Resumen>

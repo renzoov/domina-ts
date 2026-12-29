@@ -1,0 +1,147 @@
+---
+minutos: 8
+cabecera: 'Comprobar en paralelo'
+pregunta: 'Con cuatro trabajadores va más rápido que con uno. ¿Y con dieciséis, cuatro veces más todavía?'
+resumen: Qué partes del compilador se reparten entre hilos, por qué repetir trabajo compensa y cuándo tocar --checkers y --builders.
+ejercicios:
+  - id: solos
+    tipo: opciones
+    enunciado: '¿Por qué leer mil archivos se reparte tan bien?'
+    opciones: ['Son pequeños', 'Ninguno necesita a los demás para convertirse en árbol', 'Están ordenados']
+    correcta: 1
+    bien: 'Cada uno por su lado, y al final se juntan.'
+    mal: '¿Qué necesita el parser para leer un archivo?'
+  - id: total
+    tipo: opciones
+    enunciado: '`tsc --build --checkers 4 --builders 4`. ¿Cuántos checkers pueden trabajar a la vez?'
+    opciones: ['4', '8', '16']
+    correcta: 2
+    bien: 'Se multiplican. En una máquina pequeña puede ser demasiado.'
+    mal: 'Cuatro proyectos a la vez, cada uno con los suyos.'
+  - id: reparte
+    tipo: compila
+    enunciado: 'Escribe `reparte`: coloca cada archivo en el trabajador que menos líneas lleve; si empatan, en el primero. Devuelve las líneas de cada uno. No cambies la lista.'
+    inicio: |-
+      function reparte(archivos, trabajadores) {
+        return archivos;
+      }
+    solucion: |-
+      function reparte(archivos: readonly number[], trabajadores: number): number[] {
+        const cargas = Array.from({ length: trabajadores }, () => 0);
+        for (const lineas of archivos) {
+          const libre = cargas.indexOf(Math.min(...cargas));
+          cargas[libre] = (cargas[libre] ?? 0) + lineas;
+        }
+        return cargas;
+      }
+    prueba: |-
+      const fijos = [900, 100, 100, 100, 600] as const;
+      const r: number[] = reparte(fijos, 2);
+      console.log(r.join(), reparte(fijos, 4).join(), reparte([], 2).join());
+      console.log(Math.max(...reparte(fijos, 4)) === Math.max(...reparte(fijos, 16)));
+    salida: "900,900 900,700,100,100 0,0\ntrue"
+    pistas:
+      - 'Empieza con una lista de ceros, uno por trabajador.'
+      - '`cargas.indexOf(Math.min(...cargas))` es el primero de los que menos llevan.'
+      - 'Súmale el archivo y sigue.'
+    bien: 'Y mira la última línea: con 16 trabajadores se tarda lo mismo que con 4. Manda el archivo más grande.'
+    mal: '¿A quién le toca cuando dos llevan lo mismo?'
+---
+
+export const LEY = `// Una parte se reparte y otra no
+const seReparte = 9;   // segundos
+const noSeReparte = 1;
+
+for (const n of [1, 2, 4, 8, 16]) {
+  const repetido = 0.1 * (n - 1); // lo que cada uno calcula por su cuenta
+  const total = noSeReparte + seReparte / n + repetido;
+  console.log(String(n).padStart(2), '█'.repeat(Math.round(total * 3)), total.toFixed(1));
+}`;
+
+## Míralo
+
+VS Code otra vez, con cuatro trabajadores y con ocho:
+
+<Carrera titulo="Un hilo frente a varios" pistas={[
+  { n: 'TypeScript 6', s: 125.7, hilos: 1 },
+  { n: 'TypeScript 7, de fábrica', s: 10.6, hilos: 4 },
+  { n: 'TypeScript 7, `--checkers 8`', s: 7.51, hilos: 8 },
+]} dice="El doble de trabajadores no tarda la mitad: de 10,6 a 7,5." fuente="Tiempos publicados por el equipo de TypeScript con la 7.0, en la misma máquina." />
+
+## Pruébalo
+
+¿Por qué no? Mira lo que pasa con los tipos creados, en un proyecto de doscientos archivos pequeños:
+
+| `--checkers` | Tipos creados | Memoria |
+|---|---|---|
+| 1 | 35.100 | 43 MB |
+| 2 | 35.753 | 44 MB |
+| 4 | 38.818 | 45 MB |
+| 8 | 42.310 | 48 MB |
+
+El código es el mismo y los tipos aumentan. Algunos se han calculado **varias veces**.
+
+## La idea
+
+### Lo fácil de repartir
+
+- **Leer y hacer el árbol.** Un archivo no necesita a los demás.
+- **Apuntar los nombres.** Tampoco.
+- **Escribir el `.js`.** Igual.
+
+Cuantos más hilos, mejor, hasta que se acaben los núcleos.
+
+### Lo difícil
+
+Comprobar un archivo obliga a mirar otros. Y el checker guarda todo lo que calcula. Si varios escribieran a la vez en la misma libreta, tendrían que estar esperándose continuamente.
+
+La solución fue sencilla: **cada trabajador tiene su libreta**. Comparten los árboles, que ya nadie cambia, pero cada uno calcula sus tipos.
+
+El precio es que lo que usan todos, como `Array` o tu tipo `Usuario`, se calcula una vez **por trabajador**. Es lo que has visto en la tabla. Compensa de sobra, hasta cierto punto.
+
+### Siempre el mismo reparto
+
+Los archivos se reparten igual cada vez, sin sorteos. Así, con el mismo número de trabajadores, los errores salen siempre iguales. Con **otro** número, en casos raros, algo que dependa del orden podría cambiar. Si te pasa, fija el número en todas partes.
+
+### Los tres mandos
+
+| Opción | Hace | Tócala si |
+|---|---|---|
+| `--checkers N` | Trabajadores por proyecto. De fábrica, 4 | Tienes muchos núcleos y memoria |
+| `--builders N` | Con `--build`, proyectos a la vez | Tu *monorepo* tiene muchas partes independientes |
+| `--singleThreaded` | Todo en un hilo | Buscas un fallo, comparas medidas o falta memoria |
+
+`--checkers` y `--builders` **se multiplican**. Cuatro y cuatro son hasta dieciséis.
+
+### En la integración continua
+
+Muchas máquinas de pago tienen dos núcleos y poca memoria. Ahí, `--checkers 2` puede ir mejor que cuatro. Mide antes de decidir.
+
+## El código
+
+Lo que se reparte baja; lo que no, se queda; y lo repetido sube. Busca el mejor número:
+
+<Editor archivo="hilos.ts" codigo={LEY} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2322]} codigo={`const pesos = [900, 100, 600];\n\nconst trabajos: number[] = pesos.map(async (p) => p * 2);`}>
+  <p>Repartir trabajo en tu propio código también tiene su error típico. Al lanzar varias cosas a la vez no tienes números, sino <strong>promesas</strong> de números. Falta <code>await Promise.all(…)</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+No. Siempre queda una parte que no se reparte, un archivo más grande que los demás y trabajo que cada uno repite. A partir de cierto número, añadir trabajadores solo gasta memoria.
+
+<Resumen>
+
+## En resumen
+
+- Leer y escribir se reparten sin problema.
+- Cada checker calcula sus propios tipos.
+- Más trabajadores: más rápido y más memoria.
+- Los de fábrica casi siempre están bien.
+
+<Esquema slot="dibujo" pares={[['`--checkers`', 'Dentro de un proyecto'], ['`--builders`', 'Entre proyectos'], ['`--singleThreaded`', 'Uno solo']]} />
+
+</Resumen>

@@ -1,0 +1,180 @@
+---
+minutos: 8
+cabecera: 'De dónde sale un mensaje de error'
+pregunta: 'Escribes `titluo` y te contesta: «¿querías decir `titulo`?». ¿Cómo lo ha adivinado?'
+resumen: Cómo se construye un mensaje de TypeScript, por qué viene en escalera, qué significan los números y cómo elige sus sugerencias.
+ejercicios:
+  - id: leer
+    tipo: opciones
+    enunciado: '¿Cuál es el problema de verdad?'
+    texto: |-
+      Type '{ cliente: { edad: string; }; }' is not assignable to type 'Pedido'.
+        The types of 'cliente.edad' are incompatible between these types.
+          Type 'string' is not assignable to type 'number'.
+    opciones: ['Falta la propiedad `cliente`', '`edad` es un texto y tenía que ser un número', '`Pedido` está mal escrito']
+    correcta: 1
+    bien: 'La última línea dice qué; la de en medio, dónde.'
+    mal: 'Empieza por abajo.'
+  - id: codigo
+    tipo: opciones
+    enunciado: 'Buscas ayuda sobre un error. ¿Qué escribes en el buscador?'
+    opciones: ['El mensaje entero, con tus nombres', '`TS2322` y las palabras generales', 'El nombre del archivo']
+    correcta: 1
+    bien: 'El número es el mismo para todo el mundo. Tus nombres, no.'
+    mal: '¿Qué parte del mensaje le sale igual a otra persona?'
+  - id: sugiere
+    tipo: compila
+    enunciado: 'Escribe `sugiere`: de una lista de nombres, el más parecido al que se escribió. Usa `distancia`, que ya está hecha. Si el mejor está a más de 2 cambios, `undefined`.'
+    inicio: |-
+      function distancia(a: string, b: string): number {
+        if (!a || !b) return a.length + b.length;
+        if (a[0] === b[0]) return distancia(a.slice(1), b.slice(1));
+        return 1 + Math.min(distancia(a.slice(1), b), distancia(a, b.slice(1)), distancia(a.slice(1), b.slice(1)));
+      }
+
+      function sugiere(escrito, nombres) {
+        return nombres[0];
+      }
+    solucion: |-
+      function distancia(a: string, b: string): number {
+        if (!a || !b) return a.length + b.length;
+        if (a[0] === b[0]) return distancia(a.slice(1), b.slice(1));
+        return 1 + Math.min(distancia(a.slice(1), b), distancia(a, b.slice(1)), distancia(a.slice(1), b.slice(1)));
+      }
+
+      function sugiere(escrito: string, nombres: readonly string[]): string | undefined {
+        let mejor: string | undefined;
+        let menos = 3;
+        for (const nombre of nombres) {
+          const d = distancia(escrito, nombre);
+          if (d < menos) {
+            menos = d;
+            mejor = nombre;
+          }
+        }
+        return mejor;
+      }
+    prueba: |-
+      const s: string | undefined = sugiere('titluo', ['autor', 'titulo', 'paginas']);
+      console.log(s);
+      console.log(sugiere('pagina', ['autor', 'paginas']), sugiere('precio', ['autor', 'titulo']), sugiere('x', []));
+    salida: "titulo\npaginas undefined undefined"
+    pistas:
+      - 'Recorre los nombres y guarda el mejor hasta ahora y su distancia.'
+      - 'Si empiezas con la distancia en 3, solo entran los que estén a 2 o menos.'
+      - 'Devuelve `string | undefined`: puede no haber ninguno.'
+    bien: 'Así adivina. No sabe qué querías: mide cuánto se parecen.'
+    mal: '¿Qué devuelve cuando ninguno se parece?'
+---
+
+export const MINI = `type Tipo = 'string' | 'number' | { [k: string]: Tipo };
+interface Fallo { texto: string; porque?: Fallo }
+
+const nombre = (t: Tipo): string =>
+  typeof t === 'string' ? t : \`{ \${Object.entries(t).map(([k, v]) => \`\${k}: \${nombre(v)}\`).join('; ')} }\`;
+
+function compara(a: Tipo, b: Tipo): Fallo | undefined {
+  if (a === b) return undefined;
+  const fallo: Fallo = { texto: \`'\${nombre(a)}' no cabe en '\${nombre(b)}'\` };
+  if (typeof a === 'string' || typeof b === 'string') return fallo;
+  for (const k in b) {
+    if (!a[k]) return { ...fallo, porque: { texto: \`falta '\${k}'\` } };
+    const dentro = compara(a[k], b[k]!);
+    if (dentro) return { ...fallo, porque: { texto: \`por '\${k}'\`, porque: dentro } };
+  }
+  return undefined;
+}
+
+function escribe(f: Fallo | undefined, nivel = 0) {
+  if (!f) return;
+  console.log('  '.repeat(nivel) + f.texto);
+  escribe(f.porque, nivel + 1);
+}
+
+escribe(compara(
+  { titulo: 'string', autor: { edad: 'string' } },
+  { titulo: 'string', autor: { edad: 'number' } },
+));`;
+
+## Míralo
+
+<Prueba titulo="Un despiste" opciones={[
+  { v: '`titluo`'.replace(/`/g, ''), espera: [2551], codigo: `const libro = { titulo: 'Aura', paginas: 62 };\n\nconsole.log(libro.titluo);`, dice: 'Se parece mucho a algo que existe. Lo sugiere.' },
+  { v: 'precio', espera: [2339], codigo: `const libro = { titulo: 'Aura', paginas: 62 };\n\nconsole.log(libro.precio);`, dice: 'No se parece a nada. Otro mensaje, y **otro número**.' },
+]} />
+
+## Pruébalo
+
+Un mensaje largo se lee como una escalera:
+
+<Recorre texto titulo="De fuera hacia dentro" codigo={"Type '{ cliente: { casa: { numero: string; }; }; }' is not assignable to type 'Pedido'.\n  The types of 'cliente.casa.numero' are incompatible between these types.\n    Type 'string' is not assignable to type 'number'."} pasos={[
+  { l: 1, dice: 'La queja general: lo que diste no cabe en lo que se pedía. Casi nunca ayuda.' },
+  { l: 2, dice: '**Dónde.** El camino hasta la pieza que falla.' },
+  { l: 3, dice: '**Qué.** Este es tu error. Empieza siempre por aquí.' },
+]} />
+
+## La idea
+
+### Cada escalón es una comparación
+
+En la lección anterior viste cómo se comparan dos tipos: bajando de propiedad en propiedad. Cuando algo falla en el fondo, cada nivel añade su explicación al volver. El mensaje **es el recorrido**, escrito al revés.
+
+Por eso la primera línea habla de lo más grande y la última, de lo más pequeño.
+
+### El número
+
+Los mensajes salen de una lista fija de frases con huecos. La del 2322 es `Type '{0}' is not assignable to type '{1}'`. El número identifica la frase, no tu caso.
+
+| Empieza por | Suele venir de |
+|---|---|
+| 1 | El parser: falta o sobra algo |
+| 2 | El checker: los tipos no encajan |
+| 5 y 6 | Las opciones y los archivos |
+| 7 | Un `any` que no pediste |
+| 18 | Lo más reciente, de todo un poco |
+
+Como las frases están en una lista, se pueden traducir. Prueba `npx tsc --locale es`:
+
+<Proyecto titulo="En español" oculta={['tsconfig.json']} archivos={{ 'app.ts': "export const paginas: number = 'muchas';", 'tsconfig.json': '{ "compilerOptions": { "noEmit": true } }' }} args={['--locale', 'es']} espera={[2322]} dice="Se entiende mejor. Para buscar en internet, el inglés da más resultados: el número te sirve para los dos." />
+
+### Dónde se pone el subrayado
+
+Si escribes el objeto en el mismo sitio, el checker puede bajar **por tu código** y subrayar la propiedad exacta. Si lo guardaste antes en una variable, solo puede señalar la variable. El error es el mismo; la ayuda, no:
+
+<Prueba titulo="El mismo fallo" opciones={[
+  { v: 'Escrito ahí', espera: [2322], codigo: `interface Pedido { cliente: { edad: number } }\n\nconst p: Pedido = { cliente: { edad: '30' } };`, dice: 'Subraya `edad` y el mensaje tiene una sola línea.' },
+  { v: 'En una variable', espera: [2322], codigo: `interface Pedido { cliente: { edad: number } }\n\nconst datos = { cliente: { edad: '30' } };\nconst p: Pedido = datos;`, dice: 'Subraya `p`, y te explica el camino con palabras.' },
+]} />
+
+### La sugerencia
+
+Cuando un nombre no existe, el checker mide cuántas letras hay que cambiar para llegar a cada uno de los que sí existen. Si el más parecido está bastante cerca, lo propone. No entiende lo que querías decir. Por eso a veces acierta con un nombre que se parece y no tiene nada que ver.
+
+## El código
+
+Una comparación que explica por qué falla:
+
+<Editor archivo="explica.ts" codigo={MINI} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2741]} codigo={`interface Libro { titulo: string; paginas: number }\n\nconst aura: Libro = { titulo: 'Aura' };`}>
+  <p>No es el 2322, aunque tampoco cabe. Cuando falta <strong>una</strong> propiedad hay una frase propia, que va directa al grano. Los mensajes más claros son casos especiales que alguien añadió a mano.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Midió. Comparó `titluo` con cada propiedad de `libro`, vio que `titulo` estaba a un par de cambios y lo propuso.
+
+<Resumen>
+
+## En resumen
+
+- El mensaje es el recorrido de la comparación.
+- Empieza a leer por la última línea.
+- El número identifica la frase: búscalo.
+- La sugerencia es la más parecida, no la correcta.
+
+<Esquema slot="dibujo" cajas={['No cabe en `Pedido`', 'por `cliente.edad`', '`string` no es `number`']} />
+
+</Resumen>

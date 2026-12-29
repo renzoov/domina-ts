@@ -1,0 +1,106 @@
+---
+minutos: 15
+cabecera: 'Reto: rendimiento'
+pregunta: 'La comprobación tarda cinco veces más que el mes pasado. ¿Encuentras quién la ha frenado?'
+resumen: Reto de la sección 23. Lee informes, decide qué cambiar y escribe el plan de construcción de un monorepo.
+ejercicios:
+  - id: informe
+    tipo: opciones
+    enunciado: 'De una semana a otra, con casi el mismo código. ¿Qué ha pasado?'
+    texto: |-
+      Medida             antes      ahora
+      Files:             812        815
+      Types:          91.204  1.402.377
+      Parse time:     0.310s     0.312s
+      Check time:     1.940s    11.806s
+    opciones: ['Entran archivos de más', 'Alguien ha añadido un tipo muy caro', 'El disco va lento']
+    correcta: 1
+    bien: 'Tres archivos más, y quince veces más tipos.'
+    mal: '¿Qué fila ha cambiado de verdad?'
+  - id: orden
+    tipo: opciones
+    enunciado: 'Ya sabes que es la comprobación. ¿Qué orden te dice el archivo?'
+    opciones: ['`--explainFiles`', '`--generateTrace`', '`--checkers 8`']
+    correcta: 1
+    bien: 'Y dentro del archivo, la posición.'
+    mal: 'Una explica por qué está cada archivo, y otra reparte el trabajo. ¿Cuál mide?'
+  - id: firma
+    tipo: opciones
+    enunciado: 'Con `incremental`, ¿qué cambio en `libro.ts` revisa **menos** archivos?'
+    codigo: |-
+      export function titulo(l: { nombre: string }): string {
+        return l.nombre.trim();
+      }
+    opciones: ['Devolver `string | null`', 'Añadir `.toUpperCase()`', 'Pedir también `paginas`']
+    correcta: 1
+    bien: 'La firma sigue igual, y nadie más se entera.'
+    mal: '¿Cuál de los tres no se ve desde fuera?'
+  - id: barato
+    tipo: tipos
+    enunciado: 'Alguien ha escrito `Precio` como una unión de cien mil textos. Escribe uno que acepte `8 €` o `12.5 €` y no cueste nada.'
+    inicio: 'type Precio = string;'
+    solucion: 'type Precio = `${number} €`;'
+    pruebas:
+      - { si: "'12.5 €' extends Precio ? 'si' : 'no'", da: "'si'" }
+      - { si: "'gratis' extends Precio ? 'si' : 'no'", da: "'no'" }
+      - { si: "'8' extends Precio ? 'si' : 'no'", da: "'no'" }
+    pistas:
+      - 'Un hueco con `number` acepta cualquier número escrito.'
+      - 'Después va un espacio y el símbolo.'
+    bien: 'De cien mil a uno.'
+    mal: 'No olvides el espacio.'
+  - id: rondas
+    tipo: compila
+    enunciado: 'Escribe `rondas`, el plan de `--build`. Recibe de quién depende cada proyecto y devuelve grupos que se pueden construir **a la vez**, cada uno en orden alfabético. Si hay un círculo, `null`.'
+    inicio: |-
+      function rondas(depende) {
+        return [Object.keys(depende)];
+      }
+    solucion: |-
+      function rondas(depende: Readonly<Record<string, readonly string[]>>): string[][] | null {
+        const plan: string[][] = [];
+        const hechos = new Set<string>();
+        let faltan = Object.keys(depende);
+        while (faltan.length > 0) {
+          const ronda = faltan.filter((p) => (depende[p] ?? []).every((d) => hechos.has(d))).sort();
+          if (ronda.length === 0) return null;
+          ronda.forEach((p) => hechos.add(p));
+          faltan = faltan.filter((p) => !hechos.has(p));
+          plan.push(ronda);
+        }
+        return plan;
+      }
+    prueba: |-
+      const r: string[][] | null = rondas({ web: ['ui', 'datos'], ui: ['tipos'], datos: ['tipos'], tipos: [], docs: [] });
+      console.log(r?.map((g) => g.join('+')).join(' → '));
+      console.log(rondas({ a: ['b'], b: ['a'] }), rondas({})?.length);
+    salida: "docs+tipos → datos+ui → web\nnull 0"
+    pistas:
+      - 'En cada ronda entran los que ya tienen todas sus dependencias hechas.'
+      - 'Guarda los hechos en un `Set`, y quítalos de los que faltan.'
+      - 'Si en una ronda no puede entrar nadie y aún faltan, es un círculo.'
+      - 'Calcula la ronda entera **antes** de marcarla como hecha.'
+    bien: 'Tres rondas para cinco proyectos. Da igual cuántos `--builders` pongas: no serán menos de tres.'
+    mal: '¿Puede construirse `ui` en la misma ronda que `tipos`?'
+---
+
+## Cómo va este Reto
+
+Un informe con un culpable, dos decisiones, un tipo que hay que adelgazar y, para terminar, el plan de construcción de un *monorepo*.
+
+## Lo que ya sabes
+
+- Distinguir los tipos que se multiplican.
+- Leer un informe y sacar una traza.
+- Saber qué se revisa después de un cambio.
+- Repartir el trabajo, y hasta dónde compensa.
+
+<Resumen>
+
+## Lo que viene
+
+Queda una sección. Hasta ahora has usado el compilador desde la terminal y el editor. En la 24 lo usarás **desde tu código**: para preguntarle por un tipo, escribir tu propio analizador o ponerlo a funcionar en una página web.
+
+<Esquema slot="dibujo" camino={['Medir', 'Encontrar', 'Adelgazar', 'Repartir']} />
+
+</Resumen>

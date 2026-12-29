@@ -29,6 +29,11 @@ import Recorre from '../../../components/grafico/Recorre.astro';
 import Tubo from '../../../components/grafico/Tubo.astro';
 import Condicional from '../../../components/grafico/Condicional.astro';
 import Dibujo from '../../../components/grafico/Dibujo.astro';
+import Carrera from '../../../components/grafico/Carrera.astro';
+import Charla from '../../../components/grafico/Charla.astro';
+import Flujo from '../../../components/grafico/Flujo.astro';
+import Medidor from '../../../components/grafico/Medidor.astro';
+import Viaje from '../../../components/grafico/Viaje.astro';
 import Etapas from '../../../components/grafico/Etapas.astro';
 import Interruptores from '../../../components/grafico/Interruptores.astro';
 import { liso, rutas, todas } from '../../../datos/temario';
@@ -50,7 +55,7 @@ const { Content } = await render(entrada);
         <h1 set:html={enLinea(d.cabecera ?? leccion.titulo)} />
         <p class="pre" set:html={enLinea(d.pregunta)} />
       </header>
-      <article class="prosa"><Content components={{ pre: Bloque, Arbol, Archivos, Cabe, Codigo, Condicional, Conjuntos, Dibujo, Editor, Encaja, Esquema, Estados, Etapas, Frontera, Interruptores, Lado, Linea, Mapa, Migra, Plano, Predice, Proyecto, Prueba, Puestos, Recorre, Resuelve, Resumen, Tubo }} /></article>
+      <article class="prosa"><Content components={{ pre: Bloque, Arbol, Archivos, Cabe, Carrera, Charla, Codigo, Condicional, Conjuntos, Dibujo, Editor, Encaja, Esquema, Estados, Etapas, Flujo, Frontera, Interruptores, Lado, Linea, Mapa, Medidor, Migra, Plano, Predice, Proyecto, Prueba, Puestos, Recorre, Resuelve, Resumen, Tubo, Viaje }} /></article>
       <Cierre {i} />
     </div>
     <Practica leccion={entrada.id} ejercicios={d.ejercicios} />

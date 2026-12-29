@@ -1,0 +1,164 @@
+---
+minutos: 8
+cabecera: 'Por qué se reescribió en Go'
+pregunta: 'Rust estaba de moda y C# lo creó la misma persona que TypeScript. ¿Por qué Go?'
+resumen: Qué frenaba al compilador escrito en TypeScript, qué se buscaba en el lenguaje nuevo y qué se ganó y se perdió con el cambio.
+ejercicios:
+  - id: portar
+    tipo: opciones
+    enunciado: '¿Cuál fue el motivo principal para elegir Go?'
+    opciones: ['Es el lenguaje más rápido', 'Se parece a cómo ya estaba escrito el compilador, y se podía trasladar casi función por función', 'Es de la misma empresa']
+    correcta: 1
+    bien: 'Querían los mismos resultados, no un compilador nuevo.'
+    mal: 'Piensa en qué pasaría si el nuevo diera otros errores.'
+  - id: go
+    tipo: opciones
+    enunciado: '¿Tu programa se ejecuta ahora en Go?'
+    opciones: ['Sí', 'No: sale el mismo JavaScript de siempre']
+    correcta: 1
+    bien: 'Ha cambiado quien lo revisa, no lo que se ejecuta.'
+    mal: '¿Qué hay dentro de tu carpeta `dist`?'
+  - id: detective
+    tipo: detective
+    enunciado: 'Un solo hilo solo hace una cosa a la vez. ¿Qué línea impide que «listo» salga a tiempo?'
+    codigo: |-
+      setTimeout(() => console.log('listo'), 0);
+
+      let suma = 0;
+      for (let i = 0; i < 1e6; i++) suma += i;
+
+      console.log('comprobado');
+    linea: 4
+    salida: "comprobado\nlisto"
+    bien: 'Mientras el bucle trabaja, nada más avanza. Así vivía el compilador.'
+    mal: '¿Qué línea tiene ocupado el único hilo?'
+  - id: veces
+    tipo: compila
+    enunciado: 'Escribe `compara`: recibe los segundos de antes y de ahora por proyecto, y devuelve un texto por cada uno, `nombre: N veces`, con un decimal, del que más mejora al que menos.'
+    inicio: |-
+      function compara(medidas) {
+        return Object.keys(medidas);
+      }
+    solucion: |-
+      interface Medida { antes: number; ahora: number }
+
+      function compara(medidas: Readonly<Record<string, Medida>>): string[] {
+        return Object.entries(medidas)
+          .map(([nombre, m]) => ({ nombre, veces: m.antes / m.ahora }))
+          .sort((a, b) => b.veces - a.veces)
+          .map(({ nombre, veces }) => `${nombre}: ${veces.toFixed(1)} veces`);
+      }
+    prueba: |-
+      const r: string[] = compara({ Playwright: { antes: 12.8, ahora: 1.47 }, Sentry: { antes: 139.8, ahora: 15.7 }, 'VS Code': { antes: 125.7, ahora: 10.6 } });
+      console.log(r.join('\n'));
+    salida: "VS Code: 11.9 veces\nSentry: 8.9 veces\nPlaywright: 8.7 veces"
+    pistas:
+      - 'Describe una `Medida` con `antes` y `ahora`.'
+      - 'Calcula primero las veces, ordena por ellas y deja el texto para el final.'
+    bien: 'Son las cifras que publicó el equipo.'
+    mal: 'Ordena por el número, no por el texto.'
+---
+
+export const NODOS = `// Cien mil nodos, de dos maneras
+const N = 100_000;
+
+// Como objetos: cada uno, por su lado en la memoria
+const objetos = Array.from({ length: N }, (_, i) => ({ clase: i % 300, inicio: i, fin: i + 1 }));
+
+// Juntos: tres números seguidos por nodo, sin nada en medio
+const juntos = new Int32Array(N * 3);
+for (let i = 0; i < N; i++) juntos.set([i % 300, i, i + 1], i * 3);
+
+let a = 0, b = 0;
+for (const n of objetos) a += n.fin - n.inicio;
+for (let i = 0; i < juntos.length; i += 3) b += juntos[i + 2]! - juntos[i + 1]!;
+
+console.log('el mismo resultado:', a === b);
+console.log('juntos ocupan', juntos.byteLength / 1000, 'KB, exactos');`;
+
+## Míralo
+
+El código de VS Code, comprobado con el compilador de antes y con el de ahora:
+
+<Carrera titulo="Comprobar VS Code" pistas={[
+  { n: 'TypeScript 6', s: 125.7, hilos: 1 },
+  { n: 'TypeScript 7', s: 10.6, hilos: 4 },
+]} dice="El mismo código y los mismos errores. Lo que cambia es quién lo lee." fuente="Tiempos publicados por el equipo de TypeScript con la 7.0. Aquí van a otra velocidad para que quepan." />
+
+## Pruébalo
+
+Cómo se llegó hasta ahí:
+
+<Linea titulo="Del anuncio a la 7.1" hitos={[
+  { f: 'mar 2025', t: 'El anuncio', d: 'Anders Hejlsberg enseña un compilador en Go que comprueba VS Code en 7,5 segundos, frente a 77,8.' },
+  { f: 'mar 2025', t: '«¿Por qué Go?»', d: 'La pregunta más repetida. Ryan Cavanaugh la contesta en público, en el repositorio.' },
+  { f: 'jul 2026', t: 'La 7.0', d: 'Entre 8 y 12 veces más rápida en proyectos completos.' },
+  { f: 'dic 2026', t: 'La 7.1', d: 'Más rápida todavía, y con una forma nueva de usar el compilador desde fuera.' },
+]} />
+
+## La idea
+
+### El límite
+
+El compilador estaba escrito en TypeScript, así que se ejecutaba como cualquier programa de JavaScript. Años de mejoras lo habían exprimido, y quedaban dos paredes:
+
+- **Un hilo.** JavaScript puede usar varios *workers*, pero no comparten objetos. Un árbol de cien mil nodos habría que copiarlo de uno a otro.
+- **Los objetos.** Cada nodo es un objeto suelto en la memoria, con su coste. Un compilador crea millones.
+
+### Trasladar, no reinventar
+
+Podían haber diseñado un compilador nuevo. Pero hay millones de proyectos que dependen de los detalles del viejo, y no todos están escritos en un manual: el manual **es** el código.
+
+Por eso decidieron **trasladarlo**, conservando su estructura. Y ahí el lenguaje importaba mucho. Según explicó el equipo:
+
+- El compilador usa funciones y datos, casi sin clases. Go se escribe igual.
+- Está lleno de estructuras que se apuntan unas a otras en círculo: un nodo conoce a su padre y a sus hijos. Go limpia la memoria solo, y eso no le estorba.
+- Go deja decidir cómo se colocan los datos en memoria.
+- Tiene concurrencia con memoria compartida.
+
+### ¿Y los otros?
+
+**Rust** no limpia la memoria por ti: hay que dejar claro quién es dueño de cada cosa. Con estructuras en círculo, eso obliga a rediseñar. El equipo dijo que para empezar **de cero** habría muchos lenguajes buenos. No era el caso.
+
+**C#**, que también creó Hejlsberg, está más pensado para clases. El código de partida no las usa.
+
+### De dónde sale la mejora
+
+De dos sitios: código **nativo**, que no pasa por un motor de JavaScript, y **varios hilos** a la vez. Lo que gana uno se multiplica por lo que gana el otro.
+
+### Lo que se perdió por el camino
+
+Las herramientas que importaban `typescript` para usarlo por dentro se quedaron sin él: el compilador ya no es JavaScript. La 7.0 salió sin sustituto. La 7.1 trae una API nueva, que habla con el programa desde fuera. La verás en la sección 24.
+
+## El código
+
+La segunda pared, a escala. Los mismos datos, sueltos o juntos:
+
+<Editor archivo="nodos.ts" codigo={NODOS} />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="El `typescript` de antes" oculta={['package.json']} archivos={{ 'package.json': '{ "type": "module" }', 'mira.ts': "import ts from 'typescript';\n\nconst archivo = ts.createSourceFile('app.ts', 'const a = 1;', ts.ScriptTarget.Latest);", 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "nodenext",\n    "noEmit": true\n  }\n}' }} enlaza={['typescript=ts7']} espera={[2339, 2339]} dice="Así empezaban casi todos los programas que usaban el compilador. En la 7, `typescript` a secas solo te dice su versión. Lo demás se ha mudado." />
+
+## Ahora lo entiendes
+
+Porque no buscaban el mejor lenguaje para un compilador, sino el mejor para **este**. Go se parecía lo suficiente a lo que ya había como para trasladarlo sin cambiar su comportamiento.
+
+## Fuentes
+
+- [A 10x Faster TypeScript](https://devblogs.microsoft.com/typescript/typescript-native-port/), Anders Hejlsberg, 2025.
+- [Why Go?](https://github.com/microsoft/typescript-go/discussions/411), Ryan Cavanaugh, 2025.
+- [Announcing TypeScript 7.0](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/), 2026.
+
+<Resumen>
+
+## En resumen
+
+- El límite era un hilo y millones de objetos.
+- Se trasladó el código para dar los mismos errores.
+- Go se parecía a lo que ya había.
+- El precio: las herramientas necesitaron otra API.
+
+<Esquema slot="dibujo" dos={[['Antes', 'JavaScript', 'Un hilo', 'Objetos sueltos'], ['Ahora', 'Nativo', 'Varios hilos', 'Memoria compartida']]} />
+
+</Resumen>

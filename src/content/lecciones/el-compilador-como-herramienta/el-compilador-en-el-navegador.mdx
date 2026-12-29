@@ -1,0 +1,165 @@
+---
+minutos: 8
+cabecera: 'El compilador en el navegador'
+pregunta: 'Los ejemplos de esta web se comprueban en tu navegador, sin servidor. ¿Cómo ha llegado hasta ahí un programa escrito en Go?'
+resumen: Qué es WebAssembly, cómo se pone en marcha TypeScript 7.1 sin instalar nada y qué cuesta llevarlo a una página.
+ejercicios:
+  - id: wasm
+    tipo: opciones
+    enunciado: '¿Qué es WebAssembly?'
+    opciones: ['Un lenguaje que se escribe en lugar de JavaScript', 'Un formato que los navegadores ejecutan y al que se puede compilar Go, Rust o C', 'Una extensión de TypeScript']
+    correcta: 1
+    bien: 'Casi nadie lo escribe a mano: se genera.'
+    mal: 'El compilador sigue escrito en Go. ¿A qué se ha convertido?'
+  - id: worker
+    tipo: opciones
+    enunciado: 'En una página, el compilador va en un *worker*. ¿Para qué?'
+    opciones: ['Para que la página no se quede quieta mientras comprueba', 'Porque WebAssembly lo exige', 'Para que pese menos']
+    correcta: 0
+    bien: 'El hilo de la página se queda libre para lo que haces tú.'
+    mal: '¿Qué pasa con los botones mientras el único hilo está ocupado?'
+  - id: espera
+    tipo: compila
+    enunciado: 'Comprobar a cada tecla es demasiado. Escribe `conPausa(f, ms)`: devuelve una función que llama a `f` con el **último** valor, cuando pasen `ms` sin que llegue otro.'
+    inicio: |-
+      function conPausa(f, ms) {
+        return (valor) => f(valor);
+      }
+    solucion: |-
+      function conPausa<T>(f: (valor: T) => void, ms: number): (valor: T) => void {
+        let reloj: ReturnType<typeof setTimeout> | undefined;
+        return (valor) => {
+          clearTimeout(reloj);
+          reloj = setTimeout(() => f(valor), ms);
+        };
+      }
+    prueba: |-
+      const espera = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+      const vistos: string[] = [];
+      const comprueba = conPausa((codigo: string) => { vistos.push(codigo.toUpperCase()); }, 20);
+      comprueba('c');
+      comprueba('co');
+      comprueba('const');
+      await espera(80);
+      comprueba('let');
+      await espera(80);
+      console.log(vistos.join());
+    salida: 'CONST,LET'
+    pistas:
+      - 'Guarda el reloj fuera de la función que devuelves, para poder pararlo.'
+      - 'En cada llamada: `clearTimeout` del anterior y un `setTimeout` nuevo.'
+      - 'El valor puede ser de cualquier tipo: un genérico.'
+    bien: 'Así escribe esta web: comprueba cuando paras un momento.'
+    mal: 'Solo debe llegar el último de cada tanda.'
+---
+
+export const PKG = '{ "type": "module" }';
+export const TC = '{ "compilerOptions": { "module": "nodenext", "types": ["node"], "noEmit": true }, "files": ["app.ts"] }';
+export const APP = `import { readFile } from 'node:fs/promises';
+import { API } from 'typescript/sync';
+import { WasmTransport, instantiateWasm } from 'typescript/wasm';
+
+// 1. El compilador entero, en un archivo
+const ruta = 'node_modules/@typescript/typescript-wasip1-wasm/lib/tsc.wasm';
+const modulo = await WebAssembly.compile(await readFile(ruta));
+
+// 2. Se pone en marcha y se conecta con la API
+const transport = new WasmTransport({ instance: await instantiateWasm(modulo), cwd: '/' });
+const api = new API({ transport });
+
+// 3. Los archivos solo existen en su memoria
+transport.setFile('/libro.ts', "const paginas: number = 'muchas';");
+const programa = api.createProgram(['/libro.ts'], { strict: true });
+
+for (const e of programa.getSemanticDiagnostics()) console.log(e.code, e.text);
+api.close();`;
+export const BYTES = `// Un programa de WebAssembly completo: una función que suma
+const bytes = new Uint8Array([
+  0, 97, 115, 109, 1, 0, 0, 0,             // «\\0asm», versión 1
+  1, 7, 1, 96, 2, 127, 127, 1, 127,        // un tipo: (i32, i32) => i32
+  3, 2, 1, 0,                              // una función de ese tipo
+  7, 8, 1, 4, 115, 117, 109, 97, 0, 0,     // se exporta como «suma»
+  10, 9, 1, 7, 0, 32, 0, 32, 1, 106, 11,   // coge las dos y súmalas
+]);
+
+const { instance } = await WebAssembly.instantiate(bytes);
+const suma = instance.exports.suma as (a: number, b: number) => number;
+
+console.log(suma(20, 22));
+console.log(bytes.length, 'bytes');`;
+
+## Míralo
+
+El compilador, cargado como un archivo más. No hay ningún `tsc` instalado que ejecutar:
+
+<Proyecto titulo="TypeScript dentro de tu programa" oculta={['package.json', 'tsconfig.json']} archivos={{ 'package.json': PKG, 'tsconfig.json': TC, 'app.ts': APP }} enlaza={['typescript=ts7', '@types/node', '@typescript/typescript-wasip1-wasm']} corre="app.ts" abre="app.ts" calla dice="Aquí lo ejecuta Node. En una página cambia solo el primer paso: el archivo se descarga con `fetch`." />
+
+## Pruébalo
+
+Ya lo has hecho. Cada vez que pulsas «Editar» en esta web pasa esto:
+
+<Recorre texto titulo="Lo que ocurre al pulsar «Editar»" codigo={"1  Se descargan tres trozos comprimidos     unos 10 MB\n2  Se descomprimen y se juntan              53,7 MB\n3  El navegador lo prepara\n4  Se le da el texto del editor\n5  Contesta: errores, tipos y JavaScript"} pasos={[
+  { l: 1, dice: 'Solo la primera vez. Después, el navegador lo guarda. Va en trozos porque el sitio donde se publica esta web no admite archivos tan grandes.' },
+  { l: 2, dice: 'Es el mismo compilador que `tsc`, con las descripciones de JavaScript y del DOM dentro.' },
+  { l: 3, dice: 'Es el paso más lento: unos segundos, según tu equipo.' },
+  { l: 4, dice: 'A un archivo que solo existe en la memoria del compilador.' },
+  { l: 5, dice: 'Los errores, en unas 35 milésimas de segundo. Después de arrancar, ya no se nota.' },
+]} />
+
+## La idea
+
+**WebAssembly** es un formato de programas muy compacto que entienden todos los navegadores, además de JavaScript. Nadie lo escribe a mano: se **genera** a partir de Go, Rust, C y otros.
+
+El equipo de TypeScript compila el mismo código en Go para Windows, para Mac, para Linux… y para WebAssembly. No es una versión recortada.
+
+### Lo que no puede hacer solo
+
+Un programa de WebAssembly está encerrado. No ve tus archivos, ni la red, ni la página. Solo tiene su memoria y las funciones que le prestes. Por eso hay un `WasmTransport`: es quien le pasa los archivos y recoge las respuestas.
+
+Para probar código ajeno es una ventaja: nada sale de ahí.
+
+### Lo que cuesta
+
+- **La descarga.** Diez megas son muchas fotos. Tráelo solo cuando haga falta.
+- **La memoria.** Unos 400 MB en total mientras se usa.
+- **Un solo hilo.** No hay `--checkers`. Para un proyecto grande, usa el normal.
+- **Es experimental.** Puede cambiar sin avisar: fija la versión.
+
+### Siempre en un *worker*
+
+Mientras comprueba, ocupa su hilo. Si fuera el de la página, no podrías ni escribir. En un *worker* trabaja aparte, y se hablan con mensajes, igual que el editor y el servidor del lenguaje.
+
+### Para qué sirve
+
+- Páginas para probar código, como esta o el *Playground* oficial.
+- Editores en la web.
+- Documentación con ejemplos que se comprueban de verdad.
+
+## El código
+
+WebAssembly sin misterio. Este programa mide 42 bytes; el compilador, un millón de veces más:
+
+<Editor archivo="suma.ts" codigo={BYTES} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2349]} codigo={`declare const bytes: BufferSource;\n\nconst { instance } = await WebAssembly.instantiate(bytes);\ninstance.exports.suma(20, 22);`}>
+  <p>«No se puede llamar». El checker no puede mirar dentro de esos bytes: para él, lo exportado puede ser una función, una memoria o un número. Por eso arriba hay un <code>as</code>. Es de los pocos casos justos: tú sabes algo que él no tiene forma de comprobar.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+Compilado a WebAssembly. Tu navegador se descargó el compilador entero, lo puso en un *worker* y le va pasando lo que escribes. Todos los errores en rojo que has visto en este curso los ha dado él.
+
+<Resumen>
+
+## En resumen
+
+- El mismo compilador, en otro formato.
+- Está encerrado: solo ve lo que le das.
+- Pesa: tráelo cuando haga falta y en un *worker*.
+- Es experimental, y ya funciona aquí.
+
+<Esquema slot="dibujo" cajas={['Tu navegador', 'Un worker', 'WebAssembly', 'El compilador']} />
+
+</Resumen>

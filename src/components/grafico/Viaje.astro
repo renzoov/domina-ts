@@ -1,0 +1,39 @@
+---
+// El código pasa por cada etapa del compilador. Todo lo que se ve lo saca el compilador al construir la web.
+import { enLinea, escapar, pinta, porLineas } from '../../util/pinta';
+import { viaje } from '../../util/viaje';
+type Etapa = 'texto' | 'piezas' | 'arbol' | 'nombres' | 'tipos' | 'salida';
+interface Props { titulo: string; codigo: string; espera?: number[]; /** Las etapas que se enseñan y qué decir de cada una */ dice: Partial<Record<Etapa, string>> }
+const { titulo, codigo, espera, dice } = Astro.props;
+const NOMBRE: Record<Etapa, string> = { texto: 'Texto', piezas: 'Escáner', arbol: 'Parser', nombres: 'Binder', tipos: 'Checker', salida: 'Emisión' };
+const v = await viaje(codigo, espera, titulo), ks = (Object.keys(NOMBRE) as Etapa[]).filter((k) => dice[k]);
+---
+<div class="panel" data-viaje>
+  <div class="cab"><b set:html={enLinea(titulo)} /></div>
+  {ks.length > 1 && <div class="via" role="group" aria-label="Etapas del compilador">{ks.map((k, i) => <button type="button" aria-pressed={i === 0 ? 'true' : 'false'}><i aria-hidden="true">{i + 1}</i>{NOMBRE[k]}</button>)}</div>}
+  <div aria-live="polite">{ks.map((k, i) => <div data-caso hidden={i > 0}>
+    {k === 'texto' && <pre class="cod" tabindex="0"><code set:html={pinta(codigo)} /></pre>}
+    {k === 'piezas' && <ol class="via-p" aria-label="Piezas">{v.piezas.map((p) => <li><code>{p.texto}</code><small lang="en">{p.clase}</small></li>)}</ol>}
+    {k === 'arbol' && <pre class="cod lineas via-a" tabindex="0" lang="en"><code set:html={porLineas(v.arbol.map((n) => `<i>${'│ '.repeat(n.n)}</i><b>${n.clase}</b>${n.texto ? ` <span class="st">${escapar(n.texto)}</span>` : ''}`).join('\n'))} /></pre>}
+    {k === 'nombres' && <div class="via-t" tabindex="0"><table><thead><tr><th>Nombre</th><th>Qué es</th><th>Vive en</th><th>Se usa</th></tr></thead><tbody>{v.nombres.map((n) => <tr><td><code>{n.nombre}</code></td><td>{n.que}</td><td set:html={enLinea(n.donde)} /><td>{n.usos === 1 ? '1 vez' : `${n.usos} veces`}</td></tr>)}</tbody></table></div>}
+    {k === 'tipos' && <div class="via-t" tabindex="0"><table><thead><tr><th>Trozo de código</th><th>Su tipo</th></tr></thead><tbody>{v.tipos.map((t) => <tr><td><code>{t.codigo}</code></td><td><code class="ty">{t.tipo}</code></td></tr>)}</tbody></table></div>}
+    {k === 'salida' && <div class="via-s"><div><p>app.js</p><pre class="cod" tabindex="0"><code set:html={pinta(v.js)} /></pre></div><div><p>app.d.ts</p><pre class="cod" tabindex="0"><code set:html={pinta(v.dts)} /></pre></div></div>}
+    <p class="di" set:html={enLinea(dice[k]!)} />
+  </div>)}</div>
+  {ks.length > 1 && <div class="bts"><button type="button" class="bt d" data-m>Anterior</button><button type="button" class="bt" data-m>Siguiente</button><button type="button" class="bt d" data-m>Reproducir</button></div>}
+</div>
+<script>
+  import { marca, pasos, todos } from '../../guiones/comun';
+  todos('[data-viaje]').forEach((c) => {
+    const bs = todos('.via button', c), hs = todos('[data-caso]', c); if (!bs.length) return;
+    const { ir } = pasos(c, hs.length, (n) => { marca(bs, n); bs.forEach((b, i) => b.classList.toggle('tras', i < n)); hs.forEach((h, i) => { h.hidden = i !== n; }); }, { cada: 5000 });
+    bs.forEach((b, i) => { b.onclick = () => ir(i); });
+  });
+</script>
+<style is:global>
+  .via{display:flex;flex-wrap:wrap;gap:8px 18px;padding:16px}.via button{position:relative;display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 14px 4px 6px;border:2px solid var(--borde);border-radius:24px 12px 12px 24px;background:none;color:var(--texto2);font-weight:700;cursor:pointer}.via i{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--borde);color:var(--texto);font-style:normal;transition:.3s}.via button:hover{border-color:var(--a1)}.via [aria-pressed=true]{border-color:var(--a2);color:var(--texto)}.via [aria-pressed=true] i{background:var(--a2);color:var(--sobre)}.via .tras i{background:var(--a1);color:var(--sobre)}
+  .via-p{list-style:none!important;display:flex!important;flex-wrap:wrap;gap:8px!important;margin:0;padding:18px!important;background:var(--codf);border-top:1px solid var(--borde)}.via-p li{display:grid;gap:3px;justify-items:center;padding:8px 11px;border:2px solid var(--a3);border-radius:10px;background:var(--fondo)}.via-p code{font-size:16px;font-weight:700;color:var(--a2);background:none;padding:0;white-space:pre}.via-p small{font:13px var(--fm);color:var(--texto2)}
+  .via-a i{font-style:normal;color:#4a5396}.via-a b{color:var(--a3);font-weight:600}.prosa .via-a{max-height:460px;overflow:auto}
+  .via-t{overflow-x:auto;padding:6px 18px 10px;border-top:1px solid var(--borde)}.prosa .via-t table{display:table}.via-t code{white-space:pre-wrap}.via-t .ty{color:var(--a3)}
+  .via-s{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));border-top:1px solid var(--borde)}.via-s>div{display:grid;grid-template-rows:auto 1fr;min-width:0}.via-s p{margin:0;padding:10px 18px;font:700 15px var(--fm);color:var(--a2)}
+</style>

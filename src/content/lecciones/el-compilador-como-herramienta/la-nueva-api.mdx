@@ -1,0 +1,194 @@
+---
+minutos: 9
+cabecera: 'La nueva API'
+pregunta: 'Quieres que tu programa le pregunte a TypeScript qué tipo tiene algo. ¿Por dónde se entra?'
+resumen: Cómo usar TypeScript 7.1 desde tu propio código, qué son las fotos y los programas y qué ha cambiado respecto a la API de siempre.
+ejercicios:
+  - id: entrada
+    tipo: opciones
+    enunciado: '¿De dónde se importa el compilador en la 7.1?'
+    opciones: ['`typescript`', '`typescript/sync` o `typescript/async`', '`@types/typescript`']
+    correcta: 1
+    bien: 'La primera espera cada respuesta; la segunda devuelve promesas.'
+    mal: '`typescript` a secas solo dice su versión.'
+  - id: orden
+    tipo: ordena
+    enunciado: 'Ordena los pasos para preguntar por un tipo.'
+    pasos: ['Crear la API', 'Hacer una foto del proyecto', 'Pedir el archivo y encontrar el nodo', 'Preguntar al checker', 'Cerrar']
+    bien: 'De fuera hacia dentro, y al final se recoge.'
+    mal: 'El checker necesita un nodo; el nodo sale de un archivo.'
+  - id: cierra
+    tipo: compila
+    enunciado: 'El compilador es un programa aparte y hay que cerrarlo **siempre**, también si algo falla. Escribe `conApi`: crea una, se la da a `f`, la cierra y devuelve el resultado.'
+    inicio: |-
+      class Api {
+        abierta = true;
+        tipoDe(nombre: string) { if (nombre === 'mal') throw new Error('no está'); return 'number'; }
+        close() { this.abierta = false; console.log('cerrada'); }
+      }
+
+      function conApi(f) {
+        const api = new Api();
+        const r = f(api);
+        api.close();
+        return r;
+      }
+    solucion: |-
+      class Api {
+        abierta = true;
+        tipoDe(nombre: string) { if (nombre === 'mal') throw new Error('no está'); return 'number'; }
+        close() { this.abierta = false; console.log('cerrada'); }
+      }
+
+      function conApi<T>(f: (api: Api) => T): T {
+        const api = new Api();
+        try {
+          return f(api);
+        } finally {
+          api.close();
+        }
+      }
+    prueba: |-
+      const t: string = conApi((api) => api.tipoDe('precio'));
+      console.log(t);
+      try { conApi((api) => api.tipoDe('mal')); } catch { console.log('falló'); }
+    salida: "cerrada\nnumber\ncerrada\nfalló"
+    pistas:
+      - 'El resultado puede ser de cualquier tipo: un genérico.'
+      - '`finally` se ejecuta tanto si va bien como si no.'
+    bien: 'Es lo que hace `using` por ti.'
+    mal: '¿Se cierra cuando `f` lanza un error?'
+---
+
+export const PKG = '{ "type": "module" }';
+export const TC = '{\n  "compilerOptions": {\n    "module": "nodenext",\n    "types": ["node"],\n    "noEmit": true\n  }\n}';
+export const TIENDA = `export const precio = 8;
+export const libro = { titulo: 'Aura', paginas: 62 };
+export const busca = (id: number) => (id === 1 ? libro : undefined);`;
+export const TIPOS = `import { API } from 'typescript/sync';
+
+const api = new API();
+const foto = api.createSnapshot({
+  createPrograms: [{ rootFiles: ['tienda.ts'], compilerOptions: { strict: true } }],
+});
+const { program, checker } = foto.getProjects()[0]!;
+
+const archivo = program.getSourceFile('tienda.ts')!;
+const modulo = checker.getSymbolAtLocation(archivo)!;
+
+for (const simbolo of checker.getExportsOfModule(modulo)) {
+  const tipo = checker.getTypeOfSymbol(simbolo);
+  console.log(simbolo.name, '→', checker.typeToString(tipo));
+}
+
+api.close();`;
+export const ERRORES = `import { API, formatDiagnostics } from 'typescript/sync';
+
+const api = new API();
+const programa = api.createProgram(['mal.ts'], { strict: true, noEmit: true });
+
+const errores = programa.getSemanticDiagnostics();
+console.log('Hay', errores.length);
+console.log(formatDiagnostics(errores, programa));
+
+api.close();`;
+export const FOTOS = `// Una foto no cambia nunca. Al editar se hace otra, que aprovecha la anterior.
+class Foto {
+  static hechos = 0;
+  constructor(readonly archivos: ReadonlyMap<string, { texto: string; arbol: string }>) {}
+
+  cambia(nombre: string, texto: string): Foto {
+    Foto.hechos++;
+    return new Foto(new Map([...this.archivos, [nombre, { texto, arbol: \`árbol de «\${texto}»\` }]]));
+  }
+}
+
+const vacia = new Foto(new Map());
+const antes = vacia.cambia('iva.ts', 'n * 1.21').cambia('hola.ts', "'hola'");
+const despues = antes.cambia('iva.ts', 'n * 1.10');
+
+console.log(antes.archivos.get('iva.ts')?.texto, '|', despues.archivos.get('iva.ts')?.texto);
+console.log('hola.ts es el mismo:', antes.archivos.get('hola.ts') === despues.archivos.get('hola.ts'));
+console.log('árboles hechos:', Foto.hechos);`;
+
+## Míralo
+
+Un programa que pregunta a TypeScript por los tipos de otro archivo:
+
+<Proyecto titulo="¿Qué exporta `tienda.ts`?" oculta={['package.json', 'tsconfig.json']} archivos={{ 'package.json': PKG, 'tsconfig.json': TC, 'tipos.ts': TIPOS, 'tienda.ts': TIENDA }} enlaza={['typescript=ts7', '@types/node']} corre="tipos.ts" abre="tipos.ts" calla dice="Nadie escribió esos tipos. Los ha calculado el checker, y ahora los tiene **tu programa**." />
+
+## Pruébalo
+
+Lo mismo que hace `tsc`, en seis líneas:
+
+<Proyecto titulo="Tu propio `tsc`" oculta={['package.json', 'tsconfig.json']} archivos={{ 'package.json': PKG, 'tsconfig.json': TC.replace('"noEmit": true\n  }', '"noEmit": true\n  },\n  "files": ["revisa.ts"]'), 'revisa.ts': ERRORES, 'mal.ts': "export const paginas: number = 'muchas';\n" }} enlaza={['typescript=ts7', '@types/node']} corre="revisa.ts" abre="revisa.ts" calla dice="`formatDiagnostics` los escribe como la terminal. Con `errores` puedes hacer otra cosa: contarlos, agruparlos o mandarlos a un informe." />
+
+## La idea
+
+Antes, `typescript` era una biblioteca de JavaScript: la importabas y llamabas a sus funciones. Ahora el compilador es un programa en Go. La API nueva **lo pone en marcha y le habla**.
+
+### Por dónde se entra
+
+| Importas de | Para |
+|---|---|
+| `typescript/sync` | Preguntar y esperar la respuesta |
+| `typescript/async` | Lo mismo, con promesas |
+| `typescript/ast` | Clases de nodo: `SyntaxKind` |
+| `typescript/ast/is` | Preguntas: `isIdentifier`, `isCallExpression`… |
+| `typescript/ast/factory` | Crear nodos nuevos |
+| `typescript/fs` | Archivos que solo existen en memoria |
+
+### Foto, programa, checker
+
+- Una **foto** (*snapshot*) es el estado de tus proyectos en un momento. No cambia nunca.
+- Un **programa** es un conjunto de archivos con sus opciones.
+- El **checker** responde sobre tipos dentro de ese programa.
+
+Si un archivo cambia, no se modifica la foto: se hace **otra**, con `foto.update(…)`, que reutiliza todo lo que sigue igual. Los nodos y tipos de una foto no se mezclan con los de otra.
+
+### Cada pregunta viaja
+
+Tu código y el compilador son dos procesos. Preguntar por mil tipos de uno en uno son mil viajes. Casi todas las preguntas aceptan una lista:
+
+```txt
+checker.getTypeAtLocation(nodo)      // un viaje
+checker.getTypeAtLocation(nodos)     // también uno, para todos
+```
+
+### Y hay que cerrarlo
+
+El programa sigue abierto hasta que se lo digas, con `api.close()`. Si tu entorno entiende `using`, lo hace solo al salir del bloque: `using api = new API();`.
+
+### Si vienes de la API anterior
+
+- `ts.createProgram(…)` es ahora `api.createProgram(…)`.
+- `program.getTypeChecker()` es la propiedad `checker` del proyecto.
+- No hay `transformers`: para cambiar código se crean nodos y se imprimen.
+- Es joven y va a crecer. Fija la versión exacta en tu `package.json`.
+
+## El código
+
+La idea de las fotos: tres árboles hechos para dos fotos de dos archivos.
+
+<Editor archivo="fotos.ts" codigo={FOTOS} />
+
+## ¿Por qué no compila?
+
+<Proyecto titulo="Puede no estar" oculta={['package.json', 'tsconfig.json', 'tienda.ts']} archivos={{ 'package.json': PKG, 'tsconfig.json': TC, 'tienda.ts': TIENDA, 'lineas.ts': "import { API } from 'typescript/sync';\n\nconst api = new API();\nconst programa = api.createProgram(['tienda.ts'], { strict: true });\nconst archivo = programa.getSourceFile('tienda.ts');\n\nconsole.log(archivo.text.length);\napi.close();" }} enlaza={['typescript=ts7', '@types/node']} espera={[18048]} dice="El archivo podría no existir, y la API lo dice con su tipo. Compruébalo antes: `if (!archivo) throw …`." />
+
+## Ahora lo entiendes
+
+Por `typescript/sync`. Creas la API, haces una foto de lo que te interesa y preguntas a su checker. Las respuestas son las mismas que ves en el editor.
+
+<Resumen>
+
+## En resumen
+
+- La API nueva habla con el compilador, que es otro programa.
+- Una foto no cambia: se hace otra.
+- Agrupa las preguntas y cierra al terminar.
+- Es nueva: fija la versión.
+
+<Esquema slot="dibujo" cajas={['API', 'Foto', 'Programa', 'Archivo · checker']} />
+
+</Resumen>

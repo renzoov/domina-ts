@@ -1,0 +1,166 @@
+---
+minutos: 9
+cabecera: 'El servidor del lenguaje'
+pregunta: 'VS Code, Neovim y Zed dan las mismas sugerencias de TypeScript, palabra por palabra. ¿Se han copiado?'
+resumen: Qué es el protocolo LSP, qué se dicen el editor y TypeScript mientras escribes y qué hacer cuando el editor y la terminal no se ponen de acuerdo.
+ejercicios:
+  - id: quien
+    tipo: opciones
+    enunciado: 'Pasas el ratón por una variable y sale su tipo. ¿Quién lo ha calculado?'
+    opciones: ['El editor', 'El servidor de TypeScript', 'Una extensión de colores']
+    correcta: 1
+    bien: 'El editor solo sabe dónde está el ratón.'
+    mal: '¿Quién tiene el checker?'
+  - id: linea
+    tipo: opciones
+    enunciado: 'El servidor señala `{ "line": 0, "character": 6 }`. ¿Qué línea ves en tu editor?'
+    opciones: ['La 0', 'La 1', 'La 6']
+    correcta: 1
+    bien: 'El protocolo cuenta desde cero, y los editores enseñan desde uno.'
+    mal: 'No hay ninguna línea 0 en la pantalla.'
+  - id: cambia
+    tipo: compila
+    enunciado: 'Escribe `aplica`: recibe un texto y los cambios que manda el servidor al renombrar, y devuelve el texto nuevo. Todos están en la misma línea y no se pisan, pero pueden venir en cualquier orden.'
+    inicio: |-
+      function aplica(texto, cambios) {
+        for (const c of cambios) texto = texto.slice(0, c.desde) + c.nuevo + texto.slice(c.hasta);
+        return texto;
+      }
+    solucion: |-
+      interface Cambio { desde: number; hasta: number; nuevo: string }
+
+      function aplica(texto: string, cambios: readonly Cambio[]): string {
+        return [...cambios]
+          .sort((a, b) => b.desde - a.desde)
+          .reduce((t, c) => t.slice(0, c.desde) + c.nuevo + t.slice(c.hasta), texto);
+      }
+    prueba: |-
+      const cambios = [{ desde: 0, hasta: 1, nuevo: 'precio' }, { desde: 8, hasta: 9, nuevo: 'precio' }] as const;
+      const r: string = aplica('a = b + a;', cambios);
+      console.log(r, aplica('igual', []));
+    salida: 'precio = b + precio; igual'
+    pistas:
+      - 'Al cambiar algo del principio, todo lo de detrás se mueve de sitio.'
+      - 'Si empiezas por el final, las posiciones de delante siguen valiendo.'
+      - 'Copia la lista antes de ordenarla: no es tuya.'
+    bien: 'De atrás hacia delante. Es lo que hace cualquier editor.'
+    mal: 'Después del primer cambio, ¿sigue estando el segundo donde decía?'
+---
+
+export const APP = `const precio = 8;
+const total = precio.toFixd(2);
+`;
+export const SOBRE = `// Cada mensaje: cuánto mide, una línea en blanco y el JSON
+const enEspera = { id: 2, method: 'textDocument/hover', params: { line: 0, character: 8 } };
+
+function escribe(mensaje: object): string {
+  const json = JSON.stringify(mensaje);
+  return \`Content-Length: \${new TextEncoder().encode(json).length}\\r\\n\\r\\n\${json}\`;
+}
+
+function lee(texto: string): { method?: string; id?: number } {
+  const [cabecera = '', json = ''] = texto.split('\\r\\n\\r\\n');
+  const largo = Number(cabecera.split(': ')[1]);
+  if (new TextEncoder().encode(json).length !== largo) throw new Error('Ha llegado a medias');
+  return JSON.parse(json);
+}
+
+const sobre = escribe(enEspera);
+console.log(sobre.split('\\r\\n')[0]);
+console.log(lee(sobre).method);
+
+try {
+  lee(sobre.slice(0, -5));
+} catch (e) {
+  console.log(e instanceof Error ? e.message : e);
+}`;
+
+## Míralo
+
+Abres un archivo, pasas el ratón y escribes un punto. Esto es lo que se dicen **de verdad** el editor y TypeScript mientras tanto:
+
+<Charla titulo="Una conversación de medio segundo" codigo={APP} turnos={[
+  { haces: '1. Abres el archivo.', metodo: 'textDocument/didOpen', aviso: true, params: { textDocument: { uri: 'app.ts', languageId: 'typescript', version: 1, text: 'const precio = 8; …' } }, dice: 'El editor le manda el texto. Desde ahora manda lo que hay en la pantalla, aunque no lo hayas guardado.' },
+  { haces: '2. Pasas el ratón por `precio`.', metodo: 'textDocument/hover', params: { position: { line: 0, character: 8 } }, dice: 'El editor no sabe qué hay ahí: solo dice la posición. El servidor responde con el texto que verás en el recuadro.' },
+  { haces: '3. El editor pide los errores.', metodo: 'textDocument/diagnostic', mira: 'items', dice: 'De aquí sale el subrayado rojo: dónde empieza, dónde acaba y qué decir.' },
+  { haces: '4. Escribes el punto de `precio.`', metodo: 'textDocument/completion', params: { position: { line: 1, character: 21 } }, mira: 'items', solo: 2, dice: 'Llegan todas las opciones. Aquí se enseñan solo las dos primeras.' },
+  { haces: '5. Renombras `precio` a `importe`.', metodo: 'textDocument/rename', params: { position: { line: 0, character: 8 }, newName: 'importe' }, mira: 'changes', dice: 'El servidor no toca tus archivos. Devuelve una lista de cambios, y los aplica el editor.' },
+]} />
+
+## Pruébalo
+
+Quién se ocupa de cada cosa:
+
+<Prueba titulo="¿Editor o servidor?" opciones={[
+  { v: 'Sugerencias', codigo: `const libro = { titulo: 'Aura' };\nlibro.titulo;`, dice: '**Servidor.** Hay que saber qué tipo tiene `libro`.' },
+  { v: 'Errores', espera: [2322], codigo: `const paginas: number = 'muchas';`, dice: '**Servidor.** Es el mismo checker que usa `tsc`.' },
+  { v: 'Colores', codigo: `const color = 'azul';`, dice: '**Los dos.** El editor pinta con reglas sencillas en cuanto escribes. El servidor afina después: por ejemplo, distingue una clase de una variable.' },
+  { v: 'Guardar', codigo: `export const guardado = true;`, dice: '**Editor.** El servidor no escribe en tu disco.' },
+]} />
+
+## La idea
+
+Antes, cada editor tenía que aprender cada lenguaje. Diez editores y diez lenguajes eran cien trabajos.
+
+El **LSP**, o protocolo del servidor del lenguaje, lo parte en dos. El editor aprende a preguntar **una vez**. Cada lenguaje aprende a contestar **una vez**. Diez y diez son veinte.
+
+### Es un programa aparte
+
+El servidor no está dentro del editor. Es otro proceso, y con TypeScript 7 es el propio compilador:
+
+```txt
+npx tsc --lsp --stdio
+```
+
+Si lo escribes en la terminal, se queda esperando: habla con mensajes, no con personas.
+
+### Tres clases de mensaje
+
+| Clase | Ejemplo | ¿Hay respuesta? |
+|---|---|---|
+| Petición | «¿Qué hay aquí?» | Sí, con el mismo número |
+| Respuesta | «Un `number`» | |
+| Aviso | «He abierto este archivo» | No |
+
+Van en JSON, y pueden cruzarse: el editor pide tres cosas sin esperar a la primera. Por eso cada petición lleva un número.
+
+### Responde al momento
+
+Es el checker perezoso de la sección 21. Para decirte el tipo de `precio` no comprueba el proyecto entero: calcula ese y lo que haga falta. Con la 7, además, atiende varias peticiones a la vez.
+
+### Cuando no coinciden el editor y la terminal
+
+Es el mismo compilador, así que casi siempre están mirando **cosas distintas**:
+
+1. **¿La misma versión?** El editor puede traer la suya. En VS Code, «TypeScript: Select TypeScript Version».
+2. **¿El mismo `tsconfig`?** Un archivo que no entra en ninguno se comprueba con las opciones de fábrica.
+3. **¿Se ha quedado atrás?** Después de instalar paquetes o cambiar de rama, usa «TypeScript: Restart TS Server».
+
+## El código
+
+El sobre en el que viaja cada mensaje. Como todo llega seguido, hay que decir cuánto mide:
+
+<Editor archivo="sobre.ts" codigo={SOBRE} />
+
+## ¿Por qué no compila?
+
+<Codigo espera={[2551]} codigo={`const precio = 8;\nconst total = precio.toFixd(2);`}>
+  <p>Es el error de la conversación del principio, con el mismo número y el mismo texto. No es que el editor «también compruebe»: enseña lo que le contesta el compilador.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+No se han copiado: preguntan al mismo programa. Cada editor lo pinta a su gusto, y la respuesta es siempre la de TypeScript.
+
+<Resumen>
+
+## En resumen
+
+- El editor pregunta; el servidor contesta.
+- El protocolo, LSP, vale para cualquier lenguaje.
+- En la 7, el servidor es el propio `tsc`.
+- Si no coinciden, miran versiones u opciones distintas.
+
+<Esquema slot="dibujo" pares={[['Ratón encima', '`hover`'], ['Un punto', '`completion`'], ['Subrayado rojo', '`diagnostic`'], ['F2', '`rename`']]} />
+
+</Resumen>
