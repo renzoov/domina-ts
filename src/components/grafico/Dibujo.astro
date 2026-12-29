@@ -1,0 +1,21 @@
+---
+// Los resúmenes dibujados del final de cada lección.
+interface Props { cual: 'estrechar' | 'condicional' | 'strict' }
+const { cual } = Astro.props;
+---
+{cual === 'condicional' && <svg viewBox="0 0 400 220" role="img" aria-label="T entra en la pregunta, y sale por la rama del sí o por la del no">
+  <path d="M66 110h52M242 92q34-46 62-46M242 128q34 46 62 46" fill="none" stroke="#ffe066" stroke-width="3" /><path d="m112 103 9 7-9 7M298 39l9 7-9 7M298 167l9 7-9 7" fill="none" stroke="#ffe066" stroke-width="3" />
+  <rect x="8" y="86" width="56" height="48" rx="10" fill="#6fc8ff" /><path d="M184 40l64 70-64 70-60-70z" fill="#0a0e30" stroke="#6fc8ff" stroke-width="3" stroke-linejoin="round" /><circle cx="350" cy="46" r="40" fill="#ff8440" /><circle cx="350" cy="174" r="40" fill="#c08bff" />
+  <g text-anchor="middle" fill="#180800" font-size="24"><text x="36" y="118">T</text><text x="350" y="54">A</text><text x="350" y="182">B</text></g><g text-anchor="middle" fill="#fff" font-size="16"><text x="185" y="104">extends</text><text x="185" y="126">U ?</text></g><g fill="#ffe066" font-size="15"><text x="246" y="46">sí</text><text x="246" y="186">no</text></g>
+</svg>}
+{cual === 'strict' && <svg viewBox="0 0 400 220" role="img" aria-label="Un interruptor general enciende ocho interruptores pequeños">
+  <rect x="96" y="8" width="208" height="62" rx="31" fill="#ff8440" /><path d="M236 18h26q22 8 32 21-10 13-32 21h-26z" fill="#fff" /><text x="166" y="47" text-anchor="middle" font-size="24" fill="#180800">strict</text>
+  <path d="M200 70v24M38 116V94h324v22M84 116V94M130 116V94M177 116V94M223 116V94M270 116V94M316 116V94" fill="none" stroke="#6fc8ff" stroke-width="3" />
+  {[38, 84, 130, 177, 223, 270, 316, 362].map((x, i) => <g><rect x={x - 17} y="116" width="34" height="66" rx="17" fill={i === 5 ? '#3a3f63' : '#ff8440'} /><circle cx={x} cy={i === 5 ? 165 : 133} r="12" fill={i === 5 ? '#b9bede' : '#fff'} /></g>)}
+  <text x="270" y="210" text-anchor="middle" font-size="16" fill="#fff">false</text>
+</svg>}
+{cual === 'estrechar' && <svg viewBox="0 0 400 230" role="img" aria-label="La unión pierde un tipo en cada comprobación hasta que solo queda number">
+  <g font-size="15" text-anchor="middle"><g fill="#c08bff"><rect x="4" y="8" width="92" height="38" rx="6" /></g><g fill="#ff8440"><rect x="100" y="8" width="92" height="38" rx="6" /><rect x="100" y="66" width="92" height="38" rx="6" /></g><g fill="#ffe066"><rect x="196" y="8" width="92" height="38" rx="6" /><rect x="196" y="66" width="92" height="38" rx="6" /><rect x="196" y="124" width="92" height="38" rx="6" /></g><g fill="#6fc8ff"><path d="M292 8h66q24 6 36 19-12 13-36 19h-66z" /><path d="M292 66h66q24 6 36 19-12 13-36 19h-66z" /><path d="M292 124h66q24 6 36 19-12 13-36 19h-66z" /><path d="M292 182h66q24 6 36 19-12 13-36 19h-66z" /></g>
+  <g fill="#180800"><text x="50" y="32">null</text><text x="146" y="32">string</text><text x="242" y="32">Date</text><text x="330" y="32">number</text><text x="146" y="90">string</text><text x="242" y="90">Date</text><text x="330" y="90">number</text><text x="242" y="148">Date</text><text x="330" y="148">number</text><text x="330" y="206">number</text></g></g>
+  <g font-size="15" fill="#fff" text-anchor="end"><text x="90" y="90">=== null</text><text x="186" y="148">typeof</text><text x="282" y="206">instanceof</text></g>
+</svg>}

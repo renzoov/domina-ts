@@ -1,0 +1,26 @@
+---
+// Responder antes de ver qué dice el compilador.
+import { enLinea, pinta } from '../../util/pinta';
+import { revisa } from '../../util/revisa';
+interface Props { pregunta: string; codigo: string; espera?: number[]; opciones: string[]; correcta: number }
+const { pregunta, codigo, espera, opciones, correcta } = Astro.props;
+const { errores } = await revisa(codigo, { espera, donde: 'Predice' });
+---
+<div class="panel" data-predice={correcta}>
+  <div class="cab"><b set:html={enLinea(pregunta)} /></div>
+  <div data-antes><pre class="cod" tabindex="0"><code set:html={pinta(codigo)} /></pre></div>
+  <div data-despues hidden><pre class="cod" tabindex="0"><code set:html={pinta(codigo, { errores })} /></pre></div>
+  <div class="op-p" style="padding-top:14px">{opciones.map((o) => <button type="button" set:html={enLinea(o)} />)}</div>
+  <div class="di" aria-live="polite" data-dice hidden><b></b>{errores.map((e) => <p class="fm" lang="en">{e.texto}</p>)}<slot /></div>
+</div>
+<script>
+  import { todos, uno } from '../../guiones/comun';
+  todos('[data-predice]').forEach((p) => {
+    const ok = +p.dataset.predice!, bs = todos<HTMLButtonElement>('.op-p button', p);
+    bs.forEach((b, i) => { b.onclick = () => {
+      bs.forEach((x, k) => { x.disabled = true; x.classList.toggle('si', k === ok); x.classList.toggle('mal', k === i && i !== ok); });
+      uno('[data-antes]', p).hidden = true; uno('[data-despues]', p).hidden = false; uno('[data-dice]', p).hidden = false;
+      uno('[data-dice] b', p).textContent = i === ok ? 'Eso es.' : 'No era esa.';
+    }; });
+  });
+</script>

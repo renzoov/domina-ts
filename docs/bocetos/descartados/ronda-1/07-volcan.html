@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boceto</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600;700&family=Martian+Mono:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="comun/base.css">
+<style>
+:root{--fondo:#2a0a24;--lat:#1a0516;--pan:#43123a;--codf:#12030f;--borde:#ff9bd040;--a1:#ff5a1f;--a2:#ffc61a;--a3:#ff5fa8;--sobre:#1f0500;--texto2:#f3dcea;--r:4px;--fh:Anton;--ft:Archivo;--fm:'Martian Mono';--aut:#12030f}
+.cod{font-size:14px;line-height:1.75}.lineas{font-size:13.5px}.ej .cod{font-size:12.5px}.cab span,.seg button{font-size:13.5px}p code,li code,td code,h3 code{font-size:.84em}h1,h2,.lin b,.len,.aut h3{text-transform:none;letter-spacing:.005em}
+/* El código está en la cámara de magma, dentro del volcán */
+.hero{align-items:end;min-height:860px;padding-bottom:70px}.hero .txt{align-self:start;padding-top:30px}.hero h1{font-size:clamp(3.4rem,7.4vw,8rem);line-height:1.02}.demoh{border:5px solid #ffc61a;background:#ff5a1f;border-radius:34px 90px 34px 34px;color:#1f0500}.demoh .cab{border:0;padding-right:60px}.demoh .cab span{color:#1f0500;font-weight:700}.demoh .di{color:#1f0500;font-weight:700;min-height:5.2em}.demoh[data-paso] .di b,.demoh .di code{color:#1f0500;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px}.demoh .di code{text-decoration:none;font-weight:700}.demoh .bt{background:#1f0500;color:#fff;border-color:#1f0500}.demoh .bt.d{background:none;color:#1f0500}.demoh .cod{margin:0 12px;border-radius:14px}
+.nodo{width:0;height:0;border:8px solid #0000;border-top:0;border-bottom:14px solid #7a3a68;border-radius:0;background:none!important}.hecha .nodo{border-bottom-color:var(--a1)}[open] .nodo{border-bottom-color:var(--a2)}
+.blo h2,.au h2{font-size:clamp(2.4rem,5vw,4.8rem)}.cuerpo h2{font-size:clamp(1.9rem,2.8vw,2.7rem)}.lec h1{font-size:clamp(2.6rem,4.8vw,4.8rem)}
+/* Los tres problemas son estratos */
+.tres{grid-template-columns:1fr;gap:0}.tres li{border:0;border-radius:0;background:var(--c);display:grid;grid-template-columns:1fr 1.5fr 1.2fr;gap:28px;align-items:center;padding:30px 28px 46px;clip-path:polygon(0 14px,9% 4px,22% 16px,38% 2px,55% 14px,71% 4px,86% 15px,100% 3px,100% 100%,0 100%);margin-top:-18px}.tres li .so,.tres li *,.tres li h3 code{color:#1f0500}.tres h3{font:400 1.75rem/1.12 var(--fh);margin:0}.tres .so{margin:0}.tres code{font-weight:700}
+.panel:not(.demoh){border:0;border-top:8px solid var(--a1)}
+.lin{align-items:end}.lin button{border:0;border-radius:0;background:var(--c);clip-path:polygon(24px 0,calc(100% - 24px) 0,100% 100%,0 100%);padding:30px 40px 34px;min-height:var(--al)}.lin button:nth-child(1){--al:290px}.lin button:nth-child(2){--al:240px}.lin button:nth-child(3){--al:190px}.lin button *,.lin button b{color:#1f0500}.lin b{font-size:2rem}.lin button:hover{background:var(--c);filter:brightness(1.12)}
+.an{height:clamp(220px,30vw,440px)}@keyframes nom{0%,3%{color:#fff;transform:translateY(-.12em)}12%{color:#ffc61a;transform:none}28%,100%{color:inherit;transform:none}}
+.lav{transition:transform .9s cubic-bezier(.3,.7,.2,1);transform:none}.fuera .lav{transform:translateY(150px)}.bom{transition:opacity .4s}.fuera .bom{opacity:0}.dib text{fill:#fff}.fuera text{fill:#c09ab4}
+@media(max-width:1100px){.hero .txt{padding-top:0}.demoh{margin-top:250px}}@media(max-width:900px){.tres li{grid-template-columns:1fr;gap:8px}.lin button{min-height:0}.demoh{border-radius:30px}.cod{font-size:12.5px}.ej .cod{font-size:12px}}
+</style></head><body><script src="comun/temario.js"></script><script src="comun/base.js"></script><script>
+boceto({
+  logo: '<path fill="#ff5a1f" d="M15 15h14l14 27H1z"/><path fill="#ffc61a" d="M15 15h14l3 6-4 8-4-6-4 10-4-9-5-1z"/><path stroke="#ffc61a" stroke-width="4" d="M22 11V3M13 10 9 4M31 10l4-6"/>',
+  lema: 'Lo que pasa por dentro', titulo: 'El error sale <em>antes de estallar</em>', panel: 'Cámara de magma',
+  bajada: 'Un fallo de JavaScript crece bajo tierra y revienta con la página en uso. TypeScript mide la presión mientras escribes.',
+  escena: '<canvas id="ec"></canvas>', anio: '<canvas id="an"></canvas>',
+  nar: `<svg viewBox="0 0 600 300"><path fill="#ff5a1f" d="M0 262h600v38H0z"/><path fill="#ffc61a" d="M0 262q25-10 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0v8H0z"/>${TIPOS.map((t, i) => { const c = 84 + i * 144; return `<g data-t="${i}"><path fill="#6b2459" d="M${c - 24} 118h48l44 146h-136z"/><path fill="#12030f" d="M${c - 13} 118h26v146h-26z"/><svg x="${c - 13}" y="112" width="26" height="152"><path class="lav" fill="#ff5a1f" d="M0 0h26v152H0z"/></svg><g class="bom"><path fill="#ff5a1f" d="M${c - 24} 118q24-26 48 0l8 26q-10 14-16-6-8 26-16 2-8 18-16-4-8 12-16-2z"/><circle cx="${c - 14}" cy="82" r="6" fill="#ffc61a"/><circle cx="${c + 4}" cy="70" r="8" fill="#ff5a1f"/><circle cx="${c + 20}" cy="86" r="5" fill="#ffc61a"/></g><text x="${c}" y="42" text-anchor="middle" font-size="25">${t}</text></g>`; }).join('')}</svg>`,
+  listo() {
+    const P = [];
+    lienzo($('#ec'), (x, w, h, t, dt) => {
+      const p = $('.demoh'), hero = $('.hero').getBoundingClientRect(), b = p.getBoundingClientRect(), cx = b.left - hero.left + b.width / 2, base = b.top - hero.top, cima = base - Math.min(210, base * .45), bo = Math.min(70, b.width * .13);
+      const lado = (s, o) => { x.lineTo(cx + s * (bo + o), cima); x.quadraticCurveTo(cx + s * (bo + 60 + o), base - 30, cx + s * (b.width * .62 + o), base + 150); x.lineTo(cx + s * (b.width * .95 + o), h); };
+      if (P.length < 90 && !quieto) P.push({ x: cx + az(bo, -bo) * .6, y: cima, a: az(95, -95), b: az(-230, -430) * (w < 1000 ? .55 : 1), r: az(9, 3), c: Math.random() < .5 ? '#ffc61a' : '#ff5a1f' });
+      if (quieto) for (let i = 0; i < 14; i++) P.push({ x: cx + (i - 7) * 17, y: cima - 90 + (i - 7) ** 2 * 2.5, a: 0, b: 0, r: 5 + i % 4, c: i % 2 ? '#ffc61a' : '#ff5a1f' });
+      for (const q of P) { q.b += 330 * dt; q.x += q.a * dt; q.y += q.b * dt; x.fillStyle = q.c; x.beginPath(); x.arc(q.x, q.y, q.r, 0, TAU); x.fill(); } for (let i = P.length; i--;) if (P[i].y > base) P.splice(i, 1);
+      x.fillStyle = '#5a1b4c'; x.beginPath(); lado(1, 0); x.lineTo(cx - b.width * .95, h); x.lineTo(cx - b.width * .62, base + 150); x.quadraticCurveTo(cx - bo - 60, base - 30, cx - bo, cima); x.closePath(); x.fill();
+      x.fillStyle = '#ff5a1f'; x.beginPath(); x.moveTo(cx - bo * .55, cima); x.lineTo(cx + bo * .55, cima); x.lineTo(cx + bo * .75, base + 30); x.lineTo(cx - bo * .75, base + 30); x.fill();
+      x.fillStyle = '#ffc61a'; x.beginPath(); x.moveTo(cx - bo, cima + 2); x.quadraticCurveTo(cx, cima - 22 - Math.sin(t * 5) * 5, cx + bo, cima + 2); for (let i = 0; i <= 8; i++) { const k = bo - i * bo / 4; x.lineTo(cx + k, cima + (i % 2 ? 52 + 16 * Math.sin(t * 1.2 + i * 2) : 16)); } x.closePath(); x.fill();
+    });
+    lienzo($('#an'), (x, w, h, t) => { molde(x, w, h, '2012', 'Anton', '#5a1b4c'); x.globalCompositeOperation = 'source-atop'; [['#b8283a', .2, 1], ['#ff5a1f', .42, 1.4], ['#ffc61a', .72, 1.9]].forEach(([c, y, v], k) => { x.fillStyle = c; x.beginPath(); x.moveTo(0, h); for (let i = 0; i <= w; i += 8) x.lineTo(i, h * (y + .1 * Math.sin(t * .5)) + Math.sin(i / (46 + k * 16) + t * v) * h * .05 + Math.sin(i / 23 - t * v) * h * .025); x.lineTo(w, h); x.fill(); }); x.fillStyle = '#ff5a1f'; for (let i = 0; i < 24; i++) { const f = (t * .16 + i * .137) % 1; x.beginPath(); x.arc((i * .618 % 1) * w, h * (1 - f * .55), (1 - f) * h * .035, 0, TAU); x.fill(); } });
+  },
+});
+</script>
+</body></html>

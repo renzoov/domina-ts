@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boceto</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bevan&family=Outfit:wght@400;600;700&family=Inconsolata:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="comun/base.css">
+<style>
+:root{--fondo:#06392f;--lat:#042820;--pan:#0a4d3f;--codf:#021a15;--borde:#9fe3cd40;--a1:#fff3d6;--a2:#ffb648;--a3:#ff7f6b;--sobre:#1c1408;--texto2:#d8efe7;--st:#ffb648;--kw:#6fe3bd;--r:10px;--fh:Bevan;--ft:Outfit;--fm:Inconsolata;--aut:#042820}
+.cod{font-size:17.5px}.ej .cod{font-size:16px}.lineas{font-size:17px}.hero em{color:var(--a2)}
+.hero{padding-bottom:270px;align-items:start}.hero h1{font-size:clamp(2.7rem,4.9vw,5.2rem);line-height:1.12}
+/* Los paneles son fichas de marfil: cabecera clara con puntos */
+.panel{border:0;border-radius:18px;background:#fff3d6;color:#1c1408;--texto2:#4a3d28;--borde:#1c140840;--a2:#a53a10;--texto:#1c1408;--fondo:#fffaf0;--ok:#0a6b43;--no:#b8200c}.panel .cod{--texto2:#d8efe7;--a2:#ffb648;--no:#ff7f6b}.panel .bt:not(.d){background:#b8200c;border-color:#b8200c;color:#fff}.panel .seg [aria-pressed=true]{background:#1c1408;border-color:#1c1408;color:#fff3d6}.panel .di b{color:var(--no)}.panel[data-paso="2"] .di b{color:var(--ok)}.panel .ops .bien,.panel .fich .ok{color:#fff}.panel .tip{--codf:#fffaf0}.cab{border-bottom:3px solid #1c1408;margin:0 16px;padding-inline:4px}.panel .lineas .on{border-color:#ffb648;background:#4a3512}
+.dosc .cod{border-radius:18px 0 0 18px}
+.nodo{width:11px;height:19px;border:0;border-radius:3px;background:radial-gradient(circle at 50% 26%,#042820 0 1.8px,#0000 2.300px),radial-gradient(circle at 50% 74%,#042820 0 1.8px,#0000 2.300px),#4c8272}.hecha .nodo{background-color:#fff3d6}[open] .nodo{background-color:#ffb648}
+.tres{gap:22px}.tres li{border:0;border-radius:20px;background:#fff3d6;padding:0 24px 26px}.tres li::before{content:'';display:block;height:128px;margin:0 -24px 20px;border-bottom:4px solid #1c1408;background-image:var(--pt);background-position:center;background-size:86px 86px;background-repeat:no-repeat}.tres li .so,.tres li *,.tres h3 code{color:#1c1408}.tres h3{font:400 1.35rem/1.2 var(--fh);color:#b8200c}.tres p code{font-weight:700}
+.tres li:nth-child(1){--pt:radial-gradient(circle,#b8200c 0 12px,#0000 13px)}.tres li:nth-child(2){--pt:radial-gradient(circle at 14px 14px,#b8200c 0 12px,#0000 13px),radial-gradient(circle at 72px 72px,#b8200c 0 12px,#0000 13px)}.tres li:nth-child(3){--pt:radial-gradient(circle at 14px 14px,#b8200c 0 12px,#0000 13px),radial-gradient(circle,#b8200c 0 12px,#0000 13px),radial-gradient(circle at 72px 72px,#b8200c 0 12px,#0000 13px)}
+.lin button{border:0;border-radius:18px;background:var(--c);padding:26px 24px}.lin button:nth-child(1){--c:#ffb648}.lin button:nth-child(2){--c:#ff7f6b}.lin button:nth-child(3){--c:#6fe3bd}.lin button *,.lin button b{color:#1c1408}.lin button:hover{background:var(--c);filter:brightness(1.1)}
+.cuerpo h2{color:var(--a2)}.nom i{transform-origin:100% 90%}@keyframes nom{0%{transform:none}5%{transform:rotate(16deg)}10%{transform:rotate(-5deg)}14%,100%{transform:none}}
+.dib{background:#0a4d3f}.fi{transform-box:fill-box;transform-origin:100% 100%;transition:transform .8s cubic-bezier(.5,0,.8,.6)}.fuera .fi{transform:translateX(-83px) rotate(90deg)}.fi rect{fill:#fff3d6;transition:fill .5s}.fuera .fi rect{fill:#8fb5a8}.dib text{fill:#fff}.fuera text{fill:#a5cfc2}
+@media(max-width:900px){.hero{padding-bottom:180px}.cod{font-size:16px}.dosc .cod{border-radius:18px 18px 0 0}}
+</style></head><body><script src="comun/temario.js"></script><script src="comun/base.js"></script><script>
+const PIP = { 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4: [[0, 0], [2, 0], [0, 2], [2, 2]], 5: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]], 6: [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2]] };
+/** Ficha vertical con centro de giro en (x, y): su esquina inferior derecha. */
+function ficha(x, px, py, a, an, al, n, m, c = '#fff3d6', p = '#b8200c') { x.save(); x.translate(px, py); x.rotate(a); x.fillStyle = c; x.beginPath(); x.roundRect(-an, -al, an, al, an * .16); x.fill(); x.fillStyle = '#1c1408'; x.fillRect(-an * .88, -al / 2 - 1, an * .76, 2); x.fillStyle = p; [[n, -al], [m, -al / 2]].forEach(([k, y]) => (PIP[k] || []).forEach(([i, j]) => { x.beginPath(); x.arc(-an * (.24 + i * .26), y + al * (.115 + j * .135), an * .1, 0, TAU); x.fill(); })); x.restore(); }
+const DI = { 0: ['xxx', 'x.x', 'x.x', 'x.x', 'xxx'], 1: ['.x.', 'xx.', '.x.', '.x.', 'xxx'], 2: ['xxx', '..x', 'xxx', 'x..', 'xxx'] };
+const svgf = (cx, n, m) => `<g class="fi"><rect x="${cx - 27}" y="98" width="54" height="112" rx="8"/><path stroke="#1c1408" stroke-width="3" d="M${cx - 21} 154h42"/><g fill="#b8200c">${[[n, 98], [m, 154]].map(([k, y]) => PIP[k].map(([i, j]) => `<circle cx="${cx - 14 + i * 14}" cy="${y + 13 + j * 15}" r="5"/>`).join('')).join('')}</g></g>`;
+boceto({
+  logo: '<rect x="9" y="1" width="26" height="42" rx="5" fill="#fff3d6"/><path stroke="#1c1408" stroke-width="2.500" d="M12 22h20"/><path stroke="#b8200c" stroke-width="4" d="M14 7h16M22 7v11M29 27h-9v5h8v6h-10" fill="none"/>',
+  lema: 'Un tipo lleva al siguiente', titulo: 'Un error pequeño <em>lo tira todo</em>', panel: 'La primera ficha',
+  bajada: 'Un texto donde iba un número empuja a la función, que empuja a la página. TypeScript detiene la primera ficha.',
+  escena: '<canvas id="ec"></canvas>', anio: '<canvas id="an"></canvas>',
+  nar: `<svg viewBox="0 0 600 300"><path fill="#042820" d="M0 210h600v90H0z"/>${TIPOS.map((t, i) => { const c = 84 + i * 144; return `<g data-t="${i}">${svgf(c, i + 1, 6 - i)}<text x="${c}" y="262" text-anchor="middle" font-size="33">${t}</text></g>`; }).join('')}</svg>`,
+  listo() {
+    lienzo($('#ec'), (x, w, h, t) => { const al = w < 900 ? 96 : 158, an = al * .5, pas = al * .66, n = Math.ceil(w / pas) + 1, suelo = h - 38, ciclo = n * .13 + 6, f = quieto ? n * .065 : t % ciclo; x.fillStyle = '#042820'; x.fillRect(0, suelo, w, 60); for (let i = n; i >= 0; i--) { const u = f - 1.2 - i * .13, v = f - (ciclo - 1.6) + (i / n) * .9; let a = 0; if (u > 0) a = Math.min(1, (u / .55) ** 2) * (i === n ? 1.5 : .98); if (v > 0) a *= Math.max(0, 1 - v / .6); ficha(x, i * pas + an * .6, suelo, a, an * .62, al, i % 6 + 1, (i * 5) % 6 + 1, i % 7 === 3 ? '#ffb648' : '#fff3d6'); } });
+    lienzo($('#an'), (x, w, h, t) => { const c = Math.min(w * .96 / 15, h / 5 / 1.32), cy = c * 1.32, ox = (w - c * 15) / 2, oy = (h - cy * 5) / 2; let k = 0; [...'2012'].forEach((d, q) => DI[d].forEach((f, j) => { for (let i = 0; i < 3; i++) if (f[i] === 'x') { k++; const u = ((t * .9 - (q * 3 + i) * .14 - j * .05) % 6 + 6) % 6, e = u < .8 ? Math.abs(Math.cos(u / .8 * Math.PI)) : 1; x.save(); x.translate(ox + (q * 4 + i + .5) * c, oy + (j + .5) * cy); x.scale(Math.max(.06, e), 1); ficha(x, c * .43, cy * .46, 0, c * .86, cy * .92, k % 6 + 1, (k * 3 + 1) % 6 + 1, ['#fff3d6', '#ffb648', '#fff3d6', '#ff7f6b'][q], ['#b8200c', '#1c1408', '#b8200c', '#1c1408'][q]); x.restore(); } })); });
+  },
+});
+</script>
+</body></html>

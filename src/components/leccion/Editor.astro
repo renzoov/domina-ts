@@ -1,0 +1,25 @@
+---
+// «El código»: errores subrayados, el tipo de cada variable, el JavaScript y el resultado.
+// De entrada todo sale ya calculado; el compilador se descarga solo si el alumno quiere escribir.
+import { pinta } from '../../util/pinta';
+import { corre, revisa, tocables } from '../../util/revisa';
+interface Props { archivo: string; codigo: string; espera?: number[] }
+const { archivo, codigo, espera = [] } = Astro.props;
+const r = await revisa(codigo, { espera, donde: archivo }), sale = await corre(r.js);
+const pes = [['errores', 'Errores'], ['tipos', 'Tipos'], ['resultado', 'Resultado'], ['js', 'JavaScript']], abierta = espera.length ? 'errores' : 'resultado';
+---
+<div class="panel cu" data-cuadro>
+  <div class="cab"><b>{archivo}</b><span data-estado class={espera.length ? 'mal' : 'bien'}>{espera.length ? `${espera.length} ${espera.length > 1 ? 'errores' : 'error'}` : 'Sin errores'}</span></div>
+  <div data-editor><pre class="cod" tabindex="0"><code set:html={pinta(codigo, { errores: r.errores, tipos: tocables(r, codigo) })} /></pre></div>
+  <div class="signos" role="group" aria-label="Signos para escribir" data-signos hidden>{[...'{}<>:;|&=?[]()'].map((s) => <button type="button">{s}</button>)}</div>
+  <p class="tip vac" aria-live="polite" data-tip>Toca una variable para ver su tipo.</p>
+  <div class="pes" role="tablist" aria-label="Lo que dice el compilador">{pes.map(([k, t]) => <button type="button" role="tab" data-pe={k} aria-selected={k === abierta ? 'true' : 'false'}>{t}</button>)}</div>
+  <div class="sal" role="tabpanel" tabindex="0">
+    <div data-sal="errores" hidden={abierta !== 'errores'}>{r.errores.length ? <ol>{r.errores.map((e) => <li><b>Línea {e.linea}</b><span class="fm" lang="en">{e.texto}</span></li>)}</ol> : <p>Sin errores.</p>}</div>
+    <div data-sal="tipos" hidden></div>
+    <div data-sal="resultado" hidden={abierta !== 'resultado'}><pre>{sale.map((l, i) => <><span class={l.mal ? 'mal' : undefined}>{l.t}</span>{i < sale.length - 1 && '\n'}</>)}</pre></div>
+    <div data-sal="js" hidden><pre class="cod"><code set:html={pinta(r.js.replace(/^"use strict";\n/, '').trimEnd())} /></pre></div>
+  </div>
+  <div class="bts"><button type="button" class="bt" data-abrir>Editar</button><button type="button" class="bt d" data-volver hidden>Volver al original</button><div class="car" data-carga role="status"></div></div>
+</div>
+<script>import '../../guiones/cuadro';</script>

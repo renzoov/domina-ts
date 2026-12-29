@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boceto</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Forum&family=Mulish:wght@400;600;700&family=Red+Hat+Mono:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="comun/base.css">
+<style>
+:root{--fondo:#08070d;--lat:#030305;--pan:#15121d;--codf:#030305;--borde:#ffffff2e;--a1:#ffb02e;--a2:#fff0c9;--a3:#ff6a3a;--sobre:#1a0d00;--texto2:#dfdbe6;--st:#ffb02e;--ty:#ff8a5e;--r:30px;--fh:Forum;--ft:Mulish;--fm:'Red Hat Mono';--aut:#030305}
+/* El título vive dentro de la luna, en el momento del eclipse total */
+.hero{grid-template-columns:minmax(0,1fr);justify-items:center;padding-top:0;gap:0}.hero .txt{width:100%;max-width:560px;height:clamp(640px,60vw,800px);display:grid;align-content:center;justify-items:center;text-align:center}.hero h1{font-size:clamp(2.8rem,5vw,5.1rem);line-height:1}.ba{max-width:34ch;margin:18px 0 22px}.bts{justify-content:center}.demoh{width:100%;max-width:980px}.demoh .bts{justify-content:flex-start}
+.panel{border-radius:26px}.cab{padding:14px 24px}.demoh .cod,.edi .cod{padding-inline:24px}.di{padding-inline:24px}.idea .bts,.edi .bts,.demoh .bts{padding:0 24px 22px}section>.cod,.ej .cod,.msj,.tip{border-radius:18px}summary,.les a{border-radius:20px}
+.nodo{border-radius:50%;background:none;box-shadow:inset 5px 0 0 var(--a1);border-width:1.500px}.hecha .nodo{box-shadow:none}details:not(.hecha):not([open]) .nodo{box-shadow:none}
+.blo h2{text-align:center;font-size:clamp(2.2rem,4.2vw,4rem)}.blo>p{margin-inline:auto;text-align:center}.cuerpo h2{font-size:clamp(1.9rem,2.8vw,2.7rem)}.au h2{text-align:center;font-size:clamp(2.2rem,4.2vw,4rem)}
+.tres li{border-radius:0;border:0;background:none;text-align:center;padding:10px 22px}.tres li::before{content:'';display:block;width:120px;height:120px;border-radius:50%;margin:0 auto 20px;background:radial-gradient(circle at var(--px) 42%,var(--fondo) 0 56px,#0000 57px),var(--c)}.tres li:nth-child(1){--px:18%}.tres li:nth-child(2){--px:34%}.tres li:nth-child(3){--px:46%}.tres h3{font:400 1.7rem/1.15 var(--fh)}
+.lin button{border-radius:26px;border-width:1.500px;background:none}.lin b{font-size:2rem}
+@keyframes nom{0%,4%{color:#3a3036}14%{color:#fff}26%,100%{color:inherit}}
+.sol{fill:#ffb02e}.ray{stroke:#ffb02e;stroke-width:4}.luna{fill:#1d1926;stroke:#fff0c9;stroke-width:0;transform:translate(70px,-230px);transition:transform .9s cubic-bezier(.2,.8,.2,1),stroke-width .5s}.fuera .luna{transform:none;stroke-width:1.500px}.ray{transition:opacity .5s}.fuera .ray{opacity:0}.dib text{fill:#fff;transition:fill .5s}.fuera text{fill:#9b94a8}.dib{background:#030305}
+@media(max-width:900px){.hero .txt{height:660px;padding:0 6px}.demoh{margin-top:0}}
+</style></head><body><script src="comun/temario.js"></script><script src="comun/base.js"></script><script>
+/** Sol tapado: corona de rayos finos alrededor de un disco negro. */
+function corona(x, cx, cy, r, t, borde = '#08070d') {
+  let g = x.createRadialGradient(cx, cy, r * .9, cx, cy, r * 1.75); g.addColorStop(0, '#ffcf70'); g.addColorStop(.12, '#ff9b1e'); g.addColorStop(.4, '#8a3a0c'); g.addColorStop(1, '#8a3a0c00');
+  x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r * 1.75, 0, TAU); x.fill();
+  for (let i = 0; i < 150; i++) { const a = i / 150 * TAU, l = r * (1.12 + .3 * Math.abs(Math.sin(i * 12.9)) + .16 * Math.sin(t * .8 + i * 1.7)); x.globalAlpha = .5; x.strokeStyle = i % 3 ? '#ffc15a' : '#fff0c9'; x.lineWidth = r * .008 + .6; x.beginPath(); x.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); x.lineTo(cx + Math.cos(a + .05) * l, cy + Math.sin(a + .05) * l); x.stroke(); }
+  x.globalAlpha = 1; x.fillStyle = borde; x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.fill();
+  const b = -.7 + Math.sin(t * .35) * .5, bx = cx + Math.cos(b) * r, by = cy + Math.sin(b) * r, k = r * (.13 + .02 * Math.sin(t * 3)); g = x.createRadialGradient(bx, by, 0, bx, by, k * 2.4); g.addColorStop(0, '#fff'); g.addColorStop(.25, '#fff0c9'); g.addColorStop(1, '#ffb02e00'); x.fillStyle = g; x.beginPath(); x.arc(bx, by, k * 2.4, 0, TAU); x.fill();
+}
+const estrellas = Array.from({ length: 130 }, () => [Math.random(), Math.random(), az(1.7, .5), az(6)]);
+boceto({
+  logo: '<circle cx="22" cy="22" r="20" fill="#ffb02e"/><circle cx="19" cy="24" r="16.500" fill="#030305"/><path stroke="#fff0c9" stroke-width="3.500" d="M11 18h15M18.500 18v14"/>',
+  lema: 'Lo que queda a la vista', titulo: 'Tapa lo que <em>no puede ser</em>', panel: 'Antes y después',
+  bajada: 'Aprende TypeScript viendo lo que piensa el compilador: cada pregunta oculta una posibilidad, hasta que queda la verdadera.',
+  escena: '<canvas id="ec"></canvas>', anio: '<canvas id="an"></canvas>',
+  nar: `<svg viewBox="0 0 600 300">${TIPOS.map((t, i) => { const c = 84 + i * 144; return `<g data-t="${i}">${rep(16, (k) => { const a = k / 16 * TAU, q = Math.cos(a), s = Math.sin(a); return `<path class="ray" d="M${c + q * 56} ${120 + s * 56}L${c + q * 68} ${120 + s * 68}"/>`; })}<circle class="sol" cx="${c}" cy="120" r="48"/><circle class="luna" cx="${c}" cy="120" r="46"/><text x="${c}" y="252" text-anchor="middle" font-size="30">${t}</text></g>`; }).join('')}</svg>`,
+  listo() {
+    const sube = () => { $('.escena').style.top = -$('.top').offsetHeight + 'px'; }; sube(); addEventListener('resize', sube);
+    lienzo($('#ec'), (x, w, h, t) => { const arr = $('.top').offsetHeight, alto = $('.hero .txt').offsetHeight; x.fillStyle = '#fff'; estrellas.forEach(([a, b, s, f]) => { x.globalAlpha = .45 + .4 * Math.sin(t + f); x.fillRect(a * w, b * h, s, s); }); x.globalAlpha = 1; corona(x, w / 2, arr + alto / 2, Math.min(alto * .4, 330), t); });
+    lienzo($('#an'), (x, w, h, t) => { const s = Math.min(h * .98, w * .36); x.font = `${s}px Forum`; x.textAlign = 'center'; x.textBaseline = 'middle'; const p = s * .66, m = w / 2; corona(x, m - p * .52, h / 2, s * .27, t, '#030305'); x.fillStyle = '#fff0c9';[['2', -1.6], ['1', .42], ['2', 1.24]].forEach(([c, q]) => x.fillText(c, m + p * q, h / 2 + s * .05)); });
+  },
+});
+</script>
+</body></html>

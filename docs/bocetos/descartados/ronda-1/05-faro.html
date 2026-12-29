@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boceto</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Paytone+One&family=Nunito+Sans:wght@400;600;700;800&family=Fira+Code:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="comun/base.css">
+<style>
+:root{--fondo:#052342;--lat:#03182e;--pan:#0b3560;--codf:#02111f;--borde:#8fd0ff40;--a1:#ffe04a;--a2:#5cd3ff;--a3:#ff8070;--sobre:#1d1700;--texto2:#d7e8f6;--r:12px;--fh:'Paytone One';--ft:'Nunito Sans';--fm:'Fira Code';--aut:#02111f}
+.hero{grid-template-columns:minmax(0,1fr);gap:40px;padding-top:30px}.hero .txt{max-width:600px;min-height:470px}.hero h1{font-size:clamp(2.9rem,5.2vw,5.4rem)}
+.hero .demoh{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);grid-template-rows:auto 1fr auto;border:0;border-radius:14px 14px 60px 60px;background:#b32a1e}.demoh .cab{grid-column:1/-1;border:0}.demoh .cab span{color:#fff}.demoh .cu{grid-row:2/4;display:grid}.demoh .cod{border-radius:0 0 0 56px;height:100%;padding-left:34px}.demoh .di{padding:18px 26px;font-weight:600}.demoh[data-paso] .di b,.demoh .di code{color:#ffe04a}.demoh .bts{padding:0 26px 26px}.demoh .bt.d{background:none;border-color:#fff}
+.top{z-index:4}.nodo{border-radius:50%}.panel{border-radius:16px}
+.porq{background:none}.tres li{border:0;border-top:10px solid var(--c);border-radius:0 0 16px 16px}.tres h3{font:400 1.4rem/1.2 var(--fh)}
+.lin button{border:0;border-radius:16px 16px 70px 16px;background:var(--c);padding-bottom:36px}.lin button *,.lin button b{color:#04182c}.lin button:hover{background:var(--c);filter:brightness(1.12)}
+.cuerpo section+section{border-top:0}.cuerpo h2::after,.blo h2::after{content:'';display:block;width:132px;height:12px;margin-top:9px;background:repeating-linear-gradient(90deg,#ff6b5a 0 22px,#fff 22px 44px)}
+@keyframes nom{0%,4%{color:#1f4c74}12%{color:#fff}24%,100%{color:inherit}}
+@keyframes gira{0%,100%{transform:rotate(-13deg)}50%{transform:rotate(9deg)}}.haz{transform-origin:1010px 118px;animation:gira 12s ease-in-out infinite}@keyframes ola{to{transform:translateX(-160px)}}.ola{animation:ola 7s linear infinite}.ola.b{animation-duration:11s}
+.hz{fill:#ffe04a;transition:opacity .6s;opacity:.85}g.fuera .hz{opacity:0}.dib .cas{fill:#ff6b5a;transition:fill .5s}.dib .vel{fill:#fff;transition:fill .5s}.dib text{fill:#04182c}.fuera .cas{fill:#123a5c}.fuera .vel{fill:#1d4c74}.fuera text{fill:#c6d9e8}.dib{background:#02111f}
+@media(max-width:1100px){.hero .txt{min-height:0;padding-top:270px}.hero .demoh{grid-template-columns:minmax(0,1fr);border-radius:14px}.demoh .cu{grid-row:auto}.demoh .cod{border-radius:0;padding-left:18px}}
+@media(max-width:900px){.escena{background:linear-gradient(#0000 299px,#07365f 299px)}.escena>svg{height:300px}.hero .txt{padding-top:275px}}
+</style></head><body><script src="comun/temario.js"></script><script src="comun/base.js"></script><script>
+const ola = (y, c, k) => `<path class="ola ${k}" fill="${c}" d="M-20 ${y}${rep(11, () => 'q40 -26 80 0t80 0')}V900H-20z"/>`;
+const torre = `<path fill="#fff" d="M968 160h84l26 420H942z"/><path fill="#e0432f" d="M963.500 230h93l5 84h-103zM953 398h114l5.500 84H947.500z"/><path fill="#03182e" d="M950 146h120v18H950zM976 90h68v58h-68z"/><path fill="#ffe04a" d="M984 96h52v48h-52z"/><path fill="#e0432f" d="M968 90l42-44 42 44z"/><path fill="#03182e" d="M994 540a16 16 0 0 1 32 0v40h-32zM1000 262h20v26h-20zM1000 340h20v26h-20z"/>`;
+const B = [[158, 262], [292, 236], [426, 208], [540, 172]];
+boceto({
+  logo: '<circle cx="22" cy="22" r="21" fill="#0b3560"/><path fill="#ffe04a" d="M22 13 44 4v18z"/><path fill="#ffe04a" d="M22 13 0 4v18z"/><path fill="#fff" d="M17 17h10l4 25H13z"/><path fill="#e0432f" d="M16 23h12l1 7H15zM16 9l6-6 6 6v3H16z"/>',
+  lema: 'Luz sobre tu código', titulo: 'Mira el error <em>antes de chocar</em>', panel: 'A bordo: total.ts',
+  bajada: 'Un faro no mueve los barcos: les enseña las rocas. TypeScript hace lo mismo con tu JavaScript, mientras escribes y mucho antes de publicar.',
+  escena: `<svg viewBox="0 0 1200 800" preserveAspectRatio="xMaxYMin slice"><g class="haz" fill="#ffe04a"><path d="M1010 118-500-90V330z" opacity=".16"/><path d="M1010 118-500 20V220z" opacity=".2"/><path d="M1010 118l900-140v280z" opacity=".3"/></g><path fill="#03182e" d="M820 620q60-60 130-50h130q80 0 160 60v90H800z"/>${torre}${ola(612, '#0f5c96', 'b')}${ola(650, '#0b467a', '')}${ola(700, '#07365f', 'b')}</svg>`,
+  anio: '<canvas id="an"></canvas>',
+  nar: `<svg viewBox="0 0 600 300">${B.map(([x, y], i) => { const a = Math.atan2(y - 34 - 62, x - 48); return `<g data-t="${i}"><path class="hz" d="M48 62L${48 + Math.cos(a - .1) * 640} ${62 + Math.sin(a - .1) * 640}L${48 + Math.cos(a + .1) * 640} ${62 + Math.sin(a + .1) * 640}z"/></g>`; }).join('')}<path fill="#0b467a" d="M0 300V282q40-12 80 0t80 0 80 0 80 0 80 0 80 0 80 0 80 0v18z"/><path fill="#fff" d="M32 78h32l12 210H20z"/><path fill="#e0432f" d="M29.500 118h37l3 48h-43zM24 214h48l2.500 44h-53zM28 46l20-22 20 22z"/><path fill="#ffe04a" d="M33 46h30v32H33z"/>${TIPOS.map((t, i) => { const [x, y] = B[i]; return `<g data-t="${i}"><path class="vel" d="M${x - 56} ${y - 54}h112v38h-112z"/><path class="cas" d="M${x - 62} ${y - 12}h124l-18 24h-88z"/><text x="${x}" y="${y - 26}" text-anchor="middle" font-size="27">${t}</text></g>`; }).join('')}</svg>`,
+  listo() { lienzo($('#an'), (x, w, h, t) => { const ox = w / 2, oy = h * 1.02, a = -Math.PI / 2 + Math.sin(t * .6) * 1.15, haz = () => { x.beginPath(); x.moveTo(ox, oy); x.arc(ox, oy, w, a - .34, a + .34); x.closePath(); }; x.fillStyle = '#0b3560'; haz(); x.fill(); molde(x, w, h, '2012', "'Paytone One'", '#1d5c94'); x.save(); haz(); x.clip(); molde(x, w, h, '2012', "'Paytone One'", '#ffe04a'); x.restore(); }); },
+});
+</script>
+</body></html>

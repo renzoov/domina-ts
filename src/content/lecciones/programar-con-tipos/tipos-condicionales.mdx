@@ -1,0 +1,227 @@
+---
+minutos: 14
+cabecera: 'Tipos condicionales: un tipo que decide'
+pregunta: 'Si entra un texto, sale un número. Si entra un número, sale un texto. ¿Cómo se lo dices a TypeScript?'
+resumen: Los tipos condicionales de TypeScript paso a paso. Cómo se lee T extends U, cuándo se resuelven y por qué fallan dentro de una función genérica.
+ejercicios:
+  - id: leer
+    tipo: opciones
+    enunciado: '¿Qué tipo es `Precio<''gratis''>`?'
+    codigo: |-
+      type Precio<T> = T extends number ? T : 0;
+    opciones: ['`''gratis''`', '`number`', '`0`', '`never`']
+    correcta: 2
+    bien: '`''gratis''` no cabe en `number`, así que sale la rama de los `:`.'
+    mal: 'Cambia `T` por `''gratis''` y responde la pregunta.'
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Resuelve el tipo de cada constante.'
+    codigo: |-
+      type Caja<T> = T extends string ? { texto: T } : T[];
+
+      declare const uno: Caja<number>;
+      declare const dos: Caja<'hola'>;
+      declare const tres: Caja<string[]>;
+    preguntas:
+      - { nombre: uno, vez: 1, opciones: ['{ texto: number; }', 'number[]', 'number'] }
+      - { nombre: dos, vez: 1, opciones: ["{ texto: 'hola'; }", '{ texto: string; }', "'hola'[]"] }
+      - { nombre: tres, vez: 1, opciones: ['string[]', 'string[][]', '{ texto: string[]; }'] }
+    bien: 'Una lista de textos no es un texto: por eso sale una lista de listas.'
+    mal: 'Pon el tipo en el lugar de `T`, en toda la línea.'
+  - id: sin-nulo
+    tipo: tipos
+    enunciado: 'Escribe `SinNulo<T>`: si `T` es `null` o `undefined`, da `never`. Si no, da el mismo `T`.'
+    inicio: 'type SinNulo<T> = T;'
+    solucion: 'type SinNulo<T> = T extends null | undefined ? never : T;'
+    pruebas:
+      - { si: 'SinNulo<string>', da: 'string' }
+      - { si: 'SinNulo<null>', da: 'never' }
+      - { si: 'SinNulo<undefined>', da: 'never' }
+      - { si: 'SinNulo<42>', da: '42' }
+    pistas:
+      - 'La forma es `T extends … ? … : …`.'
+      - 'Con `null | undefined` preguntas por los dos a la vez.'
+      - 'La rama del `?` es `never`; la de los `:`, el propio `T`.'
+    bien: 'TypeScript ya trae uno igual: se llama `NonNullable`.'
+    mal: 'Mira qué prueba falla.'
+  - id: nombre
+    tipo: tipos
+    enunciado: 'Ahora con tres salidas. `Nombre<T>` da `''texto''` para los textos, `''numero''` para los números y `''otro''` para lo demás.'
+    inicio: "type Nombre<T> = T extends string ? 'texto' : 'otro';"
+    solucion: |-
+      type Nombre<T> =
+        T extends string ? 'texto'
+        : T extends number ? 'numero'
+        : 'otro';
+    pruebas:
+      - { si: "Nombre<'hola'>", da: "'texto'" }
+      - { si: 'Nombre<42>', da: "'numero'" }
+      - { si: 'Nombre<Date>', da: "'otro'" }
+    pistas:
+      - 'En la rama de los `:` cabe otra pregunta.'
+      - 'Después de `''texto'' :` escribe `T extends number ? … : …`.'
+    bien: 'Se leen de arriba abajo, como varios `if` seguidos.'
+    mal: 'Mira qué prueba falla.'
+---
+
+{/* Código de los ejemplos: aquí arriba conserva su sangría */}
+export const UNION = `function medir(dato: string | number) {
+  return typeof dato === 'string' ? dato.length : \`\${dato} cm\`;
+}
+
+const largo = medir('hola');
+largo.toFixed(1);`;
+export const MEDIR = `type Medida<T> = T extends string ? number : string;
+
+function medir<T extends string | number>(dato: T): Medida<T>;
+function medir(dato: string | number) {
+  return typeof dato === 'string' ? dato.length : \`\${dato} cm\`;
+}
+
+const largo = medir('hola');
+const alto = medir(180);
+
+console.log(largo.toFixed(1));
+console.log(alto.toUpperCase());`;
+export const PUNTO = `type EsPunto<T> = T extends { x: number; y: number } ? 'sí' : 'no';
+
+type Respuesta = EsPunto<{ x: number }>;`;
+export const DENTRO = `type Medida<T> = T extends string ? number : string;
+
+function medir<T extends string | number>(dato: T): Medida<T> {
+  if (typeof dato === 'string') return dato.length;
+  throw new Error('Solo textos');
+}`;
+
+## Míralo
+
+Con un texto, `medir` devuelve su largo, que es un número. Con un número, devuelve un texto. Le pasas `'hola'`:
+
+<Codigo espera={[2339]} codigo={UNION}>
+  <p>Tú sabes que <code>largo</code> es un número. TypeScript solo sabe que <code>medir</code> devuelve <code>string | number</code>, y un texto no tiene <code>toFixed</code>.</p>
+</Codigo>
+
+Falta decirle que **lo que sale depende de lo que entra**.
+
+## Pruébalo
+
+Cambia solo lo que va entre `< >`.
+
+<Prueba titulo="¿Es un texto?" mira="resultado" opciones={[
+  { v: "'hola'", codigo: `type EsTexto<T> = T extends string ? 'sí' : 'no';\n\ndeclare const resultado: EsTexto<'hola'>;`, dice: '`\'hola\'` es un texto concreto, y cabe en `string`.' },
+  { v: '42', codigo: `type EsTexto<T> = T extends string ? 'sí' : 'no';\n\ndeclare const resultado: EsTexto<42>;`, dice: 'Un número no cabe en `string`.' },
+  { v: 'string[]', codigo: `type EsTexto<T> = T extends string ? 'sí' : 'no';\n\ndeclare const resultado: EsTexto<string[]>;`, dice: 'Una lista de textos es una lista, no un texto.' },
+  { v: 'unknown', codigo: `type EsTexto<T> = T extends string ? 'sí' : 'no';\n\ndeclare const resultado: EsTexto<unknown>;`, dice: '`unknown` puede ser cualquier cosa. Como no siempre es un texto, no cabe.' },
+]} />
+
+## La idea
+
+Un **tipo condicional** es una pregunta con dos salidas. Se escribe como el operador `? :` de JavaScript, pero trabaja con tipos y no con valores:
+
+```ts
+type EsTexto<T> = T extends string ? 'sí' : 'no';
+```
+
+Se lee así: «si `T` cabe en `string`, el tipo es `'sí'`; si no, es `'no'`».
+
+### Es una función de tipos
+
+Le pasas un tipo y te devuelve otro. Míralo resolverse:
+
+<Condicional />
+
+Todo pasa al compilar. En el JavaScript que se ejecuta no queda ni la pregunta ni la respuesta.
+
+### `extends` quiere decir «cabe en»
+
+Aquí no tiene que ver con las clases. Pregunta si todo valor del tipo de la izquierda vale también para el de la derecha.
+
+| Pregunta | Respuesta | Por qué |
+|---|---|---|
+| `'hola' extends string` | Sí | Todo `'hola'` es un texto |
+| `string extends 'hola'` | No | Hay muchos otros textos |
+| `{ a: 1; b: 2 } extends { a: number }` | Sí | Tiene lo que se pide, y le sobra algo |
+
+### Las ramas pueden usar `T`
+
+Lo que sale puede ser el mismo tipo que entró. Y con `never`, que es «ninguno», una rama lo descarta:
+
+```ts
+type SoloTexto<T> = T extends string ? T : never;
+
+type A = SoloTexto<'hola'>; // 'hola'
+type B = SoloTexto<42>;     // never
+```
+
+### Varias preguntas seguidas
+
+En la rama de los `:` cabe otra pregunta. Se leen de arriba abajo, como varios `if`:
+
+```ts
+type Etiqueta<T> =
+  T extends string ? 'texto'
+  : T extends number ? 'numero'
+  : 'otro';
+```
+
+Si pasas de tres o cuatro, para. Suele haber una forma más simple.
+
+### ¿Y si le paso una unión?
+
+`EsTexto<string | number>` no da una respuesta, sino dos: `'sí' | 'no'`. La pregunta se hace por separado a cada tipo de la unión. Tiene su propia lección, que es la siguiente.
+
+## El código
+
+Toca `largo` y `alto`: cada uno tiene su tipo. Después edítalo y cambia lo que recibe `medir`.
+
+<Editor archivo="medir.ts" codigo={MEDIR} />
+
+## Predice
+
+<Predice pregunta="¿Qué tipo es `Respuesta`?" opciones={["`'sí'`", "`'no'`", "`'sí' | 'no'`"]} correcta={1} codigo={PUNTO}>
+  <p>A <code>{'{ x: number }'}</code> le falta <code>y</code>. Para caber hay que tener todo lo que se pide.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+Escribes el tipo condicional como resultado de la función, y el error aparece **dentro**:
+
+<Codigo espera={[2322]} codigo={DENTRO}>
+  <p>«Un <code>number</code> no se puede asignar a <code>Medida&lt;T&gt;</code>». Dentro de la función todavía no se sabe qué es <code>T</code>: eso lo decide quien la llama. La pregunta queda sin responder.</p>
+  <p>El <code>if</code> estrecha <code>dato</code>, pero no <code>T</code>.</p>
+</Codigo>
+
+Se arregla con una **sobrecarga**. Fuera, una firma con el tipo condicional. Dentro, otra con la unión de siempre. Es lo que hace `medir.ts`, más arriba.
+
+Con esto te haces responsable de algo: TypeScript no comprueba que el cuerpo cumpla la condición. Si te equivocas ahí, no avisa.
+
+## Ahora lo entiendes
+
+El código del principio, con una línea que cuenta lo que sale en cada caso:
+
+```ts
+type Medida<T> = T extends string ? number : string;
+
+function medir<T extends string | number>(dato: T): Medida<T>;
+function medir(dato: string | number) {
+  return typeof dato === 'string' ? dato.length : `${dato} cm`;
+}
+
+const largo = medir('hola'); // number
+largo.toFixed(1);
+```
+
+Al llamar con `'hola'`, `T` ya se conoce. El compilador responde la pregunta y queda `number`.
+
+<Resumen>
+
+## En resumen
+
+- `T extends U ? A : B` es una pregunta sobre tipos.
+- `extends` quiere decir «cabe en».
+- Se resuelve cuando se conoce `T`, y desaparece al compilar.
+- Dentro de una función genérica no se resuelve: usa una sobrecarga.
+
+<Dibujo slot="dibujo" cual="condicional" />
+
+</Resumen>

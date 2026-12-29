@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boceto</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Lexend:wght@400;600;700&family=Spline+Sans+Mono:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="comun/base.css">
+<style>
+:root{--fondo:#5c0b45;--lat:#3d052d;--pan:#7a1a5e;--codf:#26021c;--borde:#ffb3e550;--a1:#ff9a1f;--a2:#4be8cf;--a3:#ffe14a;--sobre:#2b0a00;--texto2:#fbdff1;--r:0px;--fh:'Dela Gothic One';--ft:Lexend;--fm:'Spline Sans Mono';--no:#ff9c94;--aut:#26021c}
+body{font-size:17px}.cod{font-size:14.5px;line-height:1.75}.lineas{font-size:14px}.ej .cod{font-size:12.8px}p code,li code,td code,h3 code{font-size:.88em}
+/* A la derecha, un mosaico de piezas que giran hasta encajar */
+.hero{grid-template-columns:minmax(0,1fr) clamp(280px,31vw,480px);padding-block:0;padding-right:0;min-height:0;align-items:stretch;row-gap:26px}.txt{grid-column:1;padding-top:26px}.hero .demoh{grid-column:1;margin-bottom:40px}.hero .escena{position:relative!important;grid-column:2;grid-row:1/3;order:2}.mos{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);align-content:start}.mos svg{width:100%;display:block;aspect-ratio:1}.mos .pz{transform-box:view-box;transform-origin:50% 50%;animation:enc 9s calc(var(--i)*.37s) cubic-bezier(.6,0,.2,1) infinite both}@keyframes enc{0%,6%{transform:rotate(-90deg)}16%,56%{transform:none}66%,100%{transform:rotate(-90deg)}}
+.hero h1{font-size:clamp(2.5rem,4.4vw,4.8rem);line-height:1.12}
+.panel{border:0;border-radius:0 0 60px 0}.cab{background:var(--a1);color:#2b0a00;border:0}.cab span{color:#2b0a00;font-weight:700}.pb,.idea{border-radius:0}.prac{border-radius:0}
+.bt{border-radius:0 0 18px 0}.top button:nth-child(2){border-radius:0}.top button:last-child{border-radius:0 0 18px 0}.top button:first-child{border-radius:18px 0 0 0}
+.nodo{border-radius:0 100% 0 0;border:0;width:15px;height:15px;background:#a3437f}.hecha .nodo{background:var(--a1)}[open] .nodo{background:var(--a2)}
+.tres{gap:0}.tres li{border:0;background:var(--c);padding:32px 28px 44px}.tres li:nth-child(1){border-radius:110px 0 0 0;padding-top:64px}.tres li:nth-child(2){border-radius:0;padding-top:64px}.tres li:nth-child(3){border-radius:0 0 110px 0;padding-top:64px}.tres li .so,.tres li *,.tres h3 code{color:#2b0a1f}.tres h3{font:400 1.35rem/1.25 var(--fh)}.tres code{font-weight:700}
+.lin{gap:0}.lin button{border:0;border-radius:0;background:var(--c);padding:32px 26px 44px}.lin button:nth-child(1){border-radius:0 0 0 110px;padding-left:44px}.lin button:nth-child(3){border-radius:0 110px 0 0;padding-right:40px}.lin button *,.lin button b{color:#2b0a1f}.lin b{font-size:1.4rem}.lin button:hover{background:var(--c);filter:brightness(1.1)}
+.an{height:clamp(170px,27vw,410px)}.pi{transform-box:fill-box;transform-origin:center;animation:pie 8s calc(var(--i)*.16s) cubic-bezier(.3,1.2,.4,1) infinite both}@keyframes pie{0%,4%{transform:translate(var(--x),var(--y)) rotate(var(--g2))}16%,88%{transform:none}100%{transform:translate(var(--x),var(--y)) rotate(var(--g2))}}
+.nom i:nth-child(odd){--d:-.24em}@keyframes nom{0%,3%{transform:translateY(var(--d,.24em))}10%,100%{transform:none}}.aut h3{font-size:clamp(1.6rem,2.9vw,2.9rem)}.len{font-size:clamp(1.9rem,3.6vw,3.7rem)}
+.dib{background:#26021c}.dib .p{transition:transform .8s cubic-bezier(.3,1.2,.4,1),fill .4s}.fuera .p{transform:translateY(-92px) rotate(24deg);fill:#a3437f}.p{transform-box:fill-box;transform-origin:center}.dib text{fill:#fff}.fuera text{fill:#d59ec0}
+@media(max-width:1100px){.hero{grid-template-columns:minmax(0,1fr);padding-right:var(--g)}.hero .escena{grid-column:1;grid-row:auto;order:0;height:0;padding-bottom:33.3%;margin:0 calc(var(--g)*-1)}.mos{grid-template-columns:repeat(6,1fr)}.hero .escena{padding-bottom:33.33%}.txt{padding-top:0}}
+@media(max-width:900px){.tres li,.tres li:nth-child(n),.lin button:nth-child(n){border-radius:0;padding:28px 24px}.tres li:first-child{border-radius:70px 0 0 0;padding-top:50px}.tres li:last-child{border-radius:0 0 70px 0}.cod{font-size:13px}.ej .cod{font-size:12px}}
+</style></head><body><script src="comun/temario.js"></script><script src="comun/base.js"></script><script>
+const CO = ['#ff9a1f', '#4be8cf', '#ffe14a', '#ff5e7e', '#fff', '#3d052d'];
+const FO = [(c) => `<path fill="${c}" d="M0 0A100 100 0 0 1 100 100H0z"/>`, (c) => `<path fill="${c}" d="M0 0h100A50 50 0 0 1 0 0z"/><path fill="${c}" d="M0 50h100A50 50 0 0 1 0 50z"/>`, (c) => `<path fill="${c}" d="M0 0 100 100H0z"/>`, (c) => `<circle cx="50" cy="50" r="50" fill="${c}"/><path fill="#0000004d" d="M50 0a50 50 0 0 1 0 100z"/>`, (c) => `<path fill="${c}" d="M0 0A50 50 0 0 1 50 50 50 50 0 0 1 0 100zM50 0a50 50 0 0 1 50 50 50 50 0 0 1-50 50z"/>`];
+const mos = rep(18, (i) => { const f = (i * 7 + (i / 3 | 0) * 3) % 5, a = CO[(i * 5 + 1) % 4], b = CO[[5, 4, 5, 3, 5, 2, 5, 1][i % 8]]; return `<svg viewBox="0 0 100 100"><path fill="${a === b ? '#3d052d' : b}" d="M0 0h101v101H0z"/><g class="pz" style="--i:${i * 5 % 9}">${FO[f](a)}</g></svg>`; });
+// Cifras hechas con piezas, en casillas de 100
+const P2 = (x, a, b, c) => [`<path fill="${a}" d="M${x} 100A100 100 0 0 1 ${x + 200} 100h-70a30 30 0 0 0-60 0z"/>`, `<path fill="${b}" d="M${x + 130} 100h70q0 60-60 110l-70 60H${x}v-20l106-94q24-22 24-56z"/>`, `<path fill="${c}" d="M${x} 270h200v70H${x}z"/>`];
+const P0 = (x, a, b) => [`<path fill="${a}" d="M${x + 100} 0A100 100 0 0 0 ${x} 100v140a100 100 0 0 0 100 100v-70a30 30 0 0 1-30-30V100a30 30 0 0 1 30-30z"/>`, `<path fill="${b}" d="M${x + 100} 0a100 100 0 0 1 100 100v140a100 100 0 0 1-100 100v-70a30 30 0 0 0 30-30V100a30 30 0 0 0-30-30z"/>`];
+const P1 = (x, a, b) => [`<path fill="${a}" d="M${x + 60} 0v96H${x}z"/>`, `<path fill="${b}" d="M${x + 60} 0h74v340h-74z"/>`];
+const cif = [...P2(0, CO[0], CO[2], CO[3]), ...P0(240, CO[1], CO[4]), ...P1(480, CO[2], CO[0]), ...P2(654, CO[3], CO[1], CO[2])];
+const HU = [(c) => `<circle cx="${c}" cy="180" r="44"/>`, (c) => `<path d="M${c - 42} 138h84v84h-84z"/>`, (c) => `<path d="M${c} 132l50 90H${c - 50}z"/>`, (c) => `<path d="M${c - 16} 134h32v30h30v32h-30v30h-32v-30h-30v-32h30z"/>`];
+boceto({
+  logo: '<path fill="#ff9a1f" d="M0 0h22v22H0z"/><path fill="#4be8cf" d="M22 0a22 22 0 0 1 22 22H22z"/><path fill="#ffe14a" d="M0 22h22v22A22 22 0 0 1 0 22z"/><path fill="#fff" d="M22 22h22L22 44z"/>',
+  lema: 'Pieza a pieza', titulo: 'Si no encaja, <em>no entra</em>', panel: 'Prueba la pieza',
+  bajada: 'Cada función tiene un hueco con su forma. TypeScript prueba la pieza antes que tú, y te dice cuál es la correcta.',
+  escena: `<div class="mos">${mos}</div>`,
+  anio: `<svg viewBox="-20 -14 894 368">${cif.map((p, i) => `<g class="pi" style="--i:${i};--x:${[-60, 50, 0, 70][i % 4]}px;--y:${[-420, 420, -420, 420][i % 4]}px;--g2:${[90, -90, 45, 180][i % 4]}deg">${p}</g>`).join('')}</svg>`,
+  nar: `<svg viewBox="0 0 600 300"><path fill="#ff9a1f" d="M12 116h576v128H12z"/>${TIPOS.map((t, i) => { const c = 84 + i * 144; return `<g fill="#26021c">${HU[i](c)}</g><g data-t="${i}"><g class="p" fill="${['#fff', '#fff', '#fff', '#fff'][i]}">${HU[i](c)}</g><text x="${c}" y="283" text-anchor="middle" font-size="29">${t}</text></g>`; }).join('')}</svg>`,
+});
+</script>
+</body></html>

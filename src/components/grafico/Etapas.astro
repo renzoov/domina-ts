@@ -1,0 +1,60 @@
+---
+// El cohete de cuatro etapas: cada comprobación suelta los tipos que ya no pueden ser.
+// Los tipos de cada paso los da el compilador, no están escritos a mano.
+import { enLinea, pinta, porLineas } from '../../util/pinta';
+import { revisa, tipoDe } from '../../util/revisa';
+interface Props {
+  titulo?: string;
+  /** Elegir una pregunta: condición y explicación */ preguntas?: { v: string; si?: string; dice: string }[];
+  /** Recorrer una función: qué aparición de `dato` se mira y qué línea se señala */ codigo?: string; pasos?: { vez: number; linea: number; dice: string }[];
+  solo?: boolean;
+}
+const { titulo, preguntas, codigo, pasos, solo } = Astro.props;
+const UNION = 'string | number | Date | null', TODOS = UNION.split(' | ');
+const v = (t: string) => TODOS.map((x) => +t.split(' | ').includes(x));
+/** El compilador ordena a su manera: aquí siempre en el orden de la función. */
+const orden = (t: string) => TODOS.filter((x) => t.split(' | ').includes(x)).join(' | ');
+const ERR = [18047, 2339];
+const vistas = preguntas
+  ? await Promise.all(preguntas.map(async ({ v: rotulo, si, dice }) => {
+      const cuerpo = si ? `if (${si}) {\n  dato;\n} else {\n  dato;\n}` : 'dato;\ndato.toFixed(2);', antes = `declare const dato: ${UNION};\n`;
+      const r = await revisa(antes + cuerpo, { espera: si ? [] : ERR, donde: rotulo });
+      const [a, b] = si ? [tipoDe(r, 'dato', 3), tipoDe(r, 'dato', 4)] : [tipoDe(r, 'dato', 2)];
+      const codigo = si ? `if (${si}) {\n  // dato: ${orden(a.tipo)}\n} else {\n  // dato: ${orden(b!.tipo)}\n}` : `// dato: ${orden(a.tipo)}\ndato.toFixed(2);`;
+      const p = codigo.indexOf('toFixed'), errores = si ? [] : [{ codigo: 2339, ini: p, fin: p + 7, linea: 2, texto: '' }];
+      return { rotulo, tipo: orden(a.tipo), dice, html: pinta(codigo, { errores }) };
+    }))
+  : await (async () => { const r = await revisa(codigo!, { donde: 'Etapas' }); return pasos!.map((p) => ({ tipo: orden(tipoDe(r, 'dato', p.vez).tipo), linea: p.linea, dice: p.dice, rotulo: '', html: '' })); })();
+---
+<div class:list={['panel', 'et', { modo: preguntas }]} data-etapas={JSON.stringify(vistas.map((x) => ({ v: v(x.tipo), tipo: x.tipo, linea: 'linea' in x ? x.linea : 0, dice: enLinea(x.dice), html: x.html })))} data-solo={solo || undefined}>
+  {titulo && <div class="cab"><b>{titulo}</b>{pasos && <span data-cual></span>}</div>}
+  {preguntas && <div class="seg" role="group" aria-label="Elige una pregunta">{vistas.map((x, i) => <button type="button" aria-pressed={i === 0 ? 'true' : 'false'}>{x.rotulo}</button>)}</div>}
+  <div class="dib"><canvas aria-hidden="true"></canvas></div>
+  <p class="queda" aria-live="polite"><span>dato:</span> <b data-tipo>{vistas[0].tipo}</b></p>
+  {preguntas ? <pre class="cod" tabindex="0"><code data-cod set:html={vistas[0].html} /></pre> : <pre class="cod lineas" tabindex="0"><code set:html={porLineas(pinta(codigo!))} /></pre>}
+  <p class="di" data-dice set:html={enLinea(vistas[0].dice)} />
+  {pasos && <div class="bts"><button type="button" class="bt d" data-m>Anterior</button><button type="button" class="bt" data-m>Siguiente</button><button type="button" class="bt d" data-m>Reproducir</button>{titulo ? <span class="ptos" aria-hidden="true">{pasos.map(() => <i></i>)}</span> : <span class="cual" data-cual></span>}</div>}
+</div>
+<style>.seg{padding:16px 16px 14px}.modo .cod{min-height:154px}</style>
+<script>
+  import { alAcercarse, marca, pasos, quieto, todos, uno } from '../../guiones/comun';
+  import { etapas } from '../../guiones/espacio';
+  import { lienzo } from '../../guiones/lienzo';
+  interface Vista { v: number[]; tipo: string; linea: number; dice: string; html: string }
+  todos('[data-etapas]').forEach((caja) => {
+    const vs = JSON.parse(caja.dataset.etapas!) as Vista[], a = [1, 1, 1, 1], tipo = uno('[data-tipo]', caja), dice = uno('[data-dice]', caja), cod = caja.querySelector('[data-cod]'), ls = todos('.lineas .l', caja), bs = todos('.seg button', caja);
+    const redibuja = lienzo(uno<HTMLCanvasElement>('canvas', caja), (x, w, h, t) => etapas(x, w, h, t, a), 2);
+    let gsap: typeof import('gsap').gsap | undefined;
+    if (!quieto) alAcercarse(caja, () => import('gsap').then((m) => { gsap = m.gsap; }, () => { /* sin animación, cambia de golpe */ }));
+    const pinta = (i: number) => {
+      const { v, tipo: t, linea, dice: d, html } = vs[i];
+      if (gsap) gsap.to(a, { 0: v[0], 1: v[1], 2: v[2], 3: v[3], duration: 0.9, ease: 'power2.out', overwrite: true }); else v.forEach((n, k) => { a[k] = n; });
+      tipo.textContent = t; dice.innerHTML = d;
+      if (cod) cod.innerHTML = html;
+      ls.forEach((l, k) => l.classList.toggle('on', k === linea - 1));
+      redibuja();
+    };
+    if (bs.length) { bs.forEach((b, i) => { b.onclick = () => { marca(bs, i); pinta(i); }; }); pinta(0); }
+    else pasos(caja, vs.length, pinta, { vuelta: 'solo' in caja.dataset, solo: 'solo' in caja.dataset, cada: 'solo' in caja.dataset ? 3600 : 2600 });
+  });
+</script>

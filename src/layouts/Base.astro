@@ -1,0 +1,71 @@
+---
+import '../estilos/letras.css';
+import '../estilos/base.css';
+import '../estilos/leccion.css';
+import '../estilos/practica.css';
+import Menu from '../components/Menu.astro';
+import Pie from '../components/Pie.astro';
+import { rutas } from '../datos/temario';
+interface Props { titulo: string; descripcion: string; ruta?: number; actual?: string; /** Es la página de la propia ruta */ portadilla?: boolean; portada?: boolean; noindex?: boolean; /** Camino desde el inicio, para los buscadores: nombre y dirección */ migas?: [string, string][] }
+const { titulo, descripcion, ruta, actual, portadilla = false, portada = false, noindex = false, migas = [] } = Astro.props;
+const enSitio = (r: string) => new URL(r, Astro.site).href;
+const canonica = enSitio(Astro.url.pathname.replace(/(\/index)?\.html$/, '') || '/');
+const datosGoogle = noindex ? null : portada
+  ? { '@context': 'https://schema.org', '@type': 'WebSite', name: 'domina.ts', alternateName: 'Domina TypeScript', url: enSitio('/'), inLanguage: 'es', description: descripcion }
+  : migas.length ? { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Inicio', '/'], ...migas].map(([name, r], i) => ({ '@type': 'ListItem', position: i + 1, name, item: enSitio(r) })) } : null;
+---
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{titulo}</title>
+    <meta name="description" content={descripcion} />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonica} />}
+    <meta property="og:title" content={titulo} />
+    <meta property="og:description" content={descripcion} />
+    <meta property="og:url" content={canonica} />
+    <meta property="og:locale" content="es" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="domina.ts" />
+    <meta property="og:image" content={enSitio('/og.png')} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="domina.ts: TypeScript a fondo, en español" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#060920" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="sitemap" href="/sitemap.xml" />
+    {datosGoogle && <script is:inline type="application/ld+json" set:html={JSON.stringify(datosGoogle).replace(/</g, '\\u003c')} />}
+  </head>
+  <body class:list={{ portada }}>
+    <a class="saltar" href="#contenido">Ir al contenido</a>
+    <canvas id="fondo" aria-hidden="true"></canvas>
+    <Menu {ruta} {actual} {portadilla} />
+    <div class="todo">
+      <div class="top">
+        <span class="pro">Proyectos <small>en camino</small></span>
+        <nav aria-label="Rutas del curso">{rutas.map((r, k) => <a href={`/${r.slug}`} aria-current={k === ruta ? (portadilla ? 'page' : 'true') : undefined}>{r.titulo}</a>)}<svg class="viaja" viewBox="0 0 44 24" aria-hidden="true"><g><path class="fu" d="M9 12 0 7v10z" fill="#ffb03b" /><path d="M16 6 8 0v7zM16 18l-8 6v-7z" fill="#ff8440" /><path d="M9 6h20c7 0 12 3 15 6-3 3-8 6-15 6H9z" fill="#fff" /><circle cx="30" cy="12" r="3" fill="#2f7fc4" /></g></svg></nav>
+        <script is:inline>
+          // El cohete sale de la última ruta visitada y viaja a la actual; también se asoma a la que señalas. En la portada espera al principio.
+          (() => {
+            const nav = document.querySelector('.top nav'), co = nav.querySelector('.viaja'), as = [...nav.querySelectorAll('a')], k = 'domina-ts:ruta', quieto = matchMedia('(prefers-reduced-motion: reduce)');
+            const mia = as.findIndex((a) => a.hasAttribute('aria-current')), x = (i) => as[i] ? as[i].offsetLeft + as[i].offsetWidth / 2 : as[0].offsetWidth > 110 ? 22 : 4;
+            let en = -1; const pon = (i) => { const de = x(en), a = x(i); if (a !== de) co.style.setProperty('--d', a < de && !quieto.matches ? -1 : 1); en = i; co.style.setProperty('--x', `${a}px`); };
+            try { const g = sessionStorage.getItem(k); pon(g === null ? mia : +g); sessionStorage.setItem(k, mia); } catch { pon(mia); }
+            co.getBoundingClientRect(); co.classList.add('va'); pon(mia);
+            co.addEventListener('transitionend', (e) => { if (e.target === co) co.style.setProperty('--d', 1); });
+            as.forEach((a, i) => { a.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') pon(i); }); a.addEventListener('focus', () => pon(i)); a.addEventListener('blur', () => pon(mia)); });
+            nav.addEventListener('pointerleave', () => pon(mia));
+            new ResizeObserver(() => co.style.setProperty('--x', `${x(en)}px`)).observe(nav);
+          })();
+        </script>
+      </div>
+      <slot />
+      <Pie />
+    </div>
+  </body>
+</html>

@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Imagen para redes</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;700;900&family=IBM+Plex+Mono:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="comun/base.css"><script src="comun/paletas.js"></script><script src="comun/logos.js"></script>
+<style>body{margin:0;background:#080c26}.og{position:relative;width:1200px;height:630px;overflow:hidden}.og>*{position:absolute;margin:0}.og canvas{inset:0;width:1200px;height:630px}.nm{font:900 150px/1.1 Rubik;letter-spacing:-.02em;color:#fff;white-space:nowrap}.nm b,.lk b{color:#ff8440;font-weight:inherit}.fr2{font:700 42px/1.2 Rubik;color:#ffe066}.lk{display:flex;align-items:center;gap:18px;font:900 46px/1 Rubik}.lg svg{display:block}.cd{font-family:'IBM Plex Mono';font-weight:600;line-height:1.5;color:#fff}.cd .ty{color:#6fc8ff}.cd .st{color:#ffe066}</style></head><body><div id="o"></div><script src="comun/base.js"></script><script src="comun/espacio.js"></script><script src="comun/pies.js"></script><script src="comun/redes.js"></script><script>
+// Imagen a tamaño real: redes.html?n=1. De aquí salen las de comun/redes/
+Promise.all(['900 40px Rubik', '700 40px Rubik', "700 20px 'IBM Plex Mono'", "600 20px 'IBM Plex Mono'"].map((f) => document.fonts.load(f, 'domina.ts string'))).then(() => { monta(document.getElementById('o'), new URLSearchParams(location.search).get('n') - 1 || 0); document.body.dataset.listo = 1; });
+</script></body></html>

@@ -1,0 +1,21 @@
+---
+// «El código» de las lecciones de configuración: dos archivos y lo que responde la terminal.
+import { leerConfig, salidaTsc } from '../../motor/config';
+import { pinta, pintaJson } from '../../util/pinta';
+import { revisa } from '../../util/revisa';
+interface Props { archivo: string; codigo: string; config: string; espera?: number[] }
+const { archivo, codigo, config, espera } = Astro.props;
+const { opciones, fallas } = leerConfig(config), { errores } = await revisa(codigo, { espera, opciones, donde: archivo });
+const salida = [...fallas, ...salidaTsc(archivo, codigo, errores)];
+---
+<div class="panel cu" data-archivos={archivo}>
+  <div class="cab"><b>tsconfig.json</b></div>
+  <div data-config><pre class="cod" tabindex="0"><code set:html={pintaJson(config)} /></pre></div>
+  <div class="cab" style="border-top:1px solid var(--borde)"><b>{archivo}</b></div>
+  <div data-editor><pre class="cod" tabindex="0"><code set:html={pinta(codigo, { errores })} /></pre></div>
+  <div class="signos" role="group" aria-label="Signos para escribir" data-signos hidden>{[...'{}<>:;|&=?[]()",'].map((s) => <button type="button">{s}</button>)}</div>
+  <div class="cab" style="border-top:1px solid var(--borde)"><b>Terminal</b></div>
+  <pre class="ter" aria-live="polite" tabindex="0"><b>$</b> <i>npx tsc --pretty false</i>{'\n'}<span data-salida>{salida.join('\n') || '(sin errores: tsc no escribe nada)'}</span></pre>
+  <div class="bts" style="padding-top:16px"><button type="button" class="bt" data-abrir>Editar</button><button type="button" class="bt d" data-volver hidden>Volver al original</button><div class="car" data-carga role="status"></div></div>
+</div>
+<script>import '../../guiones/cuadro';</script>

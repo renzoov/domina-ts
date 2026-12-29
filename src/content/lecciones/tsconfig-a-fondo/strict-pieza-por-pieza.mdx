@@ -1,0 +1,200 @@
+---
+minutos: 13
+pregunta: '`strict` no es una opción: es un interruptor general. ¿Qué enciende por dentro, y qué se escapa cuando lo apagas?'
+resumen: Qué activa strict en TypeScript 7, qué error atrapa cada una de sus piezas y cómo encenderlas poco a poco en un proyecto que ya existe.
+ejercicios:
+  - id: pieza
+    tipo: opciones
+    enunciado: 'Apagas **una sola** pieza y este error desaparece. ¿Cuál es?'
+    codigo: |-
+      const lista = ['Ana', 'Leo'];
+      const eva = lista.find((n) => n === 'Eva');
+      eva.trim();
+    espera: [18048]
+    opciones: ['`noImplicitAny`', '`strictNullChecks`', '`strictFunctionTypes`', '`noImplicitThis`']
+    correcta: 1
+    bien: '`find` puede no encontrar nada y devolver `undefined`. Eso lo vigila `strictNullChecks`.'
+    mal: '¿Qué devuelve `find` cuando no encuentra nada?'
+  - id: gana
+    tipo: opciones
+    enunciado: 'Un `tsconfig.json` dice `"strict": true` y `"noImplicitThis": false`. ¿Qué pasa?'
+    opciones: ['Da error: se contradicen', 'Gana `strict` y se encienden todas', 'Se encienden todas menos `noImplicitThis`']
+    correcta: 2
+    bien: 'Lo concreto le gana a lo general, en cualquier orden.'
+    mal: 'Piensa en el panel: puedes bajar un solo interruptor.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Con `strict` encendido hay tres errores. Arréglalos: si el nombre no está en la lista, devuelve `''No está''`.'
+    inicio: |-
+      function buscar(nombres, quien) {
+        const hallado = nombres.find((n: string) => n === quien);
+        return hallado.toUpperCase();
+      }
+
+      const saludo: string = undefined;
+    solucion: |-
+      function buscar(nombres: string[], quien: string) {
+        const hallado = nombres.find((n) => n === quien);
+        return hallado?.toUpperCase() ?? 'No está';
+      }
+
+      const saludo: string = 'Hola';
+    prueba: |-
+      console.log(buscar(['Ana', 'Leo'], 'Ana'));
+      console.log(buscar(['Ana', 'Leo'], 'Eva'));
+    salida: "ANA\nNo está"
+    pistas:
+      - 'Los parámetros necesitan un tipo: una lista de textos y un texto.'
+      - 'Al poner los tipos aparece otro error: `hallado` puede ser `undefined`.'
+      - '`hallado?.toUpperCase() ?? ''No está''` resuelve los dos casos. Y `saludo` necesita un texto de verdad.'
+    bien: 'Al dar tipos apareció un error que `any` tapaba.'
+    mal: 'Empieza por los parámetros.'
+  - id: detective
+    tipo: detective
+    enunciado: '`strict` está encendido y no hay errores. Aun así, falla al ejecutar. Toca la línea que rompe.'
+    codigo: |-
+      const nombres: string[] = [];
+      const primero = nombres[0];
+      const largo = primero.length;
+      console.log(largo);
+    linea: 3
+    salida: "TypeError: Cannot read properties of undefined (reading 'length')"
+    bien: 'TypeScript cree que `nombres[0]` siempre existe. `strict` no lo vigila: hace falta `noUncheckedIndexedAccess`, que está en la próxima lección.'
+    mal: 'El valor malo nace en una línea y rompe en otra. Lee el mensaje: ¿dónde se lee `length`?'
+---
+
+{/* Código de los ejemplos: aquí arriba conserva su sangría */}
+export const EVA = `const nombres = ['Ana', 'Leo'];
+const eva = nombres.find((n) => n === 'Eva');
+console.log(eva.toUpperCase());`;
+export const CONFIG = `{
+  "files": ["pedidos.ts"],
+  "compilerOptions": {
+    "noEmit": true,
+    "strict": true
+  }
+}`;
+export const PEDIDOS = `const nombres = ['Ana', 'Leo'];
+const eva = nombres.find((n) => n === 'Eva');
+console.log(eva.toUpperCase());
+
+function total(precio, cantidad) {
+  return precio * cantidad;
+}
+export { total };`;
+
+## Míralo
+
+Este programa pasa la revisión sin un solo error. Tiene `"strict": false`:
+
+<Codigo opciones={{ strict: false }} codigo={EVA} />
+
+Y al ejecutarlo:
+
+```txt
+TypeError: Cannot read properties of undefined (reading 'toUpperCase')
+```
+
+`find` no encontró a Eva y devolvió `undefined`. TypeScript lo sabía, pero le habías pedido que callara.
+
+## Pruébalo
+
+El mismo archivo con tres configuraciones.
+
+<Prueba titulo="Cambia solo el tsconfig" opciones={[
+  { v: '"strict": true', espera: [18048, 7006, 7006], codigo: `const nombres = ['Ana', 'Leo'];\nconst eva = nombres.find((n) => n === 'Eva');\nconsole.log(eva.toUpperCase());\n\nfunction total(precio, cantidad) {\n  return precio * cantidad;\n}`, dice: 'Avisa del nombre que puede faltar y de los dos parámetros sin tipo.' },
+  { v: '"noImplicitAny": false', opciones: { noImplicitAny: false }, espera: [18048], codigo: `const nombres = ['Ana', 'Leo'];\nconst eva = nombres.find((n) => n === 'Eva');\nconsole.log(eva.toUpperCase());\n\nfunction total(precio, cantidad) {\n  return precio * cantidad;\n}`, dice: 'Apagaste una pieza. `precio` y `cantidad` son `any`: nadie los revisa.' },
+  { v: '"strict": false', opciones: { strict: false }, codigo: `const nombres = ['Ana', 'Leo'];\nconst eva = nombres.find((n) => n === 'Eva');\nconsole.log(eva.toUpperCase());\n\nfunction total(precio, cantidad) {\n  return precio * cantidad;\n}`, dice: 'Silencio total. Los fallos siguen ahí.' },
+]} />
+
+## La idea
+
+`strict` es el interruptor general de un panel. Detrás hay ocho piezas, y cada una vigila una clase de descuido. Apaga una y mira qué se escapa:
+
+<Interruptores piezas={[
+  { clave: 'strictNullChecks', espera: [18048], hace: '`null` y `undefined` cuentan como tipos aparte. Es la que más fallos evita.', codigo: `const nombres = ['Ana', 'Leo'];\nconst eva = nombres.find((n) => n === 'Eva');\nconsole.log(eva.toUpperCase());` },
+  { clave: 'noImplicitAny', espera: [7006], hace: 'Si TypeScript no puede deducir un tipo, te lo pide en vez de poner `any`.', codigo: `function doble(n) {\n  return n * 2;\n}\nconsole.log(doble('hola'));` },
+  { clave: 'strictPropertyInitialization', espera: [2564], hace: 'Cada propiedad de una clase tiene que recibir su valor en el constructor.', codigo: `class Usuario {\n  nombre: string;\n}\nconst ana = new Usuario();\nconsole.log(ana.nombre.length);` },
+  { clave: 'strictFunctionTypes', espera: [2322], hace: 'Una función que solo acepta textos no vale donde pueden llegar números.', codigo: `type Accion = (dato: string | number) => void;\n\nconst gritar = (texto: string) => {\n  console.log(texto.toUpperCase());\n};\nconst accion: Accion = gritar;\naccion(42);` },
+  { clave: 'strictBindCallApply', espera: [2345], hace: 'Revisa también los argumentos de `call`, `apply` y `bind`.', codigo: `function limpiar(texto: string) {\n  return texto.trim();\n}\nconsole.log(limpiar.call(undefined, 42));` },
+  { clave: 'noImplicitThis', espera: [2683], hace: 'Avisa cuando no se sabe qué es `this`.', codigo: `function total() {\n  return this.precio * 2;\n}\nconsole.log(total());` },
+  { clave: 'useUnknownInCatchVariables', espera: [18046], hace: 'En un `catch` puede llegar cualquier cosa, no solo un `Error`. Te obliga a mirar.', codigo: `try {\n  throw 'sin conexion';\n} catch (error) {\n  console.log(error.message.length);\n}` },
+  { clave: 'strictBuiltinIteratorReturn', espera: [2322], hace: 'Al pedir el próximo valor de un `Set` o un `Map`, puede que ya no queden.', codigo: `const vacio = new Set<string>().values();\nconst uno: string = vacio.next().value;\nconsole.log(uno.toUpperCase());` },
+]} />
+
+### En TypeScript 7 ya viene encendido
+
+Aunque tu `tsconfig.json` no diga nada, `strict` vale `true`. Así es desde la versión 6. Antes era al revés, y por eso casi todas las guías te piden escribirlo. Déjalo escrito: quien lea el archivo lo agradece.
+
+Había una pieza más, `alwaysStrict`. Ya no se puede apagar: si pones `false`, la 7 responde que esa opción se eliminó.
+
+### Lo concreto le gana a lo general
+
+Puedes encender todo y bajar un solo interruptor, en cualquier orden:
+
+```json
+{
+  "compilerOptions": {
+    "strict": true,
+    "strictPropertyInitialization": false
+  }
+}
+```
+
+### Cómo encenderlo en un proyecto que ya existe
+
+Si lo enciendes de golpe pueden salir cientos de errores. Ve por partes:
+
+1. Pon `"strict": true`.
+2. Pon en `false` solo las piezas que dan demasiados errores.
+3. Vuelve a encenderlas de una en una, y arregla lo que salga.
+
+Así el código nuevo ya nace vigilado por todas las demás.
+
+## El código
+
+Son dos archivos y la terminal. Edita el `tsconfig.json`: cambia `strict` a `false`, o agrega `"noImplicitAny": false`.
+
+<Archivos archivo="pedidos.ts" espera={[18048, 7006, 7006]} config={CONFIG} codigo={PEDIDOS} />
+
+Aquí solo cuentan `strict` y sus piezas. Las demás opciones llegan en las próximas lecciones.
+
+## ¿Por qué no compila?
+
+A veces el error no está en tu código, sino en el propio `tsconfig.json`:
+
+```json
+{
+  "compilerOptions": {
+    "strict": false,
+    "strictPropertyInitialization": true
+  }
+}
+```
+
+<div class="msj"><b lang="en">{"error TS5052: Option 'strictPropertyInitialization' cannot be specified without specifying option 'strictNullChecks'."}</b><p>Una pieza necesita a la otra. Sin <code>strictNullChecks</code>, <code>undefined</code> cabe en cualquier tipo, y una propiedad sin valor deja de ser un error. Enciende también <code>strictNullChecks</code>.</p></div>
+
+## Ahora lo entiendes
+
+El programa del principio, con `strict` encendido, te obliga a decidir qué pasa si Eva no está:
+
+```ts
+const nombres = ['Ana', 'Leo'];
+const eva = nombres.find((n) => n === 'Eva');
+console.log(eva?.toUpperCase() ?? 'No está'); // No está
+```
+
+El fallo era el mismo. Cambió **cuándo** te enteras: antes de publicar, y no después.
+
+<Resumen>
+
+## En resumen
+
+- `strict` enciende ocho piezas a la vez.
+- Desde TypeScript 6 viene encendido.
+- Una pieza escrita aparte le gana a `strict`.
+- Apagar una pieza no arregla el fallo: solo lo calla.
+
+<Dibujo slot="dibujo" cual="strict" />
+
+</Resumen>

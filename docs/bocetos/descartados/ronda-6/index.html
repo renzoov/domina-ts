@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>domina-ts: 10 pies de página</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;700;900&family=IBM+Plex+Mono:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="comun/base.css"><link rel="stylesheet" href="comun/cohete.css"><link rel="stylesheet" href="comun/pies.css"><script src="comun/paletas.js"></script><script src="comun/logos.js"></script>
+<style>body{padding:clamp(18px,3vw,48px) 0;background:var(--fondo);--g:clamp(18px,3vw,48px)}.in{padding:0 var(--g)}h1{font-size:clamp(2rem,4vw,3.2rem);margin-bottom:10px}.in p{color:var(--texto2);max-width:68ch}ol{list-style:none;margin-top:44px;display:grid;gap:64px}li h2{color:var(--a1);font-size:1.6rem}.pf{margin:16px 0;border-bottom:2px solid #2f3f9e}</style></head><body><div class="in"><h1>10 pies para domina.ts</h1><p>Están vivos: se mueven y sus enlaces se pueden tocar. El botón enseña cada uno al final de la web.</p></div><ol id="l"></ol>
+<script src="comun/temario.js"></script><script src="comun/base.js"></script><script src="comun/espacio.js"></script><script src="comun/pies.js"></script><script>
+document.getElementById('l').innerHTML = PIES.map((P, i) => `<li><div class="in"><h2>${i + 1}. ${P.n}</h2><p>${P.t}</p></div>${pie(i)}<div class="in"><a class="bt" href="cohete.html?pie=${i + 1}#pie">Verlo en la web</a></div></li>`).join('');
+document.querySelectorAll('.pf').forEach(animaPie);
+</script></body></html>

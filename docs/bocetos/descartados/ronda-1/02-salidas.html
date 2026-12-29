@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boceto</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="comun/base.css">
+<style>
+:root{--fondo:#14171a;--lat:#0b0d0f;--pan:#1f2428;--codf:#0b0d0f;--borde:#ffffff30;--a1:#ffd21f;--a2:#6fd0ff;--a3:#ff8a3d;--sobre:#14120a;--r:3px;--fw:700;--fh:'Barlow Condensed';--ft:Barlow;--fm:'JetBrains Mono';--aut:#0b0d0f}
+.fl{display:inline-grid;place-items:center;position:relative;background:#050607;color:#fff;border-radius:.07em;overflow:hidden}.fl::after{content:'';position:absolute;inset:calc(50% - 1px) 0 auto;height:2px;background:#2b3136}.fl b{font-weight:inherit;color:inherit}.fl.gi b{animation:giro .09s}@keyframes giro{0%{transform:scaleY(.1)}100%{transform:none}}
+/* La portada es el tablero de la estación */
+.hero{grid-template-rows:auto auto auto 1fr;align-items:start;gap:0 50px}.hero .txt{display:contents}.hero .txt>*{position:relative}.hero h1{grid-column:1/-1;margin-bottom:30px;background:#262c31;padding:clamp(10px,1.4vw,22px);border-top:8px solid var(--a1)}.demoh{grid-column:2;grid-row:2/5}.ba{margin-top:0;font-size:1.32rem}
+.fila{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:clamp(3px,.5vw,8px)}.fila+.fila{margin-top:clamp(3px,.5vw,8px)}.fila .fl{font-size:clamp(2.1rem,8.6vw,8.4rem);line-height:1.12}.fila:last-child .fl{color:var(--a1)}
+.panel{border-top:6px solid var(--a1);border-radius:3px}.cab b,.top button,.pro,.bt{text-transform:uppercase;letter-spacing:.02em}.cab b,.top button,.pro,.bt{font-family:var(--fh);font-size:1.2rem}
+.secs>li{border-bottom:1px solid #ffffff1c}.nodo{border-radius:50%}.nu.nu{color:var(--a1)}.kw.kw{color:#6fd0ff}
+.tres{grid-template-columns:1fr;gap:0;border-top:3px solid var(--a1)}.tres li{display:grid;grid-template-columns:1.1fr 1.5fr 1.2fr;gap:26px;align-items:center;border:0;border-bottom:2px solid #000;border-radius:0;padding:18px 20px}.tres h3{font:700 1.65rem/1.1 var(--fh);margin:0}.tres .so{margin:0}
+.lin{grid-template-columns:1fr;gap:6px}.lin button{grid-template-columns:1.1fr 1.7fr auto;align-items:center;border:0;border-left:14px solid var(--c);border-radius:0;background:#050607;padding:18px 22px}.lin b{font-size:2rem;text-transform:uppercase}
+.an{display:flex;gap:1.2vw;justify-content:center;align-items:center}.an .fl{font:700 clamp(5.4rem,23vw,20rem)/1.05 var(--fh);width:.62em;color:var(--a1);box-shadow:0 0 0 .02em #2b3136}
+@keyframes nom{0%{transform:none}3%{transform:scaleY(.05)}6%,100%{transform:none}}.len,.aut h3{text-transform:none}
+.tab7{position:absolute;inset:0;display:grid;grid-template-rows:auto repeat(4,1fr);gap:7px;padding:12px 16px 14px;background:#262c31}.tab7 p,.tab7>div{display:grid;grid-template-columns:6fr .4fr 10fr;gap:6px;align-items:center}.tab7 p{font:600 16px var(--fh);color:var(--a1);text-transform:uppercase;letter-spacing:.04em}.tab7 .pa{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;height:100%}.tab7 .fl{font:700 clamp(15px,1.6vw,23px)/1 var(--fm)}.tab7 .fl b{position:relative;z-index:1}.tab7 .fl::after{height:1px}.tab7 .es .fl{color:#3ee07f}.tab7 .fuera .fl{color:#8f979d}.tab7 .fuera .es .fl{color:#ff7a6e}
+@media(max-width:1100px){.demoh{grid-column:1;grid-row:auto;margin-top:26px}}@media(max-width:900px){.tres li,.lin button{grid-template-columns:1fr;gap:8px}.tab7 .fl{font-size:15px}.tab7 .pa{gap:2px}.tab7{padding:10px}.dib{aspect-ratio:auto;height:236px}}
+</style></head><body><script src="comun/temario.js"></script><script src="comun/base.js"></script><script>
+const celdas = (t, n) => [...t.padEnd(n)].map((c) => `<span class="fl"><b>${c}</b></span>`).join('');
+const LETRAS = 'ABCDEFGHIJKLMNOPRSTU0123456789';
+/** Pasa letras hasta llegar al texto, de izquierda a derecha. */
+function tablero(e, t) {
+  const f = $$('.fl', e), txt = t.padEnd(f.length); let n = 0; clearInterval(e.rj);
+  if (quieto) return f.forEach((x, i) => $('b', x).textContent = txt[i]);
+  e.rj = setInterval(() => { n++; f.forEach((x, i) => { const fin = 4 + i * 2; if (n > fin) return; $('b', x).textContent = n === fin ? txt[i] : LETRAS[Math.random() * 30 | 0]; x.classList.remove('gi'); void x.offsetWidth; x.classList.add('gi'); }); if (n > 4 + f.length * 2) clearInterval(e.rj); }, 65);
+}
+boceto({
+  logo: '<rect width="19" height="40" x="2" y="2" fill="#050607" rx="2"/><rect width="19" height="40" x="23" y="2" fill="#050607" rx="2"/><path stroke="#ffd21f" stroke-width="5" d="M5 13h13M11.500 13v20M39 13H29v9h8v9H26"  fill="none"/><path stroke="#5a646c" stroke-width="1.500" d="M2 22h19M23 22h19"/>',
+  lema: 'Próxima salida: los tipos', panel: 'Control de acceso',
+  titulo: `<span class="oculto">Código sin sorpresas</span><span aria-hidden="true"><span class="fila">${celdas('CÓDIGO SIN', 10)}</span><span class="fila">${celdas('SORPRESAS', 10)}</span></span>`,
+  bajada: 'Antes de salir, todo se revisa: qué dato entra, de qué tipo es y si puede pasar. Lo que no cumple se queda en el tablero, no en la página de tus usuarios.',
+  anio: celdas('2012', 4),
+  nar: `<div class="tab7"><p><span>Tipo</span><i></i><span>Estado</span></p>${TIPOS.map((t, i) => `<div data-t="${i}"><span class="pa">${celdas(t, 6)}</span><i></i><span class="pa es">${celdas('SIGUE', 10)}</span></div>`).join('')}</div>`,
+  estrecha(e, v, a) { $$('[data-t]', e).forEach((f, i) => { if (!!v[i] !== !!a[i]) tablero($('.es', f), v[i] ? 'SIGUE' : 'DESCARTADO'); }); },
+  listo() { const f = $$('.fila'); const va = () => { tablero(f[0], 'CÓDIGO SIN'); tablero(f[1], 'SORPRESAS'); }; va(); const y = $('.an'); let n = 0; if (!quieto) setInterval(() => tablero(y, '2012'), 6000); },
+});
+</script>
+</body></html>

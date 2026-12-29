@@ -22,3 +22,10 @@ pnpm-debug.log*
 
 # jetbrains setting folder
 .idea/
+
+# herramientas de Claude Code
+.claude/
+skills-lock.json
+
+# compilador comprimido: lo crea herramientas/motor.mjs
+public/motor/

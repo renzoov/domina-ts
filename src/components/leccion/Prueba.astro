@@ -1,0 +1,35 @@
+---
+// «Pruébalo»: se cambia una sola cosa y se ve cómo responde el compilador.
+import type { Opciones } from '../../motor/nucleo';
+import { enLinea, pinta } from '../../util/pinta';
+import { corre, revisa, tipoDe } from '../../util/revisa';
+interface Opcion { v: string; codigo: string; dice: string; espera?: number[]; opciones?: Opciones }
+interface Props { titulo: string; opciones: Opcion[]; /** Variable cuyo tipo se enseña */ mira?: string; /** Enseña también lo que escribe al ejecutarse */ corre?: boolean }
+const { titulo, opciones, mira, corre: conSalida } = Astro.props;
+const casos = await Promise.all(opciones.map(async (o) => {
+  const r = await revisa(o.codigo, { espera: o.espera, opciones: o.opciones, donde: `Prueba «${o.v}»` });
+  return { ...o, r, tipo: mira && tipoDe(r, mira).tipo, sale: conSalida ? await corre(r.js) : [] };
+}));
+---
+<div class="panel pb" data-prueba>
+  <div class="cab"><b set:html={enLinea(titulo)} /></div>
+  <div class="seg" role="group" aria-label={titulo.replace(/`/g, '')}>{casos.map((c, i) => <button type="button" aria-pressed={i === 0 ? 'true' : 'false'}>{c.v}</button>)}</div>
+  <div aria-live="polite">
+    {casos.map((c, i) => (
+      <div data-caso hidden={i > 0}>
+        <pre class="cod" tabindex="0"><code set:html={pinta(c.codigo, { errores: c.r.errores })} /></pre>
+        {mira && <p class="queda"><span>{mira}:</span> <b>{c.tipo}</b></p>}
+        <div class="es">{c.r.errores.length ? c.r.errores.map((e) => <p class="fm" lang="en">{e.texto}</p>) : <p class="sn">Sin errores del compilador</p>}{c.sale.map((l) => <p>Al ejecutar: <code class={l.mal ? 'mal' : undefined}>{l.t}</code></p>)}</div>
+        <p class="di" set:html={enLinea(c.dice)} />
+      </div>
+    ))}
+  </div>
+</div>
+<style>.pb{display:grid}.pb>[aria-live]{display:grid}[data-caso] .di{padding-top:0;min-height:0;padding-bottom:16px;color:var(--texto2)}.es .mal{color:var(--no)}</style>
+<script>
+  import { marca, todos } from '../../guiones/comun';
+  todos('[data-prueba]').forEach((p) => {
+    const bs = todos('.seg button', p), cs = todos('[data-caso]', p);
+    bs.forEach((b, i) => { b.onclick = () => { marca(bs, i); cs.forEach((c, k) => { c.hidden = k !== i; }); }; });
+  });
+</script>

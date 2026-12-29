@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://domina-ts.pages.dev/sitemap.xml

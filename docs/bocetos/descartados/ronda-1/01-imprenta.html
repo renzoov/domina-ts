@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boceto</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Zilla+Slab:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="comun/base.css">
+<style>
+:root{--fondo:#2b1a11;--lat:#1c100a;--pan:#3a261a;--codf:#160c07;--borde:#f3d9b045;--a1:#ff5b35;--a2:#ffd08a;--a3:#7fd6bd;--sobre:#1d0a04;--texto2:#f0e0cf;--r:2px;--fh:'Alfa Slab One';--ft:'Zilla Slab';--fm:'IBM Plex Mono';--aut:#1c100a}
+/* La portada es un titular compuesto con tacos de madera */
+.hero{grid-template-rows:auto auto auto 1fr;align-items:start;gap:0 50px}.hero .txt{display:contents}.hero .txt>*{position:relative}.hero h1{grid-column:1/-1;font-size:clamp(2.7rem,8.1vw,8.6rem);line-height:1;margin-bottom:34px}.demoh{grid-column:2;grid-row:2/5}.ba{margin-top:0;font-size:1.35rem}
+.taco{display:inline-grid;place-items:center;min-width:.72em;padding:.04em .1em .2em;margin:0 .02em .06em 0;background:#d9a866;color:#2b1408;box-shadow:inset 0 -.06em #8f5f2b,inset 0 0 0 1px #7a4d20;transform:rotate(var(--g1))}.taco.b{background:#1b0f09;color:#f3d9b0;box-shadow:inset 0 -.06em #000,inset 0 0 0 1px #6b4a30}.taco.r{background:var(--a1);color:#260b04;box-shadow:inset 0 -.06em #9c2b12}.pal{display:inline-block;white-space:nowrap;margin-right:.22em}
+.panel{border:0;outline:2px solid #8f5f2b;border-radius:0}.cab{background:#d9a866;color:#2b1408}.cab span{color:#4a2208;font-weight:700}
+.marca{border-bottom:6px double #8f5f2b;padding-bottom:14px}.nodo{border-radius:0;width:12px;height:16px}
+.blo h2,.cuerpo h2{border-bottom:6px double #8f5f2b;padding-bottom:10px}
+.tres{gap:0;border:2px solid #8f5f2b}.tres li{border:0;border-radius:0;background:none}.tres li+li{border-left:2px solid #8f5f2b}.tres h3{font:400 1.45rem/1.15 var(--fh)}
+.lin button{background:var(--c);color:#1d0a04;border:0;box-shadow:inset 0 -9px #0004;padding-bottom:32px}.lin button b,.lin button span{color:#1d0a04}.lin button:hover{filter:brightness(1.12)}
+.an{display:flex;justify-content:center;align-items:center;gap:1.4vw}.an b{font:400 clamp(4.6rem,20vw,17rem)/1 var(--fh);background:#d9a866;color:#2b1408;padding:.02em .1em .1em;box-shadow:inset 0 -.05em #8f5f2b;animation:prensa 5s calc(var(--i)*.22s) infinite both}
+@keyframes prensa{0%,12%{transform:translateY(-22%);background:#d9a866}22%,82%{transform:none;background:#ff5b35}100%{transform:translateY(-22%);background:#d9a866}}
+@keyframes nom{0%,8%{transform:translateY(-.2em)}14%,100%{transform:none}}
+.t1 rect{fill:#d9a866;transition:fill .5s}.t1 .som{fill:#8f5f2b}.t1 text{fill:#2b1408}.t1.on rect:not(.som){fill:#ff5b35}.t1.fuera{transform:translateY(46px)}.t1.fuera rect:not(.som){fill:#6d5136}.t1.fuera .som{fill:#4a3420}.t1.fuera text{fill:#fff}.imp.fuera{opacity:.13}
+@media(max-width:1100px){.demoh{grid-column:1;grid-row:auto;margin-top:26px}.tres li+li{border-left:0;border-top:2px solid #8f5f2b}}
+@media(min-width:901px) and (max-width:1100px){.tres li+li{border-top:0;border-left:2px solid #8f5f2b}}
+</style></head><body><script src="comun/temario.js"></script><script src="comun/base.js"></script><script>
+const titular = (t) => `<span class="oculto">${t.join(' ')}</span><span aria-hidden="true">${t.map((p, j) => `<span class="pal">${[...p].map((c, i) => `<span class="taco ${j === t.length - 1 ? 'r' : (i * 3 + j) % 4 === 1 ? 'b' : ''}" style="--g1:${((i * 7 + j * 5) % 5 - 2) * .5}deg">${c}</span>`).join('')}</span>`).join(' ')}</span>`;
+boceto({
+  logo: '<path fill="#d9a866" d="M4 3h36v38H4z"/><path fill="#8f5f2b" d="M4 36h36v5H4z"/><path fill="#2b1408" d="M9 9h26v8h-4l-1-3h-4v15h3v4H15v-4h3V14h-4l-1 3H9z"/>',
+  lema: 'Cada letra en su caja', titulo: titular(['Cada', 'dato', 'con', 'su', 'tipo']), panel: 'Prueba de imprenta',
+  bajada: 'En una imprenta, una pieza equivocada se nota antes de imprimir mil copias. TypeScript hace eso con tu código: revisa cada dato antes de ejecutarlo.',
+  anio: [...'2012'].map((c, i) => `<b style="--i:${i}">${c}</b>`).join(''),
+  nar: `<svg viewBox="0 0 600 300"><path fill="#f3e3c8" d="M20 18h560v84H20z"/><path stroke="#c9ab7d" stroke-dasharray="3 7" d="M30 88h540"/>${TIPOS.map((t, i) => `<g class="imp" data-t="${i}"><text x="${90 + i * 140}" y="72" text-anchor="middle" font-size="29" fill="#c4300f">${t}</text></g>`).join('')}${TIPOS.map((t, i) => `<g class="t1 on" data-t="${i}"><path fill="none"/><rect x="${24 + i * 140}" y="136" width="132" height="94"/><rect class="som" x="${24 + i * 140}" y="218" width="132" height="12"/><text x="${90 + i * 140}" y="187" text-anchor="middle" font-size="29">${t}</text></g>`).join('')}<path fill="#9aa0a3" d="M8 284h584v10H8zM8 122h10v172H8z"/></svg>`,
+});
+</script>
+</body></html>

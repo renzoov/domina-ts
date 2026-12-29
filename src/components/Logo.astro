@@ -1,0 +1,5 @@
+---
+import { logo } from '../util/logo';
+const { tam = 48 } = Astro.props;
+---
+<Fragment set:html={logo(tam)} />

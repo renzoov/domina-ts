@@ -1,0 +1,10 @@
+---
+// Los bloques ```ts, ```json y ```txt de las lecciones. Los de TypeScript tienen que compilar.
+import { escapar, pinta, pintaJson } from '../../util/pinta';
+import { revisa } from '../../util/revisa';
+const h = await Astro.slots.render('default');
+const texto = h.replace(/<[^>]+>/g, '').replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\n$/, '');
+const ts = /language-ts/.test(h);
+if (ts) await revisa(texto, { donde: 'Bloque' });
+---
+<pre class="cod" tabindex="0"><code set:html={ts ? pinta(texto) : /language-json/.test(h) ? pintaJson(texto) : escapar(texto)} /></pre>

@@ -1,0 +1,11 @@
+/* Formas propias de Cohete */
+.nodo{border-radius:50% 50% 4px 4px;width:11px;height:16px;margin-left:2px}.hecha .nodo{background:var(--ca)}.hecha .nodo::after{content:'';position:absolute;left:2px;top:14px;border:2.500px solid #0000;border-top:6px solid var(--a2);border-bottom:0}
+.top button,.pro{border-radius:10px 26px 26px 10px;padding-right:22px}.bt{border-radius:12px 28px 28px 12px;padding-right:24px}.panel,.au,.tres li,.lin button{border-width:2px;border-radius:22px}.fich button{border-radius:12px 24px 24px 12px}
+@keyframes nom{0%,70%,100%{transform:none}10%{transform:translateY(-.22em)}20%{transform:none}}
+@media(max-width:1350px){.hero>.escena{display:none}}
+.hero h1{font-size:calc(clamp(2.4rem,4.1vw,4.3rem)*var(--tam))}.lec h1{font-size:calc(clamp(2.1rem,3.3vw,3.2rem)*var(--tam))}.blo h2,.au h2{font-size:calc(clamp(1.7rem,2.5vw,2.4rem)*var(--tam))}.len{font-size:calc(clamp(2.2rem,3.8vw,3.7rem)*var(--tam))}.aut h3{font-size:calc(clamp(1.8rem,2.9vw,2.8rem)*var(--tam))}
+.hero em{color:var(--em)}.marca{font-size:calc(1.35rem*var(--tam))}
+/* Iguala el tamaño visible del código entre letras */
+code,pre,.queda,.tip,.seg button{font-size-adjust:.52}
+@media(max-width:900px){.nb{flex-wrap:wrap}.nb a{flex:1 1 auto;text-align:center}.marca{font-size:calc(1.12rem*var(--tam));gap:8px}.lat .abrir{padding:4px 8px}}
+@media(max-width:900px){.lat{inset:0 auto auto 0}}

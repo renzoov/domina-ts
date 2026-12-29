@@ -1,0 +1,57 @@
+---
+// Panel de `strict`: al apagar una pieza, el error desaparece y el fallo llega al ejecutar.
+import { PIEZAS } from '../../motor/config';
+import { enLinea, pinta } from '../../util/pinta';
+import { corre, revisa } from '../../util/revisa';
+interface Props { piezas: { clave: string; hace: string; codigo: string; espera: number[] }[] }
+const { piezas } = Astro.props;
+if (piezas.map((p) => p.clave).sort().join() !== [...PIEZAS].sort().join()) throw new Error('Interruptores: faltan o sobran piezas de strict');
+const ps = await Promise.all(piezas.map(async (p) => {
+  const con = await revisa(p.codigo, { espera: p.espera, donde: p.clave });
+  await revisa(p.codigo, { opciones: { [p.clave]: false }, donde: `${p.clave} apagada` });
+  await revisa(p.codigo, { opciones: { strict: false }, donde: `${p.clave} sin strict` });
+  const sale = await corre(con.js);
+  if (!sale.length) throw new Error(`${p.clave}: el ejemplo no escribe nada`);
+  return { ...p, con, sale };
+}));
+---
+<div class="panel" data-interruptores>
+  <div class="cab"><b>Panel de strict</b><span data-cuantas>{ps.length} de {ps.length} encendidas</span></div>
+  <div class="pan">
+    <div class="lis">
+      <label class="maes"><input type="checkbox" role="switch" checked data-todas /><i></i><b>strict</b><small>las enciende todas</small></label>
+      {ps.map((p, i) => <div class:list={['fi-l', { on: i === 0 }]}><label><input type="checkbox" role="switch" checked data-pieza={i} aria-label={p.clave} /><i></i></label><button type="button" data-ver={i} aria-pressed={i === 0 ? 'true' : 'false'} set:html={p.clave.replace(/(?=[A-Z])/g, '<wbr>')} /></div>)}
+    </div>
+    <div class="mir" aria-live="polite">
+      {ps.map((p, i) => <div data-hoja hidden={i > 0}>
+        <p class="hace" set:html={enLinea(p.hace)} />
+        <div data-si><pre class="cod" tabindex="0"><code set:html={pinta(p.codigo, { errores: p.con.errores })} /></pre>{p.con.errores.map((e) => <p class="fm" lang="en">{e.texto}</p>)}</div>
+        <div data-no hidden><pre class="cod" tabindex="0"><code set:html={pinta(p.codigo)} /></pre><p class="cae"><b>El compilador calla.</b> Y al ejecutar:</p><p class="fm">{p.sale.map((l) => l.t).join('\n')}</p></div>
+      </div>)}
+    </div>
+  </div>
+</div>
+<style>
+  .pan{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}.lis{padding:12px;border-right:1px solid var(--borde)}label{display:flex;align-items:center;cursor:pointer;min-height:44px;gap:10px}.maes{padding:4px 8px;border-bottom:1px solid var(--borde);margin-bottom:8px;flex-wrap:wrap}.maes b{font:700 1.1rem var(--fm);color:var(--a1)}.maes small{color:var(--texto2);font-size:14px}
+  input{position:absolute;opacity:0;width:1px;height:1px}i{position:relative;flex:none;width:44px;height:24px;border-radius:14px;background:#3a3f63;transition:background .25s}i::after{content:"";position:absolute;left:4px;top:4px;width:22px;height:16px;border-radius:3px 9px 9px 3px;background:#b9bede;transition:transform .25s,background .25s}:checked+i{background:var(--a1)}:checked+i::after{transform:translateX(14px);background:#fff}:focus-visible+i{outline:3px solid var(--a2);outline-offset:3px}
+  .fi-l{display:flex;align-items:center;gap:6px;padding:0 8px;border-radius:12px}.fi-l.on{background:#ffffff17}.fi-l button{flex:1;min-height:44px;border:0;background:none;text-align:left;font:600 14px var(--fm);overflow-wrap:normal;line-height:1.3;color:var(--texto2)}.fi-l.on button,.fi-l button:hover{color:var(--a2)}
+  .mir{padding:16px 18px;min-height:390px}.hace{margin-bottom:12px}.cod{border-radius:var(--r);font-size:14px;padding:12px 14px}.fm{margin-top:12px;font-size:14px}.cae{margin-top:12px}.cae b{color:var(--a2)}
+  @media(max-width:760px){.pan{grid-template-columns:minmax(0,1fr)}.lis{border-right:0;border-bottom:1px solid var(--borde)}.mir{min-height:0}}
+</style>
+<script>
+  import { marca, todos, uno } from '../../guiones/comun';
+  todos('[data-interruptores]').forEach((c) => {
+    const todas = uno<HTMLInputElement>('[data-todas]', c), ps = todos<HTMLInputElement>('[data-pieza]', c), vs = todos('[data-ver]', c), hojas = todos('[data-hoja]', c);
+    const ver = (n: number) => { marca(vs, n); vs.forEach((v, i) => v.parentElement!.classList.toggle('on', i === n)); hojas.forEach((h, i) => { h.hidden = i !== n; }); };
+    const alDia = () => {
+      const n = ps.filter((p) => p.checked).length;
+      todas.checked = n === ps.length; todas.indeterminate = n > 0 && n < ps.length;
+      uno('[data-cuantas]', c).textContent = `${n} de ${ps.length} encendidas`;
+      hojas.forEach((h, i) => { uno('[data-si]', h).hidden = !ps[i].checked; uno('[data-no]', h).hidden = ps[i].checked; });
+    };
+    ps.forEach((p, i) => { p.onchange = () => { ver(i); alDia(); }; });
+    vs.forEach((v, i) => { v.onclick = () => ver(i); });
+    todas.onchange = () => { ps.forEach((p) => { p.checked = todas.checked; }); alDia(); };
+    alDia();
+  });
+</script>

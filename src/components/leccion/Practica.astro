@@ -1,0 +1,42 @@
+---
+import type { Ejercicio } from '../../content.config';
+import { enLinea, pinta } from '../../util/pinta';
+import { resolver } from '../../util/ejercicios';
+interface Props { leccion: string; ejercicios: Ejercicio[] }
+const { leccion, ejercicios } = Astro.props;
+const NOMBRE = { opciones: 'Elige la respuesta', compilador: 'Sé el compilador', compila: 'Haz que compile', tipos: 'Reto de tipos', detective: 'Detective' };
+const es = await Promise.all(ejercicios.map(async (e) => ({ e, d: await resolver(e) as any })));
+/** Marca con un número las variables por las que se pregunta. */
+const conMarcas = (c: string, ps: { ini: number; fin: number }[]) => { let h = '', i = 0; ps.map((p, n) => ({ ...p, n })).sort((a, b) => a.ini - b.ini).forEach((p) => { h += pinta(c.slice(i, p.ini)) + `<span class="pq" data-n="${p.n + 1}">${pinta(c.slice(p.ini, p.fin))}</span>`; i = p.fin; }); return h + pinta(c.slice(i)); };
+---
+<aside class="prac panel" aria-label="Ejercicios de la lección" data-practica={leccion}>
+  <div class="cab"><h2>¡A practicar!</h2><span data-cuenta aria-live="polite">0 de {es.length}</span></div>
+  <div class="fich" role="tablist" aria-label="Ejercicios">{es.map(({ e }, i) => <button type="button" role="tab" id={`tab-${e.id}`} aria-controls={`ej-${e.id}`} aria-selected={i === 0 ? 'true' : 'false'} aria-label={`Ejercicio ${i + 1}`} disabled={i > 0}>{i + 1}</button>)}</div>
+  {es.map(({ e, d }, i) => (
+    <div class="ej" role="tabpanel" id={`ej-${e.id}`} aria-labelledby={`tab-${e.id}`} hidden={i > 0} data-ej={e.id} data-tipo={e.tipo} data-bien={enLinea(e.bien)} data-mal={enLinea(e.mal)} data-datos={JSON.stringify(d)}>
+      <h3>{NOMBRE[e.tipo]}</h3>
+      <p set:html={enLinea(e.enunciado)} />
+      {e.tipo === 'opciones' && <>
+        {e.codigo && <pre class="cod" tabindex="0"><code set:html={pinta(e.codigo)} /></pre>}
+        <div class="ops">{e.opciones.map((o) => <button type="button" set:html={enLinea(o)} />)}</div>
+      </>}
+      {e.tipo === 'compilador' && <>
+        <pre class="cod" tabindex="0"><code set:html={conMarcas(e.codigo, d.preguntas)} /></pre>
+        <ul class="ya"></ul>
+        <fieldset class="ops"><legend></legend></fieldset>
+      </>}
+      {e.tipo === 'detective' && <>
+        <pre class="cod lineas"><code>{e.codigo.split('\n').map((l, n) => <button type="button" class="li-b" aria-label={`Línea ${n + 1}: ${l}`} set:html={pinta(l) || ' '} />)}</code></pre>
+        <p class="pru">Al ejecutar: <code>{e.salida}</code></p>
+      </>}
+      {(e.tipo === 'compila' || e.tipo === 'tipos') && <>
+        <div class="ed"><div data-editor><pre class="cod" tabindex="0"><code set:html={pinta(e.inicio)} /></pre></div><div class="signos" role="group" aria-label="Signos para escribir" data-signos hidden>{[...'{}<>:;|&=?[]()'].map((s) => <button type="button">{s}</button>)}</div></div>
+        {e.tipo === 'compila' ? <p class="pru">Tiene que escribir: <code>{e.salida.replace(/\n/g, ' · ')}</code></p> : <ul class="prs">{e.pruebas.map((p) => <li>{p.si} → {p.da}</li>)}</ul>}
+        <div class="bts"><button type="button" class="bt" data-abrir>Escribir</button><button type="button" class="bt" data-comprobar hidden>Comprobar</button><button type="button" class="bt d" data-solucion hidden>Ver una solución</button><div class="car" data-carga role="status"></div></div>
+      </>}
+      <div class="nota" role="status"></div>
+      <button type="button" class="bt" data-sig disabled>Acierta para continuar</button>
+    </div>
+  ))}
+</aside>
+<script>import '../../guiones/practica';</script>

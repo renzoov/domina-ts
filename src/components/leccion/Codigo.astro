@@ -1,0 +1,14 @@
+---
+// Código que se lee: subraya los errores y pone debajo el mensaje verdadero del compilador.
+import type { Opciones } from '../../motor/nucleo';
+import { pinta } from '../../util/pinta';
+import { revisa } from '../../util/revisa';
+interface Props { codigo: string; /** Códigos de error que debe dar */ espera?: number[]; opciones?: Opciones }
+const { codigo, espera = [], opciones } = Astro.props;
+const { errores } = await revisa(codigo, { espera, opciones, donde: 'Codigo' });
+const hay = Astro.slots.has('default');
+---
+<div class="cb">
+  <pre class="cod" tabindex="0"><code set:html={pinta(codigo, { errores })} /></pre>
+  {errores.length > 0 && <div class="msj">{errores.map((e) => <b lang="en">{e.texto}</b>)}{hay && <slot />}</div>}
+</div>

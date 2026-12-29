@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boceto</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Figtree:wght@400;600;700&family=Source+Code+Pro:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="comun/base.css">
+<style>
+:root{--fondo:#241500;--lat:#ffb000;--pan:#3b2500;--codf:#140b00;--borde:#ffc84a45;--a1:#ffb000;--a2:#ffd968;--a3:#ff8a4a;--sobre:#241500;--texto2:#f3e4c4;--r:12px;--fw:800;--fh:'Baloo 2';--ft:Figtree;--fm:'Source Code Pro';--aut:#140b00}
+h1,h2{letter-spacing:-.01em}
+/* El menú es miel: letra oscura sobre ámbar */
+.lat{color:#241500;scrollbar-color:#241500 #ffb000;--borde:#24150055}.lat .marca b,.lat .marca small,.lat .lt,.lat .ln,.lat .co,.lat .nu.nu,.lat .cam p,.lat .les a{color:#241500}.lat .ln,.lat .co,.lat .les a{font-weight:600}.lat .av{background:#24150040}.lat .av i{background:#241500}.lat .busca{background:#ffd05a;color:#241500;font-weight:600}.lat .les [aria-current]{background:#241500;color:#ffd968}.lat .cam a{background:#ffc53a;font-weight:600}.lat summary{font-weight:600}.lat summary:hover,.lat .les a:hover{background:#ffd05a}.lat .les [aria-current]:hover{background:#241500}
+.nodo{width:16px;height:18px;border:0;border-radius:0;background:#24150040;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}.hecha .nodo{background:#241500}
+.hero{padding-top:120px;min-height:760px}.hero h1{font-size:clamp(3rem,5.6vw,6.1rem);line-height:.98}.goteo{position:absolute;inset:0 0 auto;width:100%;height:170px!important}.gota{animation:gota 5s ease-in infinite}@keyframes gota{0%,55%{transform:none;opacity:1}90%{transform:translateY(420px);opacity:1}91%,100%{transform:translateY(420px);opacity:0}}
+.top{background:#ffb000}.top button,.pro{background:#ffd05a;color:#241500;border-color:#24150055}.top [aria-pressed=true]{background:#241500;border-color:#241500;color:#ffd968}
+.panel{border:3px solid #ffb000;border-radius:18px}.cab b{font-size:1.3rem}
+.tres{gap:14px}.tres li{border:0;border-radius:0;background:var(--c);color:#241500;clip-path:polygon(50% 0,100% 15%,100% 85%,50% 100%,0 85%,0 15%);padding:74px 34px 78px;text-align:center;min-height:400px;align-content:center}.tres li .so,.tres li *{color:#241500}.tres h3{font:800 1.6rem/1.1 var(--fh)}.tres p code{font-weight:700}
+.lin{align-items:stretch}.lin button{border:0;border-radius:18px;background:var(--c);padding-bottom:40px}.lin button *,.lin button b{color:#241500}.lin b{font-size:1.8rem}.lin button:hover{background:var(--c);filter:brightness(1.1)}
+@keyframes nom{0%,3%{transform:none}8%{transform:translateY(-.13em) rotate(5deg)}13%{transform:translateY(.05em) rotate(-4deg)}18%,100%{transform:none}}
+.niv{transition:transform .9s cubic-bezier(.3,.7,.2,1)}.fuera .niv{transform:translateY(150px)}.hx{fill:#140b00;stroke:#ffd968;stroke-width:7;transition:stroke .5s}.fuera .hx{stroke:#7a5a1c}.dib text{fill:#241500;transition:fill .5s}.fuera text{fill:#d9c08a}
+@media(max-width:900px){.tres li{min-height:0;padding:70px 26px}.lat .busca{margin-top:6px}.lat.ab{max-height:100vh}.hero{padding-top:110px}.goteo{height:120px!important}}
+</style></head><body><script src="comun/temario.js"></script><script src="comun/base.js"></script><script>
+const hx = (cx, cy, r) => 'M' + Array.from({ length: 6 }, (_, i) => { const a = i / 6 * TAU + TAU / 12; return `${(cx + Math.cos(a) * r).toFixed(1)} ${(cy + Math.sin(a) * r).toFixed(1)}`; }).join('L') + 'z';
+const hexa = (x, cx, cy, r) => { x.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + TAU / 12; x.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } x.closePath(); };
+boceto({
+  logo: `<path fill="#241500" d="${hx(22, 22, 21)}"/><path fill="none" stroke="#ffd968" stroke-width="5" d="M12 15h20M22 15v18"/>`,
+  lema: 'Cada celda, su contenido', titulo: 'Un sitio para <em>cada dato</em>', panel: 'Celda de prueba',
+  bajada: 'En un panal, cada celda guarda una sola cosa. En TypeScript, también: le dices qué guarda cada variable y nadie mete otra cosa por error.',
+  escena: `<canvas id="ec"></canvas><svg class="goteo" viewBox="0 0 1200 170" preserveAspectRatio="none"><path class="gota" fill="#ffb000" d="M612 96c10 18 16 26 16 36a16 16 0 0 1-32 0c0-10 6-18 16-36z"/><path fill="#ffb000" d="M0 0h1200v34c-40 0-34 62-62 62s-20-54-60-54-30 96-64 96-24-84-70-84-40 26-72 26-34-44-78-44-28 74-58 74-26-60-64-60-32 72-60 72-22-86-66-86-34 34-66 34-30-28-70-28-32 58-60 58-24-48-62-48-34 20-60 20-30-22-54-22-30 18-74 18z"/></svg>`,
+  anio: '<canvas id="an"></canvas>',
+  nar: `<svg viewBox="0 0 600 300"><defs>${TIPOS.map((_, i) => `<clipPath id="IDc${i}"><path d="${hx(87 + i * 142, 150, 78)}"/></clipPath>`).join('')}</defs>${TIPOS.map((t, i) => { const c = 87 + i * 142; return `<g data-t="${i}"><path class="hx" d="${hx(c, 150, 78)}"/><g clip-path="url(#IDc${i})"><g class="niv"><path fill="#ffb000" d="M${c - 80} 92q20-12 40 0t40 0 40 0 40 0V300h-160z"/><path fill="#ffd968" d="M${c - 80} 92q20-12 40 0t40 0 40 0 40 0v9q-20 12-40 0t-40 0-40 0-40 0z"/></g></g><text x="${c}" y="160" text-anchor="middle" font-size="29">${t}</text></g>`; }).join('')}</svg>`,
+  listo() {
+    $$('.dib').forEach((d, k) => { d.innerHTML = d.innerHTML.replace(/IDc/g, 'c' + k); });
+    lienzo($('#ec'), (x, w, h, t) => { const r = 58, an = r * Math.sqrt(3); for (let f = 0; f * r * 1.5 < h + r; f++) for (let c = 0; c * an < w + an; c++) { const cx = c * an + (f % 2 ? an / 2 : 0), cy = f * r * 1.5, d = cx / w; if (w > 900 && d < .5 && cy > 110 && cy < h - 90) continue; const n = Math.max(0, Math.sin(t * .5 + c * 1.3 + f * 2.1)); hexa(x, cx, cy, r - 4); x.fillStyle = w > 900 ? `rgb(${50 + n * 95},${31 + n * 58},0)` : '#2f1c00'; x.fill(); } });
+    let pts = null, pw = 0, R = 8;
+    lienzo($('#an'), (x, w, h, t) => { if (pw !== w) { pw = w; R = Math.max(4.2, w / 135); const o = document.createElement('canvas'); o.width = w; o.height = h; const y = o.getContext('2d', { willReadFrequently: true }); molde(y, w, h, '2012', "'Baloo 2'", '#fff'); const D = y.getImageData(0, 0, w, h).data; pts = []; const an = R * Math.sqrt(3); for (let f = 0; f * R * 1.5 < h; f++) for (let c = 0; c * an < w; c++) { const px = c * an + (f % 2 ? an / 2 : 0), py = f * R * 1.5; if (D[((py | 0) * (w | 0) + (px | 0)) * 4 + 3] > 120) pts.push([px, py]); } }
+      pts.forEach(([a, b]) => { const n = .5 + .5 * Math.sin(t * 1.3 - a / w * 7 + b / h * 2); hexa(x, a, b, R * .92); x.fillStyle = n > .5 ? '#ffb000' : n > .22 ? '#e08600' : '#a85a00'; x.fill(); if (n > .9) { hexa(x, a, b, R * .5); x.fillStyle = '#ffe9a8'; x.fill(); } }); });
+  },
+});
+</script>
+</body></html>

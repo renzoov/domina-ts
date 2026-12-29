@@ -1,0 +1,243 @@
+---
+minutos: 12
+cabecera: 'Estrechar: de muchos tipos a uno'
+pregunta: 'Una variable puede ser cuatro cosas distintas. Con cada pregunta que le haces, TypeScript descarta las que ya no pueden ser.'
+resumen: Cómo TypeScript descarta tipos con typeof, in, instanceof e igualdad, paso a paso y con un editor para probarlo.
+ejercicios:
+  - id: objeto
+    tipo: opciones
+    enunciado: 'Dentro de este `if`, ¿qué puede ser `dato`?'
+    codigo: |-
+      function ver(dato: string | Date | null) {
+        if (typeof dato === 'object') {
+          return dato;
+        }
+      }
+    opciones: ['`Date`', '`Date | null`', '`null`', '`string`']
+    correcta: 1
+    bien: 'En JavaScript, `typeof null` también da `''object''`. Por eso `null` se cuela.'
+    mal: '¿Qué responde JavaScript a `typeof null`?'
+  - id: compilador
+    tipo: compilador
+    enunciado: 'Lee de arriba abajo y di qué tipo queda en cada punto.'
+    codigo: |-
+      function largo(x: string | string[] | undefined) {
+        if (x === undefined) return 0;
+        console.log(x);
+        if (typeof x === 'string') return x.length;
+        return x.length;
+      }
+    preguntas:
+      - { nombre: x, vez: 3, opciones: ['string', 'string | string[]', 'string | string[] | undefined'] }
+      - { nombre: x, vez: 5, opciones: ['string', 'string[]', 'never'] }
+      - { nombre: x, vez: 6, opciones: ['string', 'undefined', 'string[]'] }
+    bien: 'Cada `return` se lleva un tipo. Al final solo queda la lista.'
+    mal: 'Mira qué tipos ya salieron de la función con un `return`.'
+  - id: compila
+    tipo: compila
+    enunciado: 'Un pez nada y un ave vuela. Escribe la condición que falta para que compile.'
+    inicio: |-
+      interface Pez { nadar(): string }
+      interface Ave { volar(): string }
+
+      function mover(animal: Pez | Ave) {
+        if (true) {
+          return animal.nadar();
+        }
+        return animal.volar();
+      }
+    solucion: |-
+      interface Pez { nadar(): string }
+      interface Ave { volar(): string }
+
+      function mover(animal: Pez | Ave) {
+        if ('nadar' in animal) {
+          return animal.nadar();
+        }
+        return animal.volar();
+      }
+    prueba: |-
+      console.log(mover({ nadar: () => 'nada' }));
+      console.log(mover({ volar: () => 'vuela' }));
+    salida: "nada\nvuela"
+    pistas:
+      - '`Pez` es una `interface`: no existe al ejecutar, así que `instanceof` no sirve.'
+      - '¿Qué propiedad tiene un pez que un ave no tiene?'
+      - 'La pregunta empieza así: `''nadar'' in`…'
+    bien: '`Pez` es solo un tipo y se borra. La propiedad `nadar`, no.'
+    mal: 'Pregunta por algo que exista al ejecutar.'
+  - id: detective
+    tipo: detective
+    enunciado: 'El pan es gratis y cuesta `0`, pero la función responde «Sin precio». Toca la línea culpable.'
+    codigo: |-
+      function precio(valor: number | null) {
+        if (!valor) return 'Sin precio';
+        return valor.toFixed(2);
+      }
+      console.log(precio(0));
+    linea: 2
+    salida: Sin precio
+    bien: '`0` cuenta como falso, igual que `null`. Pregunta `valor === null`. Es el tema de la próxima lección.'
+    mal: '¿En qué línea se decide que no hay precio?'
+---
+
+{/* Código de los ejemplos: aquí arriba conserva su sangría */}
+export const GRITAR = `function gritar(texto: string | null) {
+  return texto.toUpperCase();
+}`;
+export const MOSTRAR = `function mostrar(dato: string | number | Date | null) {
+  if (dato === null) {
+    return 'Sin dato';
+  }
+  // aquí null ya no llega
+  if (typeof dato === 'string') {
+    return dato.toUpperCase();
+  }
+  // aquí string ya no llega
+  if (dato instanceof Date) {
+    return dato.getFullYear();
+  }
+  return dato.toFixed(2);
+}`;
+export const DIA = `function dia(fecha: string | Date | null) {
+  if (typeof fecha === 'object') {
+    return fecha.getDate();
+  }
+}`;
+export const MOVER = `interface Pez { nombre: string; nadar(): string }
+interface Ave { nombre: string; volar(): string }
+
+function mover(animal: Pez | Ave) {
+  if ('nadar' in animal) {
+    return animal.nadar();
+  }
+  return animal.volar();
+}
+
+const nemo: Pez = { nombre: 'Nemo', nadar: () => 'Nemo nada' };
+const piolin: Ave = { nombre: 'Piolin', volar: () => 'Piolin vuela' };
+
+console.log(mover(nemo));
+console.log(mover(piolin));`;
+export const LARGO = `function largo(dato: string | number | Date) {
+  if (typeof dato !== 'string') {
+    return dato.getFullYear();
+  }
+  return dato.length;
+}`;
+export const SALUDAR = `interface Usuario { nombre: string }
+
+function saludar(quien: Usuario | string) {
+  if (quien instanceof Usuario) {
+    return 'Hola';
+  }
+}`;
+
+## Míralo
+
+Esta función va bien con `'hola'`. Con `null`, rompe la página. TypeScript lo ve antes de que pase.
+
+<Codigo espera={[18047]} codigo={GRITAR}>
+  <p>«<code>texto</code> puede ser <code>null</code>», y <code>null</code> no tiene <code>toUpperCase</code>.</p>
+</Codigo>
+
+## Pruébalo
+
+Cambia solo la pregunta y mira qué queda dentro del `if`.
+
+<Etapas preguntas={[
+  { v: 'Sin comprobar', dice: 'Nada se ha comprobado: siguen los cuatro. Si llamas a `toFixed`, el compilador se queja.' },
+  { v: '=== null', si: 'dato === null', dice: 'La igualdad separa un valor exacto. Es la forma más clara de quitar `null`.' },
+  { v: 'typeof', si: "typeof dato === 'string'", dice: '`typeof` sirve para los valores simples: textos, números, booleanos…' },
+  { v: 'instanceof', si: 'dato instanceof Date', dice: '`instanceof` sirve para lo que se crea con una clase, como `Date`.' },
+]} />
+
+## La idea
+
+El compilador lee tu código de arriba abajo y lleva una lista de lo que `dato` puede ser. Cada comprobación tacha algo de esa lista. A eso se le llama **estrechar**, en inglés *narrowing*.
+
+No cambia el valor: cambia lo que TypeScript *sabe* de él.
+
+<Etapas codigo={MOSTRAR} pasos={[
+  { vez: 1, linea: 1, dice: 'Al entrar, `dato` puede ser cualquiera de los cuatro.' },
+  { vez: 3, linea: 5, dice: 'El `if` de `null` termina con `return`. Aquí abajo, `null` ya no puede llegar.' },
+  { vez: 5, linea: 9, dice: '`typeof dato === \'string\'` se llevó los textos. Quedan dos.' },
+  { vez: 7, linea: 13, dice: '`instanceof Date` se llevó las fechas. Solo queda `number`, y `toFixed` es seguro.' },
+]} />
+
+### Cuatro preguntas que TypeScript entiende
+
+| Pregunta | Úsala con | Ejemplo |
+|---|---|---|
+| `typeof` | Textos, números, booleanos | `typeof dato === 'string'` |
+| `instanceof` | Lo creado con una clase | `dato instanceof Date` |
+| `in` | Objetos con propiedades distintas | `'nadar' in animal` |
+| `===` | Un valor exacto | `dato === null` |
+
+Son JavaScript normal. TypeScript no agrega nada a tu programa: solo aprende de las preguntas que ya haces.
+
+### El `return` también cuenta
+
+Si una rama termina con `return` o con `throw`, lo que entró en ella no sigue bajando. Por eso no hace falta un `else` para cada caso.
+
+```ts
+function anio(dato: string | Date) {
+  if (typeof dato === 'string') return Number(dato);
+  return dato.getFullYear(); // aquí solo llega Date
+}
+```
+
+### Ojo con `typeof null`
+
+En JavaScript, `typeof null` da `'object'`. Es un error de 1995 que ya no se puede corregir sin romper páginas. TypeScript lo sabe y te avisa:
+
+<Codigo espera={[18047]} codigo={DIA}>
+  <p>Al preguntar por <code>'object'</code> pasan <code>Date</code> y también <code>null</code>. Quita <code>null</code> primero, con <code>===</code>.</p>
+</Codigo>
+
+## El código
+
+Toca `animal` en cada línea: su tipo cambia según dónde estés. Después edítalo: cambia `'nadar'` por `'volar'` y mira los errores.
+
+<Editor archivo="mover.ts" codigo={MOVER} />
+
+## Predice
+
+<Predice pregunta="¿Compila?" espera={[2339]} opciones={['Sí: si no es un texto, es una fecha', 'No: falta comprobar algo más']} correcta={1} codigo={LARGO}>
+  <p>Quitaste <code>string</code>, pero quedan dos: <code>number</code> y <code>Date</code>. Un número no tiene <code>getFullYear</code>.</p>
+</Predice>
+
+## ¿Por qué no compila?
+
+Quieres saber si `quien` es un `Usuario`, y parece lógico preguntarlo así:
+
+<Codigo espera={[2693]} codigo={SALUDAR}>
+  <p>«<code>Usuario</code> es solo un tipo, pero aquí lo usas como un valor». Una <code>interface</code> se borra al compilar: al ejecutar no queda ningún <code>Usuario</code> con quien comparar.</p>
+  <p>Pregunta por lo que sí existe: <code>typeof quien === 'string'</code>.</p>
+</Codigo>
+
+## Ahora lo entiendes
+
+La función del principio, con una sola pregunta más:
+
+```ts
+function gritar(texto: string | null) {
+  if (texto === null) return '';
+  return texto.toUpperCase(); // texto: string
+}
+```
+
+Después del `if`, `null` ya no puede llegar a la última línea. El compilador lo sabe porque leyó lo mismo que tú.
+
+<Resumen>
+
+## En resumen
+
+- Una unión es una lista de posibilidades.
+- Cada comprobación tacha las que ya no pueden ser.
+- Tras un `return`, lo que entró en ese `if` no sigue bajando.
+- `instanceof` pide una clase; una `interface` no sirve.
+
+<Dibujo slot="dibujo" cual="estrechar" />
+
+</Resumen>

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boceto</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&family=Figtree:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="comun/base.css">
+<style>
+:root{--fondo:#050b1d;--lat:#040817;--pan:#0a1530;--codf:#040a1b;--a1:#4dffa6;--a2:#5ad1ff;--a3:#ff8ad0;--sobre:#03130d;--texto2:#cfdaf0;--st:#4dffa6;--ty:#5ad1ff;--kw:#c79bff;--nn:#ff8ad0;--r:12px;--fh:Sora;--fw:800;--ft:Figtree;--fm:'JetBrains Mono'}
+.hero em{background:linear-gradient(90deg,#4dffa6,#5ad1ff 55%,#c79bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.nodo{border-radius:2px;width:5px;height:16px;margin-left:4px;border:0;background:linear-gradient(#0000,var(--ca) 80%)!important;box-shadow:0 5px 9px -2px var(--ca);opacity:.5}.hecha .nodo,[open] .nodo{opacity:1}
+.top button{position:relative;border-radius:12px;overflow:hidden}.top button::after{content:'';position:absolute;inset:55% 0 0;background:linear-gradient(#0000,var(--c));opacity:.35}.top [aria-pressed=true]::after{opacity:0}.top button,.pro,.bt{border-radius:12px}
+.les [aria-current]{background:linear-gradient(90deg,var(--a1),var(--a2))}
+@keyframes nom{0%,100%{color:#4dffa6;transform:none}33%{color:#5ad1ff;transform:translateY(-4px)}66%{color:#c79bff;transform:none}}
+</style></head><body><script src="comun/temario.js"></script><script src="comun/base.js"></script>
+<script>
+const C = ['#4dffa6', '#5ad1ff', '#b98cff', '#ff7ac8'];
+const cortina = (x, x0, an, y, alto, c, t, k, a) => { const g = tira(c); for (let i = 0; i < an; i += 3) { const u = i / an, o = Math.sin(u * 7 + t * .7 + k * 2) * alto * .09 + Math.sin(u * 17 - t * .9 + k) * alto * .035, luz = .45 + .55 * Math.abs(Math.sin(u * 11 + t * .55 + k)); x.globalAlpha = a * luz * Math.min(1, u * 5, (1 - u) * 5); const H = alto * (.8 + .2 * Math.sin(u * 23 + t + k)); x.drawImage(g, x0 + i, y + o - H, 3.6, H); } x.globalAlpha = 1; };
+const monte = (x, w, h, y, alto, c, k) => { x.fillStyle = c; x.beginPath(); x.moveTo(0, h); for (let i = 0; i <= 14; i++) x.lineTo(i / 14 * w, y - alto * (i % 2 ? .45 + .55 * fijo(i, k) : .3 * fijo(i, k))); x.lineTo(w, h); x.fill(); };
+boceto({ lema: 'Luz sobre tu código', titulo: 'Ve los tipos <em>encenderse y apagarse</em>', bajada: 'Cada dato lleva varias luces posibles. TypeScript apaga las que ya no pueden ser, y aquí lo ves línea por línea.', panel: 'Cuatro luces en el cielo',
+logo: '<path d="M5 34C9 14 13 30 18 12S28 26 32 8s5 10 7 2v26H5z" fill="#4dffa6"/><path d="M18 36V20c4 8 9 2 14-6v22z" fill="#5ad1ff"/><path d="M2 42l10-12 7 8 8-11 15 15z" fill="#050b1d" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>',
+fondo: (x, w, h, t) => estrellas(x, w, h, t, 120, .8),
+escena(x, w, h, t) { x.globalCompositeOperation = 'lighter'; C.forEach((c, i) => cortina(x, w * (i * .24 - .02), w * .36, h * .8, h * .62, c, t * .7, i, .3)); x.globalCompositeOperation = 'source-over'; monte(x, w, h, h * .93, h * .16, '#0a1838', 5); monte(x, w, h, h, h * .12, '#050b1d', 9); },
+mundo(x, w, h, t, a) { estrellas(x, w, h * .7, t, 50); x.globalCompositeOperation = 'lighter'; C.forEach((c, i) => cortina(x, w * (.25 * i + .005), w * .24, h * .68, h * .66, c, t, i, a[i] * .95)); x.globalCompositeOperation = 'source-over'; monte(x, w, h, h * .84, h * .2, '#10224a', 3); monte(x, w, h, h * .96, h * .18, '#081430', 7); C.forEach((c, i) => { halo(x, w * (.125 + .25 * i), h * .87, w * .12, c, a[i] * .5); rotulo(x, TIPOS[i], w * (.125 + .25 * i), h * .87, c, a[i]); }); },
+anio(x, w, h, t) { x.globalCompositeOperation = 'lighter'; for (const [X, Y, r] of puntos(w, h, 5, FH())) { x.globalAlpha = .3 + .5 * Math.abs(Math.sin(X * .02 + t * .8)); const H = 20 + 12 * Math.sin(X * .05 + t * 1.6); x.drawImage(tira(C[Math.floor(X / w * 4 + Math.sin(t * .4 + Y * .01) + 8) % 4]), X - 2.5, Y - H + 6, 5, H); } } });
+</script></body></html>

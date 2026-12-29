@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boceto</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Space+Grotesk:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="comun/base.css">
+<style>
+:root{--fondo:#15005c;--lat:#0c0038;--pan:#24108a;--codf:#07001f;--borde:#a99bff55;--a1:#7dff4f;--a2:#ffe72e;--a3:#ff7a66;--sobre:#0a1f00;--texto2:#e2dcff;--r:0px;--fw:400;--fh:'Jersey 10';--ft:'Space Grotesk';--fm:'JetBrains Mono';--aut:#07001f}
+.escena canvas,.an canvas{image-rendering:pixelated}
+/* La partida ocupa todo el ancho; el texto va debajo */
+.hero{padding-top:300px;align-items:start}.hero h1{font-size:clamp(4rem,7.8vw,8.2rem);line-height:.82}
+.panel,.lin button,.tres li,.msj,.cam a,.busca,.ops button{border-radius:0}.bt,.top button,.pro{border:0;box-shadow:0 -4px var(--bb,#5b45d6),0 4px var(--bb,#5b45d6),-4px 0 var(--bb,#5b45d6),4px 0 var(--bb,#5b45d6);margin:4px}.bt:not(.d){--bb:var(--a1)}.bt:hover,.top button:hover,.pro:hover{--bb:#fff}.top [aria-pressed=true]{--bb:var(--a1)}
+.panel{border:0;margin:6px;box-shadow:0 -6px #7dff4f,0 6px #7dff4f,-6px 0 #7dff4f,6px 0 #7dff4f}.cab{background:#7dff4f;color:#0a1f00}.cab span{color:#0a1f00;font-weight:700}.cab b{font-size:1.9rem;line-height:1}
+.nodo{border-radius:0;width:14px;height:12px;border:0;background:#5b45d6;clip-path:polygon(0 33%,20% 33%,20% 0,40% 0,40% 33%,60% 33%,60% 0,80% 0,80% 33%,100% 33%,100% 100%,80% 100%,80% 75%,20% 75%,20% 100%,0 100%)}.hecha .nodo{background:var(--a1)}[open] .nodo{background:var(--a2)}.av{height:12px;border:2px solid #fff;background:none}
+.tres{counter-reset:n}.tres li{border:0;border-left:10px solid var(--c);counter-increment:n;padding-left:24px}.tres li::before{content:'Nivel ' counter(n);font:400 1.5rem/1.1 var(--fh);color:#07001f;background:var(--c);padding:3px 12px;display:inline-block;margin-bottom:14px}.tres h3{font:400 2.2rem/.95 var(--fh)}.blo h2,.au h2{font-size:clamp(2.9rem,5vw,4.8rem);line-height:.9}
+.lin{grid-template-columns:1fr;gap:12px}.lin button{grid-template-columns:1.2fr 1.6fr auto;align-items:center;border:0;background:repeating-linear-gradient(90deg,var(--c) 0 26px,#0000 26px 32px) 0 100%/var(--v) 14px no-repeat,var(--pan);padding:20px 24px 34px}.lin button:nth-child(1){--v:100%}.lin button:nth-child(2){--v:56%}.lin button:nth-child(3){--v:26%}.lin button:hover{background-color:#3a22b8}.lin button:hover b{color:var(--c)}.lin button:hover *{color:#fff}.lin b{font-size:2.5rem;line-height:.9}.marca{font-size:1.9rem;line-height:.8}.lt{font-size:1.6rem}.cuerpo h2{font-size:clamp(2.2rem,3vw,2.9rem)}.lec h1{font-size:clamp(3.2rem,5.4vw,5.4rem);line-height:.85}.len{font-size:clamp(3.2rem,6.6vw,6.6rem)}.aut h3{font-size:clamp(2.9rem,5vw,5rem);line-height:.9}
+@keyframes nom{0%{transform:none}2%{transform:translateY(-.16em)}4%{transform:none}6%{transform:translateY(-.08em)}8%,100%{transform:none}}.nom i{animation-timing-function:steps(1)}
+.dib{background:#07001f}.bi{fill:#7dff4f}.ex{fill:#ff7a66;opacity:0}.fuera .bi{opacity:0}.fuera .ex{opacity:1}[data-t],.bi,.ex{transition:none}.dib text{fill:#fff}.fuera text{fill:#a99bdc}.nave{fill:#ffe72e;animation:nave 6s steps(24) infinite alternate}@keyframes nave{to{transform:translateX(432px)}}
+@media(max-width:1100px){.hero{padding-top:270px}}@media(max-width:900px){.lin button{grid-template-columns:1fr;gap:6px}.hero{padding-top:210px}.top{gap:14px}}
+</style></head><body><script src="comun/temario.js"></script><script src="comun/base.js"></script><script>
+const BI = [['..x.....x..', '...x...x...', '..xxxxxxx..', '.xx.xxx.xx.', 'xxxxxxxxxxx', 'x.xxxxxxx.x', 'x.x.....x.x', '...xx.xx...'], ['...xxxxx...', '.xxxxxxxxx.', 'xxxxxxxxxxx', 'xxx..x..xxx', 'xxxxxxxxxxx', '...xx.xx...', '..xx.x.xx..', 'xx.......xx'], ['.....x.....', '....xxx....', '...xxxxx...', '..xx.x.xx..', '..xxxxxxx..', '....x.x....', '...x.x.x...', '..x.x.x.x..'], ['..xxxxxxx..', '.xxxxxxxxx.', '.x..xxx..x.', '.xxxxxxxxx.', '...xxxxx...', '..x.x.x.x..', '.x..x.x..x.', '..x.....x..']];
+const EX = ['x....x....x', '.x...x...x.', '..x.....x..', 'xx.......xx', '..x.....x..', '.x...x...x.', 'x....x....x', '...........'];
+const NAVE = ['.....x.....', '....xxx....', '.xxxxxxxxx.', 'xxxxxxxxxxx', 'xxxxxxxxxxx'];
+const ruta = (m, x, y, s) => m.map((f, j) => [...f].map((c, i) => c === 'x' ? `M${x + i * s} ${y + j * s}h${s}v${s}h-${s}z` : '').join('')).join('');
+const pix = (x, m, a, b, s, c) => { x.fillStyle = c; m.forEach((f, j) => { for (let i = 0; i < f.length; i++) if (f[i] === 'x') x.fillRect(a + i * s, b + j * s, s, s); }); };
+const DIG = { 0: ['xxxx', 'x..x', 'x..x', 'x..x', 'x..x', 'x..x', 'xxxx'], 1: ['.xx.', 'xxx.', '.xx.', '.xx.', '.xx.', '.xx.', 'xxxx'], 2: ['xxxx', '...x', '...x', 'xxxx', 'x...', 'x...', 'xxxx'] };
+boceto({
+  logo: `<path fill="#07001f" d="M0 0h44v44H0z"/><path fill="#7dff4f" d="${ruta(BI[0], 5.5, 10, 3)}"/>`,
+  lema: 'Que no pase ninguno', titulo: 'Ningún error <em>llega abajo</em>', panel: 'Partida 1',
+  bajada: 'Los errores bajan en fila hacia tu página. Con tipos, los ves venir y los eliminas uno a uno, antes de que toquen el suelo.',
+  escena: '<canvas id="ec"></canvas>', anio: '<canvas id="an"></canvas>',
+  nar: `<svg viewBox="0 0 600 300">${TIPOS.map((t, i) => { const c = 84 + i * 144; return `<g data-t="${i}"><path class="bi" d="${ruta(BI[i], c - 49.5, 40, 9)}"/><path class="ex" d="${ruta(EX, c - 49.5, 40, 9)}"/><text x="${c}" y="164" text-anchor="middle" font-size="30">${t}</text></g>`; }).join('')}<path class="nave" d="${ruta(NAVE, 48, 236, 6.500)}"/><path fill="#7dff4f" d="M0 284h600v5H0z"/></svg>`,
+  listo() {
+    let muertos = new Map(), tiro = null, nx = 100;
+    lienzo($('#ec'), (x, w, h, t, dt) => {
+      const movil = w < 900, alto = movil ? 200 : 285, s = movil ? 2 : 4, cw = s * 15, ch = s * 11.5, cols = Math.floor((w - cw * 2) / cw), fil = 3, dx = (Math.floor(t * 2) % 8) * cw / 8 + cw / 2, dy = 14;
+      const C = ['#ff7a66', '#ffe72e', '#7dff4f'], suelo = alto - 14; x.fillStyle = '#0d0040'; x.fillRect(0, 0, w, alto); x.fillStyle = '#a99bff'; for (let i = 0; i < 50; i++) x.fillRect((i * 193 % w) | 0, (i * 71 % (alto - 20)) | 0, 2, 2);
+      const viv = []; for (let f = 0; f < fil; f++) for (let c = 0; c < cols; c++) { const k = f * 99 + c, m = muertos.get(k), a = dx + c * cw, b = dy + f * ch; if (m && t - m < 5) { if (t - m < .25) pix(x, EX, a, b, s, '#fff'); continue; } pix(x, BI[Math.floor(t * 2) % 2 && f === 1 ? 0 : f], a, b, s, C[f]); viv.push([k, a, b]); }
+      const ob = w / 2 + Math.sin(t * .7) * w * .42; nx = quieto ? w * .7 : ob; const yb = suelo - s * 5; pix(x, NAVE, Math.round(nx / s) * s, yb, s, '#fff');
+      if (!tiro) tiro = { x: nx + s * 5.5, y: yb }; tiro.y -= 520 * dt; x.fillStyle = '#fff'; x.fillRect(tiro.x - s / 2, tiro.y, s, s * 4); const g = viv.filter(([, a, b]) => tiro.x > a && tiro.x < a + s * 11 && tiro.y < b + s * 8).pop(); if (g) { muertos.set(g[0], t); tiro = null; } else if (tiro.y < 0) tiro = null;
+      x.fillStyle = '#7dff4f'; x.fillRect(0, suelo + 6, w, 6);
+    });
+    lienzo($('#an'), (x, w, h, t) => { const c = Math.min(w * .94 / 19, h * .98 / 7), ox = (w - c * 19) / 2, oy = (h - c * 7) / 2, s = c / 13, m = Math.floor(t * 2.5); [...'2012'].forEach((d, k) => DIG[d].forEach((f, j) => { for (let i = 0; i < 4; i++) if (f[i] === 'x') pix(x, BI[(m + i + j) % 7 === 0 ? 2 : m % 2 ? 0 : 1], ox + (k * 5 + i) * c + s, oy + j * c + s * 2 + (m % 4 === k ? -s * 3 : 0), s, ['#7dff4f', '#ffe72e', '#ff7a66', '#7dff4f'][k]); })); });
+  },
+});
+</script>
+</body></html>
