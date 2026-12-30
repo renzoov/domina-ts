@@ -4,7 +4,7 @@ import { enNodo } from '../motor/nodo.ts';
 import { corregir, unir } from '../motor/pasos.ts';
 import { vetado } from '../motor/pruebas.ts';
 import { corre } from './revisa.ts';
-export async function resolverGuia(slug: string, g: Guia): Promise<string> {
+export async function resolverGuia(slug: string, g: Guia): Promise<{ modelo: string; programa: string }> {
   const m = await enNodo(), taller = { revisar: m.revisar, correr: corre };
   const mal: string[] = [];
   for (const [i, p] of g.pasos.entries()) {
@@ -19,5 +19,6 @@ export async function resolverGuia(slug: string, g: Guia): Promise<string> {
   if (u.errores.length || !(await corre(u.correr!)).length) throw new Error(`Proyecto ${slug}: el uso no vale. ${u.errores.map((e) => e.texto)}`);
   const r = m.revisar(unir(g.pasos.map((p) => p.solucion)), { js: true }), js = `${m.conGuardas(r.correr!)}\n;${g.vista}`;
   new Function(`return (async()=>{${js}\n})`);
-  return js;
+  // `programa` va sin guardas ni pantalla: es lo que se descarga
+  return { modelo: js, programa: r.correr! };
 }

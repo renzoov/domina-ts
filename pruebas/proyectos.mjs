@@ -1,9 +1,10 @@
 // Hace cada proyecto entero en la web, como un alumno: falla, resuelve cada paso, usa su programa y recarga la página.
 // node pruebas/proyectos.mjs [ancho] [proyecto]. Con URL=http://localhost:4321 usa el servidor de desarrollo.
 import { spawnSync } from 'node:child_process';
-import { readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { servir } from './servidor.mjs';
 const ancho = +(process.argv[2] ?? 1440), solo = process.argv[3], { base, cerrar } = process.env.URL ? { base: process.env.URL, cerrar() {} } : await servir(), b = await chromium.launch(), FOTOS = process.env.FOTOS;
@@ -17,6 +18,24 @@ const USA = {
   async 'un-compilador-de-bolsillo'(f) { await f.getByRole('button', { name: 'con errores' }).click(); const e = await f.locator('#e').textContent(); await f.getByRole('button', { name: 'correcto', exact: true }).click(); return e === '2:14 no existe «precoi»\n3:22 no se puede sumar texto y numero' && await f.locator('#a').textContent() === 'Al ejecutarlo → precio: 10   total: 21   nota: "hoy no"'; },
   async 'rutas-que-se-leen-solas'(f) { await f.getByRole('button', { name: '/libros/verne' }).click(); return await f.locator('#i').textContent() === 'Libros de Verne'; },
 };
+/** Descarga el .zip, lo abre con una herramienta de fuera y devuelve su carpeta. */
+const TEMP = mkdtempSync(join(tmpdir(), 'domina-ts-'));
+async function baja(p, boton, slug, que) {
+  const [d] = await Promise.all([p.waitForEvent('download'), p.locator(boton).click()]), a = join(TEMP, `${slug}-${que}`), f = `${a}.zip`;
+  if (d.suggestedFilename() !== `${slug}.zip`) throw new Error(`se descargó ${d.suggestedFilename()}`);
+  await d.saveAs(f); mkdirSync(a);
+  const r = process.platform === 'win32' ? spawnSync(join(process.env.SystemRoot, 'System32/tar.exe'), ['-xf', f, '-C', a], { encoding: 'utf8' }) : spawnSync('unzip', ['-q', f, '-d', a], { encoding: 'utf8' });
+  if (r.status) throw new Error(`el .zip no se abre: ${r.stderr}`);
+  return join(a, slug);
+}
+/** Abre index.html como un archivo suelto y usa el programa. */
+async function abierta(ctx, carpeta, slug, di, foto) {
+  const p = await ctx.newPage(); p.on('pageerror', (e) => di(false, `página descargada: ${e.message}`));
+  await p.goto(pathToFileURL(join(carpeta, 'index.html')).href);
+  const bien = await USA[slug](p), fuera = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  if (foto && FOTOS) await p.screenshot({ path: `${FOTOS}/${slug}-descargado-${ancho}.png` });
+  await p.close(); return bien && fuera <= 0;
+}
 const slugs = readdirSync(new URL('../src/content/proyectos', import.meta.url)).map((f) => f.replace('.yaml', '')).filter((s) => !solo || s === solo);
 await Promise.all(slugs.map(async (slug) => {
   const ctx = await b.newContext({ viewport: { width: ancho, height: 900 }, reducedMotion: 'reduce' }), p = await ctx.newPage(); p.setDefaultTimeout(40000);
@@ -27,6 +46,7 @@ await Promise.all(slugs.map(async (slug) => {
     await p.goto(url);
     di(USA[slug] && await USA[slug](marco('modelo')), 'el programa terminado funciona sin escribir nada');
     if (FOTOS) await p.screenshot({ path: `${FOTOS}/${slug}-${ancho}.png`, fullPage: true });
+    di(await abierta(ctx, await baja(p, '[data-descarga=vista]', slug, 'modelo'), slug, di, true), 'el programa terminado se descarga con su pantalla');
     const { pasos } = JSON.parse(await p.locator('[data-datos]').textContent()), escribe = async (r, t) => { await r.locator('.cm-content').click(); await p.keyboard.press('ControlOrMeta+a'); await p.evaluate((t) => { const d = new DataTransfer(); d.setData('text/plain', t); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, t); };
     for (const [i, x] of pasos.entries()) {
       const r = p.locator(`[data-paso="${x.id}"]`), comprobar = r.locator('[data-comprobar]');
@@ -46,9 +66,12 @@ await Promise.all(slugs.map(async (slug) => {
     di(await p.locator('[data-fin]').isVisible(), `los ${pasos.length} pasos, resueltos`);
     await p.waitForTimeout(1200); di(await USA[slug](marco('mio')), 'mi programa funciona igual que el modelo');
     if (FOTOS) await p.screenshot({ path: `${FOTOS}/${slug}-fin-${ancho}.png`, fullPage: true });
-    const [baja] = await Promise.all([p.waitForEvent('download'), p.locator('[data-fin] [data-descarga]').click()]); { const f = join(tmpdir(), `domina-ts-${ancho}-${slug}.ts`); await baja.saveAs(f); const s = spawnSync(process.execPath, [f], { encoding: 'utf8' }); di(baja.suggestedFilename() === `${slug}.ts` && !s.status && s.stdout.trim(), `se descarga y Node lo ejecuta: ${(s.stdout || s.stderr).trim().split('\n').at(-1)}`); rmSync(f); }
+    { const c = await baja(p, '[data-fin] [data-descarga]', slug, 'mio'), s = spawnSync(process.execPath, [join(c, `${slug}.ts`)], { encoding: 'utf8' });
+      di(!s.status && s.stdout.trim(), `Node ejecuta el .ts: ${(s.stdout || s.stderr).trim().split('\n').at(-1)}`);
+      di(await abierta(ctx, c, slug, di), 'la página descargada funciona igual');
+      const a = spawnSync(process.execPath, [join(c, 'actualizar.mjs')], { encoding: 'utf8' }); di(!a.status && await abierta(ctx, c, slug, di), `y también tras actualizar.mjs ${a.status ? a.stderr : ''}`); }
     await p.reload(); di(await p.locator('[data-cuenta]').textContent() === `${pasos.length} de ${pasos.length}` && (await p.locator('[data-hoja]').textContent()).trim() === pasos.map((x) => x.solucion).join('\n\n'), 'al volver, todo sigue ahí');
     await p.goto(new URL('/proyectos', base).href); di(/Terminado/.test(await p.locator(`[data-slug="${slug}"]`).textContent()), 'su tarjeta dice que está terminado');
   } catch (e) { di(false, e.message.split('\n')[0]); }
 }));
-console.log(`${ancho}: ${slugs.length} proyectos, ${fallos ? `${fallos} FALLOS` : 'todo bien'}`); await b.close(); await cerrar(); process.exitCode = fallos ? 1 : 0;
+console.log(`${ancho}: ${slugs.length} proyectos, ${fallos ? `${fallos} FALLOS` : 'todo bien'}`); rmSync(TEMP, { recursive: true, force: true }); await b.close(); await cerrar(); process.exitCode = fallos ? 1 : 0;

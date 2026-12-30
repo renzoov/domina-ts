@@ -99,6 +99,8 @@ Los del **navegador** se construyen paso a paso: cada paso se comprueba con cód
 
 ![El proyecto «Control de misión»: los pasos, el editor y el programa funcionando](docs/imagenes/taller.webp)
 
+Se descargan en un `.zip` con `index.html`, que se abre con doble clic y se ve igual que en la web, y tu código en TypeScript.
+
 Los del **PC** se descargan en un `.zip`. Abres la carpeta en tu editor y `npm run paso 1` te dice si el paso está bien.
 
 ## Páginas de apoyo

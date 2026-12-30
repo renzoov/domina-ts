@@ -5,13 +5,15 @@ import { correr } from '../motor/correr';
 import type { Falla } from '../motor/nucleo';
 import { corregir, unir } from '../motor/pasos';
 import { vetado } from '../motor/pruebas';
+import { carpetaPrograma, CSS_PROGRAMA } from '../util/pagina-programa';
 import { escapar, pinta } from '../util/pinta';
 import { prepara, rotula, signos } from './abrir';
 import { todos, uno } from './comun';
 import type { Editor } from './editor';
 import { codigoDe, datos, guardarCodigo, marcarEjercicio } from './progreso';
+import { zip } from './zip';
 
-const caja = uno('[data-proyecto]'), slug = caja.dataset.proyecto!, d = JSON.parse(uno('[data-datos]', caja).textContent!) as { vista: string; uso: string; modelo: string; pasos: Guia['pasos'] };
+const caja = uno('[data-proyecto]'), slug = caja.dataset.proyecto!, d = JSON.parse(uno('[data-datos]', caja).textContent!) as { titulo: string; vista: string; uso: string; modelo: string; programa: string; pasos: Guia['pasos'] };
 const N = d.pasos.length, paneles = todos('[data-paso]', caja), fichas = todos<HTMLButtonElement>('.fich button', caja), idDe = (i: number) => `proyecto/${slug}#${d.pasos[i].id}`;
 const hecho = d.pasos.map((_, i) => !!datos().ej[idDe(i)]), guardado = codigoDe(slug);
 // Un paso superado sin su código (por ejemplo, tras traer una copia del avance) se rellena con la solución
@@ -21,12 +23,13 @@ let n = 0, listo = false, reloj = 0, turno = 0;
 const tope = () => { const k = hecho.indexOf(false); return k < 0 ? N - 1 : k; }, hasta = (i: number) => unir(textos.slice(0, i)), entero = () => unir(textos.slice(0, Math.max(n, tope()) + 1));
 
 // El programa, en un marco aislado. Lo pinta la vista de la guía con lo que haya escrito el alumno
-const ESTILO = `document.head.append(Object.assign(document.createElement('style'),{textContent:':root{color-scheme:dark}body{margin:0;padding:18px;background:#0b1030;color:#fff;font:17px/1.5 system-ui,sans-serif}button{min-height:44px;margin:0 8px 8px 0;padding:6px 16px;border:2px solid #ff8440;border-radius:12px;background:#ff8440;color:#180800;font:700 16px system-ui;cursor:pointer}button.d{background:none;color:#fff;border-color:#55609f}button:disabled{opacity:.4;cursor:default}:focus-visible{outline:3px solid #ffe066;outline-offset:2px}svg{display:block;width:100%;height:220px}p{margin:8px 0}#i{font-weight:700;font-size:19px;color:#ffe066}#a{color:#d3d8f3}'}));`;
+const ESTILO = `document.head.append(Object.assign(document.createElement('style'),{textContent:${JSON.stringify(CSS_PROGRAMA)}}));`;
 const marco = (k: string) => uno(`[data-marco="${k}"]`, caja), aviso = uno('[data-aviso]', caja), avisos: Record<string, string> = {};
 let viendo = 'modelo';
+const bajaMio = () => viendo === 'mio' || hecho.every(Boolean), rotulaBaja = () => { uno('[data-descarga=vista]', caja).textContent = bajaMio() ? 'Descargar mi programa' : 'Descargar el programa terminado'; };
 const dice = (k: string, t: string) => { avisos[k] = t; aviso.textContent = avisos[viendo] ?? ''; aviso.hidden = !avisos[viendo]; };
 const pon = async (k: string, js: string) => { const l = await correr(`${ESTILO}\n${js}`, marco(k), k === 'mio' ? 'Tu programa' : 'El programa terminado'); dice(k, l.length ? l.map((x) => x.t).join('\n') : ''); };
-const mira = (k: string) => { viendo = k; todos('[data-ver]', caja).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ver === k))); for (const x of ['modelo', 'mio']) marco(x).hidden = x !== k; dice(k, avisos[k] ?? ''); };
+const mira = (k: string) => { viendo = k; todos('[data-ver]', caja).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ver === k))); for (const x of ['modelo', 'mio']) marco(x).hidden = x !== k; dice(k, avisos[k] ?? ''); rotulaBaja(); };
 todos('[data-ver]', caja).forEach((b) => { b.onclick = () => mira(b.dataset.ver!); });
 dice('mio', 'Pulsa «Escribir» y aquí verás lo que hace tu código.');
 void pon('modelo', d.modelo);
@@ -36,7 +39,7 @@ const barra = () => {
   uno('[data-cuenta]', caja).textContent = `${hecho.filter(Boolean).length} de ${N}`;
   uno('[data-fin]').hidden = !hecho.every(Boolean);
   todos<HTMLButtonElement>('[data-sigue]', caja).forEach((b, i) => { const t = !hecho[i] ? 'Acierta para continuar' : i < N - 1 ? 'Siguiente paso' : 'Ver mi proyecto terminado'; b.disabled = !hecho[i]; if (b.textContent !== t) b.textContent = t; });
-  uno('[data-hoja]', caja).innerHTML = pinta(entero());
+  uno('[data-hoja]', caja).innerHTML = pinta(entero()); rotulaBaja();
 };
 /** Mientras se escribe: subraya los errores del trozo y, si todo compila, vuelve a poner el programa en marcha. */
 const alDia = (ya = false) => {
@@ -102,5 +105,17 @@ paneles.forEach((r, i) => {
   uno('[data-sigue]', r).onclick = () => { if (i < N - 1) { ver(i + 1); fichas[i + 1].focus({ preventScroll: true }); caja.scrollIntoView({ block: 'start' }); } else uno('[data-fin]').scrollIntoView({ block: 'center' }); };
 });
 fichas.forEach((b, i) => { b.onclick = () => ver(i); b.onkeydown = (e) => { const k = i + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0); if (k !== i && fichas[k] && !fichas[k].disabled) { ver(k); fichas[k].focus(); } }; });
-todos('[data-descarga]').forEach((b) => { b.onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([`${entero()}\n${hecho.every(Boolean) ? `\n// Un ejemplo de uso\n${d.uso}\n` : ''}`], { type: 'text/plain' })); a.download = `${slug}.ts`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }; });
+// Se descarga lo que se está viendo: el programa terminado o, con «El tuyo» o todo superado, el del alumno
+const notaBaja = uno('[data-baja-nota]', caja), NOTA = notaBaja.textContent!;
+todos<HTMLButtonElement>('[data-descarga]').forEach((b) => { b.onclick = async () => {
+  const mio = b.dataset.descarga === 'mio' || bajaMio(), terminado = unir(d.pasos.map((p) => p.solucion)), ts = mio ? entero() : terminado;
+  const guarda = (que: Blob, como: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(que); a.download = como; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+  const solo = (t: string) => { guarda(new Blob([`${ts}\n`], { type: 'text/plain' }), `${slug}.ts`); notaBaja.textContent = t; notaBaja.scrollIntoView({ block: 'nearest' }); };
+  b.disabled = true; notaBaja.textContent = 'Preparando la descarga…';
+  try {
+    let js = d.programa;
+    if (ts !== terminado) { const r = await revisar(ts, { js: true }); if (r.errores.length) return solo('Tu código todavía no compila, así que va solo el .ts. En cuanto compile, podrás descargarlo con su pantalla.'); js = r.correr!; }
+    guarda(zip(carpetaPrograma({ slug, titulo: d.titulo, ts, js, vista: d.vista, uso: !mio || hecho.every(Boolean) ? d.uso : undefined })), `${slug}.zip`); notaBaja.textContent = NOTA;
+  } catch { solo('El compilador no respondió, así que va solo el .ts. Prueba otra vez para tenerlo con su pantalla.'); } finally { b.disabled = false; }
+}; });
 ver(tope());

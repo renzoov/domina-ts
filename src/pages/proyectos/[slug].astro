@@ -14,7 +14,7 @@ if (!p) throw new Error(`El proyecto «${guia.id}» no está en src/datos/proyec
 const k = rutas.findIndex((r) => r.secciones.some((s) => s.n === p.antes)), sec = rutas[k].secciones.find((s) => s.n === p.antes)!;
 if (p.web === !!pc) throw new Error(`«${guia.id}»: src/datos/proyectos.ts y su guía no dicen lo mismo sobre dónde se hace`);
 const repaso = (id: string) => { const t = leccion(id); return { url: t.leccion.url, n: `${t.seccion.n}.${t.leccion.n}`, titulo: t.leccion.titulo }; };
-const datos = enWeb && { vista: enWeb.vista, uso: enWeb.uso, modelo: await resolverGuia(guia.id, enWeb), pasos: enWeb.pasos.map((x) => ({ id: x.id, inicio: x.inicio, solucion: x.solucion, veto: x.veto, pruebas: x.pruebas, bien: enLinea(x.bien), pistas: x.pistas.map(enLinea) })) };
+const datos = enWeb && { titulo: liso(p.titulo), vista: enWeb.vista, uso: enWeb.uso, ...await resolverGuia(guia.id, enWeb), pasos: enWeb.pasos.map((x) => ({ id: x.id, inicio: x.inicio, solucion: x.solucion, veto: x.veto, pruebas: x.pruebas, bien: enLinea(x.bien), pistas: x.pistas.map(enLinea) })) };
 // Lo que se descarga: tiene que ser justo lo que probó «npm run proyectos»
 const cosas = pc && descargable(guia.id), visto = pc && vistos[guia.id as keyof typeof vistos];
 if (cosas && (visto?.huella !== cosas.huella || visto.pasos.length !== d.pasos.length)) throw new Error(`«${guia.id}» ha cambiado y no se ha probado. Ejecuta «npm run proyectos ${guia.id}».`);
@@ -106,14 +106,15 @@ const colorea = (f: string, t: string) => (/\.(ts|js|mjs)$/.test(f) ? pinta(t) :
           <p class="avi" data-aviso role="status" hidden></p>
         </div>
         <details class="panel todo-c"><summary>Todo tu código hasta aquí</summary><pre class="cod" tabindex="0"><code data-hoja set:html={pinta(enWeb.pasos[0].inicio)} /></pre></details>
-        <button type="button" class="bt d" data-descarga>Descargar mi código</button>
+        <button type="button" class="bt d" data-descarga="vista">Descargar el programa terminado</button>
+        <p class="baja-n" data-baja-nota role="status">Un .zip con la página, tal como se ve aquí, y su código en TypeScript.</p>
         <div data-pruebas hidden></div>
       </section>
     </div>}
     <section class="fin panel" data-fin hidden aria-labelledby="fin-t">
       <h2 id="fin-t">¡Lo construiste!</h2>
-      {pc ? <p>Compruébalo todo de una vez con <code>npm run paso</code>. El proyecto es tuyo: súbelo a tu GitHub y sigue cambiándolo.</p> : <p>Es un solo archivo, con un ejemplo de uso al final. Descárgalo y ejecútalo en tu computadora: <code>node {guia.id}.ts</code>.</p>}
-      <div class="bts">{enWeb && <button type="button" class="bt" data-descarga>Descargar mi proyecto</button>}{sigue?.slug && <a class="bt d" href={`/proyectos/${sigue.slug}`}>Siguiente: {liso(sigue.titulo)}</a>}</div>
+      {pc ? <p>Compruébalo todo de una vez con <code>npm run paso</code>. El proyecto es tuyo: súbelo a tu GitHub y sigue cambiándolo.</p> : <p>Descárgalo y abre <code>index.html</code> con doble clic: se ve igual que aquí. Dentro va también tu código, <code>{guia.id}.ts</code>.</p>}
+      <div class="bts">{enWeb && <button type="button" class="bt" data-descarga="mio">Descargar mi proyecto</button>}{sigue?.slug && <a class="bt d" href={`/proyectos/${sigue.slug}`}>Siguiente: {liso(sigue.titulo)}</a>}</div>
       <h3>Para seguir por tu cuenta</h3>
       <ul>{d.ideas.map((t) => <li set:html={enLinea(t)} />)}</ul>
     </section>
@@ -128,7 +129,7 @@ const colorea = (f: string, t: string) => (/\.(ts|js|mjs)$/.test(f) ? pinta(t) :
   .haz{padding:14px 18px;border-left:4px solid var(--c);border-radius:0 var(--r) var(--r) 0;background:var(--codf)}.haz ul{padding-left:20px;margin-top:6px;display:grid;gap:6px}.haz li::marker{color:var(--c)}.rep{font-size:15.5px}
   .paso .ed .cod{padding:14px 16px}.car:empty,.nota:empty{display:none}.paso .prs{font:15.5px/1.45 var(--ft)}.paso .prs :global(.det){display:block;margin-top:4px;color:var(--no);font:14px/1.5 var(--fm)}
   .lado{position:sticky;top:14px;display:grid;gap:14px}.lado .seg{padding:14px 18px}.marco{height:430px;border-top:1px solid var(--borde);background:#0b1030}.marco :global(iframe){display:block;width:100%;height:100%;border:0;color-scheme:dark}.avi{padding:12px 18px;border-top:1px solid var(--borde);color:var(--texto2);overflow-wrap:anywhere}
-  .todo-c summary{padding:12px 18px;cursor:pointer;font-weight:700;min-height:48px}.todo-c .cod{max-height:380px;overflow:auto;font-size:14px;border-top:1px solid var(--borde)}.lado>.bt{justify-self:start}
+  .todo-c summary{padding:12px 18px;cursor:pointer;font-weight:700;min-height:48px}.todo-c .cod{max-height:380px;overflow:auto;font-size:14px;border-top:1px solid var(--borde)}.lado>.bt{justify-self:start}.baja-n{color:var(--texto2);font-size:15.5px}
   .fin>.bts{padding:0}.fin{margin-top:26px;padding:26px;border-color:var(--ok)}.fin h2{color:var(--ok);font-size:2rem}.fin>*{margin-bottom:12px}.fin h3{font-weight:900;font-size:1.25rem;margin-top:20px}.fin ul{padding-left:20px;display:grid;gap:6px;color:var(--texto2)}.err-p{margin-top:26px;color:var(--texto2)}
   .orden{display:flex;border:1px solid var(--borde);border-radius:var(--r);background:var(--codf);overflow:hidden}.orden code{flex:1;min-width:0;padding:10px 14px;background:none;border:0;color:#fff;overflow-x:auto;white-space:nowrap}.orden code::before{content:"$ ";color:var(--c)}.orden button{min-height:44px;padding:0 16px;border:0;border-left:1px solid var(--borde);background:none;color:var(--c);font-weight:700}.orden button:hover{background:var(--pan)}
   .term{border:1px solid var(--borde);border-radius:var(--r);overflow:hidden}.term summary{padding:10px 14px;min-height:44px;cursor:pointer;font-weight:600}.term .cod{font-size:13.5px;border-top:1px solid var(--borde);white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow-y:auto}.pis{list-style:none;padding:0;display:grid;gap:8px}.pis:not(:has(li:not([hidden]))){display:none}.pis li{padding:11px 15px;border-left:4px solid var(--a2);border-radius:0 var(--r) var(--r) 0;background:var(--codf);overflow-wrap:anywhere}
